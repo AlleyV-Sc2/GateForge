@@ -44,7 +44,7 @@ It decodes Lionheart sprites and models directly in the browser—without prior 
 
 * Configurable grid (128 px tile by default).
 * Save / open projects in a custom JSON format (`"lionheart-map"`, version 3, backward compatible).
-* Import `.zax`, export the full map to PNG without grid lines or seams.
+* Import `.zax`, export the full map to PNG without grid lines or seams. ( NO WORK )
 * Minimap, asset viewer, credits and shortcuts modals, bilingual ES/EN interface.
 
 ### Diagnostics
