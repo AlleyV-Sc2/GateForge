@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lionheart · Editor de Mapas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link rel="stylesheet" href="estilos/editor.css">
+</head>
+<body>
+<div style="position:fixed;right:8px;bottom:8px;z-index:9999;background:#c0392b;color:#fff;font:700 11px monospace;padding:3px 8px;border-radius:6px;pointer-events:none">v12 · alfa por-operación (Pine3_A 363/363)</div>
+<div id="app">
+
+  <!-- ===== TOOLBAR ===== -->
+  <div id="toolbar">
+    <!-- Cargar Cache (primer icono) -->
+    <div class="tb-group">
+      <button class="tb-btn icon" id="btnFolder" data-i18n-title="b_folder" title="Cargar carpeta Data">🗂️</button>
+    </div>
+    <!-- Archivo -->
+    <div class="tb-group">
+      <button class="tb-btn icon" id="btnNew" data-i18n-title="b_new" title="Nuevo mapa">🗺️</button>
+      <button class="tb-btn icon" id="btnOpen" data-i18n-title="b_open" title="Abrir">📂</button>
+      <button class="tb-btn icon" id="btnZax" data-i18n-title="z_btn_title" title="Importar .zax">📜</button>
+      <button class="tb-btn icon" id="btnSave" data-i18n-title="b_save" title="Guardar">💾</button>
+      <button class="tb-btn icon" id="btnExport" data-i18n-title="b_export" title="Exportar PNG">🖼️</button>
+    </div>
+    <!-- Edición -->
+    <div class="tb-group">
+      <button class="tb-btn icon" id="btnUndo" data-i18n-title="t_undo" title="Deshacer (Ctrl+Z)">↶</button>
+      <button class="tb-btn icon" id="btnRedo" data-i18n-title="t_redo" title="Rehacer (Ctrl+Y)">↷</button>
+      <button class="tb-btn icon" id="btnCut" data-i18n-title="t_cut" title="Cortar (Ctrl+X)">✂️</button>
+      <button class="tb-btn icon" id="btnCopy" data-i18n-title="t_copy" title="Copiar (Ctrl+C)">⧉</button>
+      <button class="tb-btn icon" id="btnPaste" data-i18n-title="t_paste" title="Pegar (Ctrl+V)">📋</button>
+    </div>
+    <!-- Transformación: Tamaño, Mover, Voltear H, Fondo -->
+    <div class="tb-group">
+      <button class="tb-btn icon" id="btnResize" title="Cambiar tamaño">📐</button>
+      <button class="tb-btn icon" id="btnMove" title="Mover">✋</button>
+      <button class="tb-btn icon" id="btnFlipH" data-i18n-title="t_flipH" title="Voltear horizontal">⇄</button>
+      <button class="tb-btn icon" id="btnBg" data-i18n-title="t_bg" title="Fondo">◐</button>
+    </div>
+    <!-- Modo -->
+    <div class="tb-group">
+      <button class="tb-btn icon mode-btn mode-paint" id="btnModePaint" data-i18n-title="b_terrain" title="Terreno">🖌️</button>
+      <button class="tb-btn icon mode-btn mode-place" id="btnModePlace" data-active="1" data-i18n-title="b_objects" title="Objetos">🧩</button>
+      <button class="tb-btn icon" id="btnViewer" data-i18n-title="b_viewer" title="Visualizador — ver todo el contenido">🔭</button>
+    </div>
+    <!-- Herramientas MDL16 -->
+    <div class="tb-group">
+      <button class="tb-btn icon" id="btnShiftTool" title="Ajustador Shift MDL16">🎯</button>
+      <button class="tb-btn icon" id="btnExtractTool" title="Extractor / Conversor MDL16 → PNG (multicapa)">📦</button>
+      <button class="tb-btn icon" id="btnRecolorTool" title="Recolorear imágenes y guardar">🎨</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="tb-group" style="border-right:none;border-left:1px solid var(--line);margin-left:4px">
+      <button class="tb-btn" id="btnLang" title="Idioma / Language">
+        <span class="fl" data-lang="es" data-active="1">🇪🇸</span><span class="fl" data-lang="en">🇬🇧</span>
+      </button>
+      <button class="tb-btn icon" id="btnKeys" data-i18n-title="b_keys" title="Atajos de teclado">⌨️</button>
+      <button class="tb-btn icon" id="btnAbout" data-i18n-title="b_credits" title="Créditos">ℹ️</button>
+    </div>
+  </div>
+
+  <!-- ===== BRUSH BAR (solo modo Terreno) ===== -->
+  <div id="brushBar">
+    <div class="bb-group">
+      <button class="bb-tool" id="bbBrush" data-active="1" data-i18n-title="bb_brush" title="">🖌️</button>
+      <button class="bb-tool" id="bbEraser" data-i18n-title="bb_eraser" title="">🧽</button>
+    </div>
+    <div class="bb-group">
+      <button class="bb-tool" id="bbFill" data-i18n-title="bb_fill" title="">🪣</button>
+      <button class="bb-tool" id="bbClear" data-i18n-title="bb_clear" title="">🗑️</button>
+    </div>
+    <label class="bb-ctl"><span data-i18n="bb_size">Tamaño</span><input type="range" id="bbSize" min="8" max="420" value="96"><span class="bb-val" id="bbSizeV">96</span></label>
+    <label class="bb-ctl"><span data-i18n="bb_soft">Difuminado</span><input type="range" id="bbSoft" min="0" max="100" value="60"><span class="bb-val" id="bbSoftV">60%</span></label>
+    <label class="bb-ctl"><span data-i18n="bb_flow">Flujo</span><input type="range" id="bbFlow" min="4" max="100" value="55"><span class="bb-val" id="bbFlowV">55%</span></label>
+    <div class="bb-hint" data-i18n="bb_hint">Pinta sobre la capa activa para mezclar · [ ] tamaño · B/E pincel/borrador</div>
+  </div>
+
+  <!-- ===== BODY ===== -->
+  <div id="body">
+    <div id="sidebar">
+
+      <div>
+        <div class="panel-h h-mini" data-i18n="h_minimap">Minimapa</div>
+        <div id="minimapWrap"><canvas id="minimap"></canvas></div>
+      </div>
+
+      <div><div class="panel-h h-tree" data-i18n="h_files">Archivos · arrastra al mapa</div></div>
+      <div id="treeWrap">
+        <input id="search" type="text" data-i18n-ph="ph_search" placeholder="Buscar archivo…">
+        <div id="tree"></div>
+      </div>
+
+      <div>
+        <div class="panel-h h-prev" data-i18n="h_preview">Previsualización</div>
+        <div id="previewWrap">
+          <div id="preview"><span style="color:var(--muted);font-size:12px" data-i18n="prev_empty">Selecciona un archivo</span></div>
+          <div id="previewName"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== STAGE ===== -->
+    <div id="stage" data-mode="place">
+      <canvas id="canvas"></canvas>
+      <div id="status">—</div>
+      <div id="empty">
+        <h2 data-i18n="empty_h">Editor de mapas para Infinity Engine</h2>
+        <p data-i18n-html="empty_p">Sigue estos pasos para cargar el contenido del juego:</p>
+        <ol id="emptySteps" data-i18n-html="empty_steps" style="text-align:left;max-width:520px;margin:14px auto 4px;padding-left:22px;line-height:1.7;color:#c8cfd8;font-size:13.5px">
+          <li>Descomprime el archivo <code>Data.dat</code> de tu directorio de instalación de <i>Lionheart</i>.</li>
+          <li>Pulsa el botón de abajo y selecciona la carpeta <code>Data</code> que acabas de descomprimir (la que contiene <code>Cache</code> dentro).</li>
+          <li>Puedes añadir tus propias carpetas con archivos <code>.png</code> personalizados dentro de esa carpeta <code>Data</code>; el editor también los cargará.</li>
+        </ol>
+        <button class="big" id="btnFolder2" data-i18n="empty_btn">📁 Seleccionar carpeta Data…</button>
+        <p style="font-size:11px" data-i18n="empty_note">Requiere Chrome o Edge. La carpeta se lee solo en tu equipo; nada se sube a ningún sitio.</p>
+      </div>
+    </div>
+
+    <!-- ===== RIGHT: LAYERS ===== -->
+    <div id="rightbar">
+      <div class="panel-h h-terr" id="terrHead" style="display:none">
+        <span data-i18n="h_terr">Capas de terreno</span>
+        <span id="terrCount" style="margin-left:auto;color:var(--muted)"></span>
+        <button class="mini-btn" id="btnAddTerr" data-i18n-title="t_addterr" title="">➕</button>
+      </div>
+      <div id="terrList" style="display:none"></div>
+      <div class="panel-h h-obj" id="objHead">
+        <span data-i18n="h_layers">Capas</span>
+        <span id="objCount" style="margin-left:auto;color:var(--muted)"></span>
+        <button class="mini-btn" id="btnNewGroup" data-i18n-title="t_newfolder" title="">📁＋</button>
+      </div>
+      <div id="objList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Content viewer modal ===== -->
+<div id="viewerModal" class="modal-bg">
+  <div class="modal viewer-modal">
+    <button class="modal-x" id="viewerClose">✕</button>
+    <div class="viewer-head">
+      <span class="viewer-title" id="viewerTitle">🔭 Visualizador de contenido</span>
+      <input id="viewerSearch" type="text" placeholder="Buscar archivo…  (escribe para filtrar en todo Data)">
+    </div>
+    <div class="viewer-body">
+      <div class="viewer-tree" id="viewerTree"></div>
+      <div class="viewer-gridwrap"><div class="viewer-grid" id="viewerGrid"></div></div>
+    </div>
+    <div class="vlightbox" id="vLightbox">
+      <button class="vlclose" id="vlClose">✕</button>
+      <canvas id="vlCanvas"></canvas>
+      <div class="vlname" id="vlName"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Keyboard shortcuts modal ===== -->
+<div id="keysModal" class="modal-bg">
+  <div class="modal" style="width:min(620px,96vw)">
+    <button class="modal-x" id="keysClose">✕</button>
+    <div class="modal-tabs"><button class="mtab" data-active="1" id="keysTitle">⌨️ Atajos de teclado</button></div>
+    <div class="modal-body" id="keysBody"></div>
+  </div>
+</div>
+
+<!-- ===== About / Credits modal ===== -->
+<div id="modal" class="modal-bg">
+  <div class="modal">
+    <button class="modal-x" id="modalClose">✕</button>
+    <div class="modal-tabs">
+      <button class="mtab" data-tab="cred" data-active="1" data-i18n="tab_cred">Créditos</button>
+      <button class="mtab" data-tab="fmt" data-i18n="tab_fmt">Formato FRM16 · Decoder</button>
+    </div>
+    <div class="modal-body">
+
+      <section data-pane="cred">
+        <h2 data-i18n="cred_title">Editor de Mapas · Infinity Engine</h2>
+        <p data-i18n-html="cred_intro"></p>
+
+        <h3 data-i18n="cred_h_art">Arte y assets originales</h3>
+        <div class="cred-card">
+          <div class="role" data-i18n="cred_studio_role"></div>
+          <div class="who">Black Isle Studios</div>
+          <div class="desc" data-i18n-html="cred_studio_desc"></div>
+        </div>
+
+        <h3 data-i18n="cred_h_comm">Comunidad de modding</h3>
+        <div class="cred-grid">
+          <div class="cred-card">
+            <div class="role" data-i18n="cred_comm_role"></div>
+            <div class="who"><a href="https://www.shsforums.net/" target="_blank" rel="noopener">Spellhold Studios</a></div>
+            <div class="desc" data-i18n-html="cred_shs_desc"></div>
+          </div>
+          <div class="cred-card">
+            <div class="role" data-i18n="cred_comm_role"></div>
+            <div class="who"><a href="https://www.gibberlings3.net/" target="_blank" rel="noopener">The Gibberlings Three</a></div>
+            <div class="desc" data-i18n-html="cred_g3_desc"></div>
+          </div>
+        </div>
+
+        <h3 data-i18n="cred_h_re">Ingeniería inversa y herramientas</h3>
+        <div class="cred-card">
+          <div class="role" data-i18n="cred_claude_role"></div>
+          <div class="who">Claude — Anthropic</div>
+          <div class="desc" data-i18n-html="cred_claude_desc"></div>
+        </div>
+        <div class="cred-card">
+          <div class="role" data-i18n="cred_edh_role"></div>
+          <div class="who">Edheldil</div>
+          <div class="desc" data-i18n-html="cred_edh_desc"></div>
+        </div>
+      </section>
+
+      <section data-pane="fmt" class="hidden">
+        <h2 data-i18n="fmt_title">Formato FRM16 — resumen</h2>
+        <p data-i18n-html="fmt_intro"></p>
+        <div class="kv">
+          <div class="k">magic</div><div class="v"><code>32 10</code> · <code>01 32 10</code> (MDL16)</div>
+          <div class="k" data-i18n="k_width">ancho</div><div class="v" data-i18n="v_width"></div>
+          <div class="k" data-i18n="k_data">datos</div><div class="v" data-i18n="v_data"></div>
+          <div class="k" data-i18n="k_comp">compresión</div><div class="v" data-i18n="v_comp"></div>
+          <div class="k" data-i18n="k_pixel">píxel</div><div class="v">RGB565 little-endian</div>
+          <div class="k" data-i18n="k_transp">transparencia</div><div class="v" data-i18n="v_transp"></div>
+          <div class="k" data-i18n="k_center">centrado</div><div class="v" data-i18n="v_center"></div>
+        </div>
+        <h3 data-i18n="fmt_dec_h">Decoder (Python · última versión)</h3>
+        <pre class="code" id="decoderView"></pre>
+      </section>
+
+    </div>
+    <div class="modal-foot">
+      <button class="dlbtn" id="dlDecoder" data-i18n="dl_dec">⬇ Descargar lionheart_frm16_decoder.py</button>
+      <span style="color:var(--muted);font-size:12px" data-i18n="dec_req">Requiere Python 3 + Pillow</span>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<input type="file" id="folderInput" webkitdirectory directory multiple class="hidden">
+<input type="file" id="mapInput" accept=".json" class="hidden">
+<input type="file" id="zaxInput" accept=".zax,.txt" class="hidden">
+
+
+<script src="decodificador/decoder_py.js"></script>
+<script src="nucleo/nucleo.js"></script>
+<script src="carga/carga_carpeta.js"></script>
+<script src="carga/arbol.js"></script>
+<script src="decodificador/frm16.js"></script>
+<script src="decodificador/cache_imagenes.js"></script>
+<script src="objetos/mdl16.js"></script>
+<script src="terreno/terreno.js"></script>
+<script src="interfaz/minimapa.js"></script>
+<script src="interfaz/raton.js"></script>
+<script src="interfaz/arrastrar_soltar.js"></script>
+<script src="interfaz/panel_capas.js"></script>
+<script src="interfaz/modos.js"></script>
+<script src="mapa/deshacer_portapapeles.js"></script>
+<script src="mapa/nuevo_guardar_abrir.js"></script>
+<script src="mapa/importar_zax.js"></script>
+<script src="mapa/exportar_png.js"></script>
+<script src="interfaz/modal_creditos.js"></script>
+<script src="interfaz/modal_atajos.js"></script>
+<script src="interfaz/visualizador.js"></script>
+<script src="interfaz/teclado.js"></script>
+<script src="interfaz/estado_inicio.js"></script>
+<script src="herramientas/herramientas_mdl16.js"></script>
+<script src="herramientas/guardar_disco.js"></script>
+<script src="herramientas/ajustador_shift.js"></script>
+<script src="herramientas/extractor_conversor.js"></script>
+<script src="herramientas/recolor.js"></script>
+<script src="herramientas/tamano_mover.js"></script>
+</body>
+</html>

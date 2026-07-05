@@ -1,0 +1,47 @@
+Lionheart Map Editor — estructura modular · v12
+=========================================
+Abrir: index.html (funciona en file://, scripts clásicos en orden original)
+
+index.html                  esqueleto + <script src> en el orden exacto del monolito
+estilos/editor.css          CSS
+nucleo/                     estado, i18n, constantes
+carga/                      carga de carpeta Data + árbol de archivos
+decodificador/              FRM16, caché de imágenes, decoder_py.js (fuente Python)
+objetos/                    MDL16: capas, shift, bucle de render
+terreno/                    splatmaps, pinceles
+interfaz/                   minimapa, ratón, drag-drop, panel capas, modos,
+                            modales, visualizador, teclado, estado_inicio (init)
+mapa/                       undo/portapapeles, nuevo/guardar/abrir, .zax, PNG
+herramientas/               MDL16 tools (incluye FORMATO REAL FRM16), guardar
+                            a disco, ajustador shift, extractor, recolor, tamaño
+
+Único cambio funcional: el bloque <script id="decoderSrc"> pasó a
+decodificador/decoder_py.js como constante DECODER_SRC (2 referencias
+actualizadas). Todo lo demás es byte-idéntico al original, validado:
+- concatenación == script original (139.775 bytes)
+- node --check en los 28 .js
+- ids de $() presentes (estático o creado dinámicamente), igual que el original
+
+v11:
+- Sombra UNIDA al objeto en un solo lienzo: horneada como negro con
+  alfa 255-gris (para grises ≡ EXACTO al multiply de Blend_Black_Bias:
+  dst·g/255 = dst·(1-a/255)). Vale para mapa, visualizador y export PNG.
+- Pinos/árboles: (a) _tableOK rechaza pseudo-frames '01 32 10' con tabla
+  de filas no monótona (líneas distorsionadas); (b) las variantes de
+  animación (mismo W×H y ±2 px de pos) se marcan 'dup' y solo se pinta
+  una por grupo — apilarlas superponía N sombras desplazadas. Siguen
+  accesibles como capas con «,»/«.».
+- Tecla «D» con un MDL16 seleccionado: diagnóstico en consola (firmas
+  vs frames aceptados, tabla por frame con pos/sizes/sombra/DUP).
+
+v12 (validado contra Pine3_A.mdl16 REAL):
+- decodeSilhouette: en los RUN, el alfa del slot 3 es UN byte POR OPERACIÓN
+  compartido por todo el tramo (antes: 1/píxel → desincronización = ondulación
+  y vetas negras opacas en follajes/sombras). Verificado fila a fila contra las
+  tablas reales: 363/363, incluidas las 79 filas discriminantes con RUN>1.
+- Los frames sombra vuelven a honrar su alfa del slot 3 (con la regla nueva):
+  el frame residual de Pine3_A (39 px, α≤8) queda imperceptible en vez de
+  pintarse como motas negras opacas.
+- La sombra "de verdad" de los pinos vive en la SILUETA del frame principal
+  (slot 4+3, ~40k px), no en un frame aparte: con la regla corregida se
+  renderiza suave, sin líneas.
