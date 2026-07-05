@@ -57,7 +57,7 @@ There is no installation or build process. It is a set of static files (HTML + C
 
 1. **Download or clone** the repository.
 2. **Open `index.html**` in a modern browser (Chrome / Edge / Firefox).
-3. **Use the load button** to select your Lionheart `Cache` folder (the one containing `Textures`, `Models`, `Environments`, etc.).
+3. **Use the load button** to select your Lionheart `Data` folder (the one containing `Textures`, `Models`, `Environments`, etc.).
 * *Terrain Mode* displays `Textures` assets.
 * *Objects Mode* displays `Models` / `Environments` assets.
 
