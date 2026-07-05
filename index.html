@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="estilos/editor.css">
 </head>
 <body>
-<div style="position:fixed;right:8px;bottom:8px;z-index:9999;background:#c0392b;color:#fff;font:700 11px monospace;padding:3px 8px;border-radius:6px;pointer-events:none">v12 · alfa por-operación (Pine3_A 363/363)</div>
+<div style="position:fixed;right:8px;bottom:8px;z-index:9999;background:#c0392b;color:#fff;font:700 11px monospace;padding:3px 8px;border-radius:6px;pointer-events:none">v13 · multisel · capas↕ · MDL16→BAM</div>
 <div id="app">
 
   <!-- ===== TOOLBAR ===== -->
@@ -50,6 +50,7 @@
     <div class="tb-group">
       <button class="tb-btn icon" id="btnShiftTool" title="Ajustador Shift MDL16">🎯</button>
       <button class="tb-btn icon" id="btnExtractTool" title="Extractor / Conversor MDL16 → PNG (multicapa)">📦</button>
+<button class="tb-btn icon" id="btnBamTool" title="Convertir un MDL16 a .BAM de Infinity Engine (frames + ancla)">🎞️ MDL16 → BAM</button>
       <button class="tb-btn icon" id="btnRecolorTool" title="Recolorear imágenes y guardar">🎨</button>
     </div>
     <div class="spacer"></div>
@@ -270,7 +271,9 @@
 <script src="herramientas/guardar_disco.js"></script>
 <script src="herramientas/ajustador_shift.js"></script>
 <script src="herramientas/extractor_conversor.js"></script>
+<script src="herramientas/exportar_bam.js"></script>
 <script src="herramientas/recolor.js"></script>
+<script src="herramientas/bam_ie.js"></script>
 <script src="herramientas/tamano_mover.js"></script>
 </body>
 </html>

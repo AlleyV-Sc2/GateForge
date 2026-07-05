@@ -1,4 +1,4 @@
-Lionheart Map Editor — estructura modular · v12
+Lionheart Map Editor — estructura modular · v13
 =========================================
 Abrir: index.html (funciona en file://, scripts clásicos en orden original)
 
@@ -45,3 +45,21 @@ v12 (validado contra Pine3_A.mdl16 REAL):
 - La sombra "de verdad" de los pinos vive en la SILUETA del frame principal
   (slot 4+3, ~40k px), no en un frame aparte: con la regla corregida se
   renderiza suave, sin líneas.
+
+v13:
+- MULTISELECCIÓN de objetos: Ctrl/Cmd+clic alterna, Shift+arrastre = marco
+  de selección, arrastre mueve todo el grupo, Supr borra, Ctrl+C/X/V copia/
+  corta/pega el grupo (con desplazamiento), Ctrl+A selecciona lo visible.
+  El panel de capas refleja la selección múltiple y permite arrastrar
+  objetos y CARPETAS enteras para reordenarlas.
+- Capas de TERRENO reordenables con ▲/▼ (recomposición inmediata).
+- Herramienta MDL16 → BAM (botón del toolbar): convierte un .mdl16/.frm16
+  a BAM V1 de Infinity Engine con todos sus frames de animación en orden
+  de archivo, sombra fusionada opcional (negro-α), ancla (0,0) automática
+  (posX/posY del modelo o base-centro) y ajustable con clic o X/Y, alfa en
+  paleta para EE (o modo clásico con umbral), paleta 256 median-cut,
+  RLE de DLTCEP y nombre de recurso ≤8. Formato replicado de bam.cpp
+  (DLTCEP): header 24B, frames 12B (bit31=1 raw / 0 RLE), paleta BGRA,
+  índice 0 verde transparente. Validado con parser independiente:
+  round-trip RGBA sin pérdida, runs >256, modo clásico, median-cut 1000
+  colores y BAM real generado desde Pine3_A.

@@ -134,6 +134,9 @@ function draw(){
     const x=w2sX(o.x), y=w2sY(o.y), ww=o.w*cam.zoom, hh=o.h*cam.zoom;
     if(img){ if(isM) drawMdlObj(ctx,o,x,y,cam.zoom,img); else drawImgFlipped(ctx,img,x,y,ww,hh,o.flipH,o.flipV); }
     else { ctx.fillStyle='rgba(120,140,170,.25)'; ctx.fillRect(x,y,ww,hh); ctx.strokeStyle='#46505c'; ctx.strokeRect(x,y,ww,hh); }
+    if(o.id!==state.selObj && selSet.has(o.id)){
+      ctx.strokeStyle='#e8b54b'; ctx.lineWidth=1; ctx.setLineDash([4,3]); ctx.strokeRect(x-1,y-1,ww+2,hh+2); ctx.setLineDash([]);
+    }
     if(o.id===state.selObj){
       ctx.strokeStyle = shiftAdjust ? '#5fbf6e' : '#e8b54b'; ctx.lineWidth=2; ctx.strokeRect(x-1,y-1,ww+2,hh+2);
       ctx.fillStyle = ctx.strokeStyle; const tk=4;
@@ -158,6 +161,13 @@ function draw(){
     ctx.strokeStyle = brush.tool==='eraser' ? '#e07b39' : '#e3c64b'; ctx.beginPath(); ctx.arc(sx,sy,rr,0,Math.PI*2); ctx.stroke();
     if(brush.soft>0.02){ ctx.setLineDash([3,3]); ctx.globalAlpha=.5; ctx.beginPath(); ctx.arc(sx,sy,rr*Math.max(0.05,1-brush.soft),0,Math.PI*2); ctx.stroke(); }
     ctx.restore();
+  }
+  // rectángulo de selección múltiple (Shift+arrastrar en modo objetos)
+  if(marquee){
+    const rx=w2sX(Math.min(marquee.x0,marquee.x1)), ry=w2sY(Math.min(marquee.y0,marquee.y1));
+    const rw=Math.abs(marquee.x1-marquee.x0)*cam.zoom, rh=Math.abs(marquee.y1-marquee.y0)*cam.zoom;
+    ctx.fillStyle='rgba(232,181,75,.10)'; ctx.fillRect(rx,ry,rw,rh);
+    ctx.strokeStyle='#e8b54b'; ctx.lineWidth=1; ctx.setLineDash([5,4]); ctx.strokeRect(rx,ry,rw,rh); ctx.setLineDash([]);
   }
 }
 

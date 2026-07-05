@@ -1,125 +1,136 @@
 # Lionheart Map Editor
 
-A browser-based map editor to reuse assets from *Lionheart: Legacy of the Crusader* (proprietary MDL16 and FRM16 formats) as static maps for the Infinity Engine (BG2:EE / EET and compatibles).
+Editor de mapas en navegador para reutilizar los assets de **Lionheart: Legacy of the Crusader** (formatos propietarios **MDL16** y **FRM16**) como mapas estáticos para el **Infinity Engine** (BG2:EE / EET y compatibles).
 
-It decodes Lionheart sprites and models directly in the browser—without prior conversion or external tools—and allows you to paint terrain in layers, place MDL16 objects with their shadows, and export the map as a single PNG ready to be imported into your pipeline (TIS/BAM, DLTCEP, NearInfinity).
+Decodifica los sprites y modelos de Lionheart directamente en el navegador —sin conversión previa ni herramientas externas— y permite pintar terreno por capas, colocar objetos MDL16 con su sombra, y exportar el mapa como un único PNG listo para importar a tu pipeline (TIS/BAM, DLTCEP, NearInfinity).
 
-
----
-
-## What It Is For
-
-* **Explore and preview** Lionheart assets (`.mdl16`, `.frm16`, `.seq16`) without decompiling anything.
-* **Compose static maps:** layer-painted terrain + hand-placed objects.
-* **Export the result** as a high-resolution PNG, serving as the base for an Infinity Engine area.
-* **Serve as a reference decoder** for MDL16/FRM16, with the format specification (Python) included and downloadable directly from the UI.
-
-> **Note:** It is not an IE area editor in itself (it does not generate `.are`/`.tis`/`.wed` files). It produces the map image, which you then assemble with DLTCEP / NearInfinity / WeiDU just like any other custom area.
+Nace como utillaje del mod **Myth Drannor** (reutilización de ~4.000 assets de Lionheart en mapas estáticos de BG2:EE).
 
 ---
 
-## What It Does
+## Para qué sirve
 
-### Lionheart Format Decoding (Native, in-browser)
+- Explorar y previsualizar los assets de Lionheart (`.mdl16`, `.frm16`, `.seq16`) sin descompilar nada.
+- Componer mapas estáticos: terreno pintado por capas + objetos colocados a mano.
+- Exportar el resultado como PNG de alta resolución, base para un área del Infinity Engine.
+- Servir de decodificador de referencia de MDL16/FRM16, con la especificación de formato incluida (Python) descargable desde la propia UI.
 
-* **FRM16:** 36-byte header, up to 5 layers per frame, 3-case RLE (SKIP / LITERAL / RUN) on RGB565, with row offset tables. Supports frames embedded in MDL16 (`01 32 10`) and standalone FRM16 (`32 10`), both RAW (terrain textures) and compressed.
-* **MDL16:** Multi-frame composition matching the game engine—object (slot 0) + silhouette/shadow (slot 4 with its alpha in slot 3)—with blending derived from engine decompiles (linear alpha a·v/255, shadows `Blend_Black_Bias` ≈ multiply).
-
-### Terrain
-
-* **Splatmap-style layer system:** Each layer is a tiled texture masked by a paint map.
-* Soft round brushes (size, flow, hardness), eraser, per-layer opacity and visibility, layer fill/clear, and undo.
-* **Shortcuts:** `[` / `]` for brush size, `B` / `E` for brush/eraser.
-
-### MDL16 Objects
-
-* Placement, movement, scaling, and H/V flipping.
-* **Layer Mode** (`,` / `.`): Cycle through the model's frames or view everything merged.
-* **Shift Mode** (`S`, then `,` / `.`): Fine-tune the row shifting live on the terrain.
-* Shadow linked to the object on a single canvas, composited correctly over the terrain.
-
-### Map and Export
-
-* Configurable grid (128 px tile by default).
-* Save / open projects in a custom JSON format (`"lionheart-map"`, version 3, backward compatible).
-* Import `.zax`, export the full map to PNG without grid lines or seams. ( NO WORK )
-* Minimap, asset viewer, credits and shortcuts modals, bilingual ES/EN interface.
-
-### Diagnostics
-
-* **Press `D` on an MDL16 object:** Dumps raw `01 32 10` signatures to the console (F12) compared against actually accepted frames, detailing position, slot sizes, opacity, and shadow/duplicate flags. Designed to debug problematic assets.
+No es un editor de áreas del IE en sí (no genera `.are`/`.tis`/`.wed`): produce la **imagen del mapa**, que luego montas con DLTCEP / NearInfinity / WeiDU como en cualquier área custom.
 
 ---
 
-## Installation
+## Qué hace
 
-There is no installation or build process. It is a set of static files (HTML + CSS + vanilla JS) that run locally.
+**Decodificación de formatos Lionheart (nativa, en el navegador)**
+- **FRM16**: cabecera de 36 bytes, hasta 5 capas por frame, RLE de 3 casos (SKIP / LITERAL / RUN) sobre RGB565, con tabla de offsets por fila. Soporta frames embebidos en MDL16 (`01 32 10`) y FRM16 sueltos (`32 10`), tanto RAW (texturas de terreno) como comprimidos.
+- **MDL16**: composición multi-frame como el juego —objeto (slot 0) + silueta/sombra (slot 4 con su alfa en el slot 3)— con el blending derivado de los decompiles del motor (alfa lineal `a·v/255`, sombras `Blend_Black_Bias` ≈ *multiply*).
 
-1. **Download or clone** the repository.
-2. **Open `index.html**` in a modern browser (Chrome / Edge / Firefox).
-3. **Use the load button** to select your Lionheart `Data` folder (the one containing `Textures`, `Models`, `Environments`, etc.).
-* *Terrain Mode* displays `Textures` assets.
-* *Objects Mode* displays `Models` / `Environments` assets.
+**Terreno**
+- Sistema de capas tipo *splatmap*: cada capa es una textura repetida enmascarada por un mapa de pintura.
+- Pinceles redondos suaves (tamaño, flujo, dureza), goma de borrar, opacidad y visibilidad por capa, relleno/limpieza de capa, deshacer.
+- Atajos: `[` / `]` tamaño de pincel, `B` / `E` pincel/goma.
 
+**Objetos MDL16**
+- Colocación, movimiento, escala, volteo H/V.
+- **Multiselección**: Ctrl+clic, marco con Shift+arrastre, mover en grupo, Supr, Ctrl+C/X/V, Ctrl+A; carpetas de capas reordenables por arrastre y capas de terreno con ▲/▼.
+- Modo **capas** (`,` / `.`): recorrer los frames del modelo o ver todo unido.
+- Modo **shift** (`S`, luego `,` / `.`): ajuste fino del desplazamiento de fila en vivo sobre el terreno.
+- Sombra **unida** al objeto en un solo lienzo, compuesta correctamente sobre el terreno.
 
+**Mapa y exportación**
+- Rejilla configurable (tile de 128 px por defecto).
+- Guardar / abrir proyecto en JSON propio (`format: "lionheart-map"`, versión 3, retrocompatible).
+- Importar `.zax`, exportar el mapa completo a **PNG** sin rejilla ni costuras.
+- Minimapa, visualizador de assets, modales de créditos y atajos, interfaz bilingüe **ES/EN**.
 
-> **Note:** Folder loading uses the browser API (`webkitdirectory`), available in recent Chrome/Edge and Firefox versions. All processing is local; nothing is uploaded to any server.
+**Exportación a Infinity Engine**
+- **MDL16 → BAM V1**: todos los frames de animación como cycle, sombra fusionada opcional, ancla (0,0) automática y ajustable, alfa en paleta (EE) o modo clásico, paleta 256 median-cut y RLE. Formato replicado del código de DLTCEP y validado con round-trip.
 
-**Optional:** To serve it from a local server (e.g., if your browser restricts `file://`):
+**Diagnóstico**
+- Tecla `D` sobre un objeto MDL16: vuelca en consola (F12) las firmas `01 32 10` crudas frente a los frames realmente aceptados, con posición, tamaños de slot, opacidad y marca de sombra/duplicado. Pensado para depurar assets problemáticos.
+
+---
+
+## Instalación
+
+No hay instalación ni build. Es un conjunto de archivos estáticos (HTML + CSS + JS clásico) que corren en local.
+
+1. Descarga o clona el repositorio.
+2. Abre `index.html` en un navegador moderno (Chrome / Edge / Firefox).
+3. Usa el botón de carga para seleccionar tu carpeta `Cache` de Lionheart (la que contiene `Textures`, `Models`, `Environments`, …).
+   - **Modo Terreno** muestra los assets de `Textures`.
+   - **Modo Objetos** muestra los de `Models` / `Environments`.
+
+> **Nota:** la carga de carpetas usa la API del navegador (`webkitdirectory`), disponible en Chrome/Edge y Firefox recientes. Todo el procesamiento es local; no se sube nada a ningún servidor.
+
+Opcional: para servirlo desde un servidor local (por ejemplo si tu navegador restringe `file://`):
 
 ```bash
 # Python
 python -m http.server 8000
-# then open http://localhost:8000
-
+# luego abre http://localhost:8000
 ```
 
 ---
 
-## Project Structure
+## Estructura del proyecto
 
-Previously a single HTML file of ~3,000 lines, it is now modularized into folders by section to facilitate maintenance:
+Antes era un único HTML de ~3.000 líneas; ahora está modularizado en carpetas por sección para facilitar el mantenimiento:
 
-| Directory/File | Description |
-| --- | --- |
-| `index.html` | Skeleton + script loading in order |
-| `estilos/` | CSS stylesheets |
-| `nucleo/` | State management, i18n (ES/EN), constants |
-| `carga/` | Cache folder loading + file tree |
-| `decodificador/` | FRM16 logic, image cache, Python spec of the decoder |
-| `objetos/` | MDL16 logic: layers, shift, shadows, render loop |
-| `terreno/` | Splatmaps and brushes |
-| `interfaz/` | Minimap, mouse controls, drag-drop, layer panel, modes, modals, viewer, keyboard inputs, init |
-| `mapa/` | Undo stack, new/save/open logic, import `.zax`, export PNG |
-| `herramientas/` | MDL16 tools, save to disk, shift adjuster, extractor/converter, recolor, sizing |
-
----
-
-## What's New in This Version (v12)
-
-This version resolves shadow rendering defects that primarily affected objects with heavy silhouettes (trees/pines), verified against real files.
-
-### Fixed
-
-* **Shadows with black lines / rippling (`decodeSilhouette`):** The silhouette alpha channel (slot 3) was mistakenly consuming 1 byte per pixel even during RUN-type RLE stretches. The correct rule is 1 byte of alpha per operation, shared by all pixels in the RUN. This misalignment caused dark pixels to read unrelated high alphas, leading to opaque black streaks and rippling. Validated row-by-row against actual `Pine3_A.mdl16` tables: 363/363 rows correct, including the 79 discriminant rows where RUN>1.
-* **Black specks from residual shadow frames:** Shadow frames now honor their actual alpha. In `Pine3_A`, the residual frame (39 px, alpha ≤ 8) is now imperceptible instead of painting as opaque black dots.
-* **Shadow linked to object:** The shadow is now composited onto the same canvas as the object (baked as translucent black, exact equivalent to the `Blend_Black_Bias` multiply for grays), meaning the object and its shadow move together on the map, viewer, and PNG export.
-* **False geometry frames (`_tableOK`):** A `01 32 10` signature could randomly appear within RLE data. The engine now requires the row table to be monotonic and its offsets to fit within the layer; pseudo-frames are discarded, eliminating distorted lines.
-* **Stacked animation variants:** Animated models (swaying trees) come with multiple nearly identical frames. Stacking them used to superimpose *N* shifted shadows. Now, only one is painted per group (structural criteria: same size and position ±2 px); the rest remain accessible as layers.
-* **Main frame selection:** A large shadow frame used to sometimes have more pixels than the actual object, "stealing" the bounding box/anchor. Non-shadow frames now take priority when selecting the main image.
+```
+index.html                  esqueleto + carga de scripts en orden
+estilos/                    CSS
+nucleo/                     estado, i18n (ES/EN), constantes
+carga/                      carga de la carpeta Cache + árbol de archivos
+decodificador/              FRM16, caché de imágenes, spec Python del decoder
+objetos/                    MDL16: capas, shift, sombra, bucle de render
+terreno/                    splatmaps y pinceles
+interfaz/                   minimapa, ratón, drag-drop, panel de capas,
+                            modos, modales, visualizador, teclado, init
+mapa/                       deshacer, nuevo/guardar/abrir, importar .zax, exportar PNG
+herramientas/               herramientas MDL16, guardado a disco, ajustador
+                            de shift, extractor/conversor, recolor, tamaño
+```
 
 ---
 
-## Design Principles
+## Novedades de esta versión (v12)
 
-* **Generic, no special cases:** All logic is structural and works with any MDL16/FRM16; there are no filename-based configurations.
-* **Format fidelity:** Blending and alpha consumption rules are derived from engine decompiles (Ghidra), not visual approximations.
-* **Self-contained:** Static files only; no dependencies or build tools needed.
-* **Version indicator:** A visible stamp in the UI corner helps discard cached copies or older builds at a glance.
+Esta versión resuelve los defectos de renderizado de sombras que afectaban sobre todo a los objetos con mucha silueta (árboles/pinos), verificados contra archivos reales.
+
+### Reparado
+
+- **Sombras con líneas negras / ondulación (`decodeSilhouette`).**
+  El canal alfa de la silueta (slot 3) se estaba consumiendo **1 byte por píxel** también en los tramos RLE tipo RUN. La regla correcta es **1 byte de alfa por operación**, compartido por todos los píxeles del RUN. El desfase hacía que píxeles oscuros leyeran alfas ajenos altos → vetas negras opacas y ondulación.
+  *Validado fila a fila contra las tablas reales de `Pine3_A.mdl16`: 363/363 filas, incluidas las 79 filas discriminantes con RUN>1.*
+
+- **Motas negras de frames sombra residuales.**
+  Los frames de sombra ahora honran su alfa real. En `Pine3_A` el frame residual (39 px, alfa ≤ 8) queda imperceptible en lugar de pintarse como puntos negros opacos.
+
+- **Sombra unida al objeto.**
+  La sombra se compone en el **mismo lienzo** que el objeto (horneada como negro translúcido, equivalente exacto al *multiply* de `Blend_Black_Bias` para grises), de modo que el objeto y su sombra van juntos en mapa, visualizador y export PNG.
+
+- **Falsos frames de geometría (`_tableOK`).**
+  Una firma `01 32 10` puede aparecer por azar dentro de los datos RLE. Ahora se exige que la tabla de filas sea monótona y que sus offsets quepan en la capa; los pseudo-frames se descartan, eliminando líneas distorsionadas.
+
+- **Variantes de animación apiladas.**
+  Los modelos animados (árboles que se mecen) traen varios frames casi idénticos. Apilarlos superponía N sombras desplazadas. Ahora solo se pinta una por grupo (criterio estructural: mismo tamaño y posición ±2 px); el resto siguen accesibles como capas.
+
+- **Elección del frame principal.**
+  Un frame de sombra grande podía tener más píxeles que el objeto y "robar" la caja/ancla. Ahora los frames no-sombra tienen prioridad al elegir la imagen principal.
+
+### Principios de diseño
+
+- **Genérico, sin casos especiales.** Toda la lógica es estructural y funciona con *cualquier* MDL16/FRM16; no hay configuraciones por nombre de archivo.
+- **Fidelidad al formato.** El blending y el consumo de alfa se derivan de los decompiles del motor (Ghidra), no de aproximaciones visuales.
+- **Autocontenido.** Solo archivos estáticos; sin dependencias ni build.
+- **Indicador de versión.** Hay un sello visible en la esquina de la UI para descartar copias en caché o builds antiguos de un vistazo.
 
 ---
 
-## Credits and License
+## Créditos y licencia
 
-* **FRM16 Specification:** Based on reverse engineering of the format (Edheldil's RLE scheme as a starting point) and engine decompiles.
-* *Lionheart: Legacy of the Crusader* is the property of its respective owners. This tool does not distribute game assets; it only reads them from your local copy. Add the license you decide for the editor code here (e.g., MIT).
+- **Myth Drannor** — reutilización de assets de *Lionheart: Legacy of the Crusader* para mapas estáticos del Infinity Engine.
+- Especificación de FRM16 basada en ingeniería inversa del formato (esquema RLE de Edheldil como punto de partida) y en decompiles del motor.
+
+*Lionheart: Legacy of the Crusader* es propiedad de sus respectivos titulares. Esta herramienta no distribuye assets del juego; solo los lee desde tu copia local. Añade aquí la licencia que decidas para el código del editor (por ejemplo MIT).

@@ -69,12 +69,19 @@ window.addEventListener('keydown', e=>{
         }
       }
     }
-    const step=e.shiftKey?1:8; let mv=false;
-    if(e.key==='ArrowUp'){ o.y-=step; mv=true; } else if(e.key==='ArrowDown'){ o.y+=step; mv=true; }
-    else if(e.key==='ArrowLeft'){ o.x-=step; mv=true; } else if(e.key==='ArrowRight'){ o.x+=step; mv=true; }
-    else if(e.key==='h'||e.key==='H'){ pushUndo(); o.flipH=!o.flipH; mv=true; }
-    else if(e.key==='v'||e.key==='V'){ pushUndo(); o.flipV=!o.flipV; mv=true; }
-    else if(e.key==='Delete'||e.key==='Backspace'){ deleteObject(o.id); e.preventDefault(); return; }
+    const step=e.shiftKey?1:8; let mv=false; const sel=selection();
+    if((e.ctrlKey||e.metaKey) && !e.altKey){                        // portapapeles y selección total
+      const k=e.key.toLowerCase();
+      if(k==='c'){ $('btnCopy').onclick(); e.preventDefault(); return; }
+      if(k==='x'){ $('btnCut').onclick();  e.preventDefault(); return; }
+      if(k==='v'){ $('btnPaste').onclick(); e.preventDefault(); return; }
+      if(k==='a'){ selectMany(state.map.objects.filter(o=>effVisible(o)).map(o=>o.id),false); e.preventDefault(); return; }
+    }
+    if(e.key==='ArrowUp'){ for(const s of sel) s.y-=step; mv=true; } else if(e.key==='ArrowDown'){ for(const s of sel) s.y+=step; mv=true; }
+    else if(e.key==='ArrowLeft'){ for(const s of sel) s.x-=step; mv=true; } else if(e.key==='ArrowRight'){ for(const s of sel) s.x+=step; mv=true; }
+    else if((e.key==='h'||e.key==='H') && !e.ctrlKey && !e.metaKey){ pushUndo(); for(const s of sel) s.flipH=!s.flipH; mv=true; }
+    else if((e.key==='v'||e.key==='V') && !e.ctrlKey && !e.metaKey){ pushUndo(); for(const s of sel) s.flipV=!s.flipV; mv=true; }
+    else if(e.key==='Delete'||e.key==='Backspace'){ deleteSelection(); e.preventDefault(); return; }
     if(mv){ e.preventDefault(); markDirty(); renderMinimap(); updateStatus(); }
   }
 });

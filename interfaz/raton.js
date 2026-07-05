@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================ MOUSE */
-let dragMode=null, panStart=null, objStart=null, spaceDown=false, resizeData=null, shiftAdjust=false;
+let dragMode=null, panStart=null, objStart=null, spaceDown=false, resizeData=null, shiftAdjust=false, marquee=null;
 cv.addEventListener('wheel', e=>{
   e.preventDefault();
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
@@ -43,7 +43,16 @@ cv.addEventListener('mousedown', e=>{
     const hnd=resizeHandleAt(mx,my);
     if(hnd){ const o=obj(state.selObj); dragMode='resize'; resizeData={corner:hnd,ox:o.x,oy:o.y,ow:o.w,oh:o.h,mx,my}; pushUndo(); e.preventDefault(); return; }
     const hit=hitObject(wx,wy);
-    if(hit){ selectObject(hit.id); dragMode='obj'; objStart={ox:hit.x,oy:hit.y,mx,my}; pushUndo(); }
+    const add=e.ctrlKey||e.metaKey;
+    if(hit){
+      if(add){ selectObject(hit.id,true); return; }               // alternar en la selección, sin arrastrar
+      if(!selSet.has(hit.id)) selectObject(hit.id);               // fuera de la selección → selección simple
+      else { state.selObj=hit.id; refreshSelRows(); markDirty(); }// dentro → ese pasa a principal
+      dragMode='obj';
+      objStart={mx,my, items:selection().map(o=>({o,ox:o.x,oy:o.y}))};   // arrastra TODA la selección
+      pushUndo();
+    }
+    else if(e.shiftKey && state.mode!=='paint'){ dragMode='marquee'; marquee={x0:wx,y0:wy,x1:wx,y1:wy,add}; markDirty(); }
     else { dragMode='pan'; panStart={mx,my,cx:cam.x,cy:cam.y}; stage.dataset.mode='pan'; deselect(); }
   }
 });
@@ -53,9 +62,20 @@ window.addEventListener('mousemove', e=>{
   if(dragMode==='pan'){ cam.x=panStart.cx-(mx-panStart.mx)/cam.zoom; cam.y=panStart.cy-(my-panStart.my)/cam.zoom; markDirty(); renderMinimap(); }
   else if(dragMode==='paint'){ brushStroke(s2wX(mx),s2wY(my)); }
   else if(dragMode==='resize'){ const o=obj(state.selObj); if(o){ applyResize(o,resizeData,mx,my,e.shiftKey); markDirty(); updateStatus(); renderMinimap(); } }
-  else if(dragMode==='obj'){ const o=obj(state.selObj); if(o){ o.x=Math.round(objStart.ox+(mx-objStart.mx)/cam.zoom); o.y=Math.round(objStart.oy+(my-objStart.my)/cam.zoom); markDirty(); updateStatus(); renderMinimap(); } }
+  else if(dragMode==='obj'){ const dx=(mx-objStart.mx)/cam.zoom, dy=(my-objStart.my)/cam.zoom;
+    for(const it of objStart.items){ it.o.x=Math.round(it.ox+dx); it.o.y=Math.round(it.oy+dy); }
+    markDirty(); updateStatus(); renderMinimap(); }
+  else if(dragMode==='marquee'){ marquee.x1=s2wX(mx); marquee.y1=s2wY(my); markDirty(); }
 });
-window.addEventListener('mouseup', ()=>{ if(dragMode==='paint'||dragMode==='obj'||dragMode==='resize') renderMinimap(); if(dragMode==='paint') lastPaint=null; dragMode=null; stage.dataset.mode=state.mode; });
+window.addEventListener('mouseup', ()=>{
+  if(dragMode==='marquee' && marquee){
+    const x0=Math.min(marquee.x0,marquee.x1), x1=Math.max(marquee.x0,marquee.x1);
+    const y0=Math.min(marquee.y0,marquee.y1), y1=Math.max(marquee.y0,marquee.y1);
+    const ids=state.map.objects.filter(o=>effVisible(o) && o.x<x1 && o.x+o.w>x0 && o.y<y1 && o.y+o.h>y0).map(o=>o.id);
+    selectMany(ids, marquee.add);
+    marquee=null; markDirty();
+  }
+  if(dragMode==='paint'||dragMode==='obj'||dragMode==='resize') renderMinimap(); if(dragMode==='paint') lastPaint=null; dragMode=null; stage.dataset.mode=state.mode; });
 cv.addEventListener('mousemove', e=>{ const r=cv.getBoundingClientRect(); const mx=e.clientX-r.left, my=e.clientY-r.top; const wx=s2wX(mx), wy=s2wY(my); updateStatus(wx,wy);
   if(state.mode==='paint'){ brushWX=wx; brushWY=wy; markDirty(); }
   else if(!dragMode){ const hnd=resizeHandleAt(mx,my); cv.style.cursor = hnd ? ((hnd==='nw'||hnd==='se')?'nwse-resize':'nesw-resize') : ''; }

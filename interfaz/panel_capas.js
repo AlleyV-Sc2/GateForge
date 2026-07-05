@@ -7,15 +7,34 @@ function effVisible(o){
   if(o.groupId!=null){ const g=group(o.groupId); if(g && g.visible===false) return false; }
   return true;
 }
-function selectObject(id){
-  state.selObj=id; markDirty();
-  document.querySelectorAll('.objrow[data-sel="1"]').forEach(n=>n.dataset.sel='0');
-  const row=document.querySelector(`.objrow[data-id="${id}"]`); if(row){ row.dataset.sel='1'; row.scrollIntoView({block:'nearest'}); }
+const selSet=new Set();   // MULTISELECCIÓN: ids marcados; state.selObj = principal (tiradores)
+function selection(){ const out=state.map.objects.filter(o=>selSet.has(o.id)); if(out.length) return out; const o=obj(state.selObj); return o?[o]:[]; }
+function refreshSelRows(){ document.querySelectorAll('.objrow').forEach(n=>{ const id=+n.dataset.id; n.dataset.sel=(id===state.selObj||selSet.has(id))?'1':'0'; }); }
+function selectObject(id, add){
+  if(add){                                        // Ctrl/Shift+clic: alternar en el conjunto
+    if(state.selObj!=null) selSet.add(state.selObj);
+    if(selSet.has(id)){ selSet.delete(id); state.selObj=selSet.size?[...selSet][selSet.size-1]:null; }
+    else { selSet.add(id); state.selObj=id; }
+  } else { selSet.clear(); selSet.add(id); state.selObj=id; }
+  markDirty(); refreshSelRows();
+  const row=document.querySelector(`.objrow[data-id="${id}"]`); if(row) row.scrollIntoView({block:'nearest'});
   updateStatus();
 }
-function deselect(){ state.selObj=null; markDirty(); document.querySelectorAll('.objrow[data-sel="1"]').forEach(n=>n.dataset.sel='0'); }
+function selectMany(ids, add){
+  if(!add) selSet.clear();
+  for(const i of ids) selSet.add(i);
+  state.selObj = ids.length ? ids[ids.length-1] : (selSet.size?[...selSet][selSet.size-1]:null);
+  markDirty(); refreshSelRows(); updateStatus();
+}
+function deselect(){ state.selObj=null; selSet.clear(); markDirty(); document.querySelectorAll('.objrow[data-sel="1"]').forEach(n=>n.dataset.sel='0'); }
+function deleteSelection(){
+  const ids=new Set(selection().map(o=>o.id)); if(!ids.size) return;
+  pushUndo();
+  state.map.objects=state.map.objects.filter(o=>!ids.has(o.id));
+  deselect(); renderObjList(); markDirty(); renderMinimap();
+}
 
-let reorderId=null;
+let reorderId=null, reorderGid=null;   // arrastre de objeto / de CARPETA entera
 function clearMarks(){ document.querySelectorAll('.dz-above,.dz-below,.dz-into').forEach(n=>n.classList.remove('dz-above','dz-below','dz-into')); }
 
 /* ---- render the layer tree (top z first) ---- */
@@ -41,7 +60,7 @@ function renderObjList(){
 function makeObjRow(o){
   const info=state.files.get(o.path);
   const row=document.createElement('div'); row.className='objrow'; row.dataset.id=o.id; row.draggable=true;
-  if(o.id===state.selObj) row.dataset.sel='1';
+  if(o.id===state.selObj||selSet.has(o.id)) row.dataset.sel='1';
   if(!effVisible(o)) row.classList.add('hid');
   const eye=document.createElement('span'); eye.className='eye'+(o.visible===false?' off':''); eye.textContent='👁';
   eye.title='Mostrar / ocultar'; eye.onclick=ev=>{ ev.stopPropagation(); toggleObjVis(o.id); };
@@ -50,14 +69,16 @@ function makeObjRow(o){
   const del=document.createElement('button'); del.className='del'; del.textContent='🗑';
   del.onclick=ev=>{ ev.stopPropagation(); deleteObject(o.id); };
   row.append(eye,thumb,name,del);
-  row.onclick=()=>selectObject(o.id);
+  row.onclick=ev=>selectObject(o.id, ev.ctrlKey||ev.metaKey||ev.shiftKey);
   row.ondblclick=()=>centerOnObject(o.id);
   row.ondragstart=ev=>{ reorderId=o.id; ev.dataTransfer.effectAllowed='move'; ev.dataTransfer.setData('text/plain',''); row.classList.add('dragging'); ev.stopPropagation(); };
   row.ondragend=()=>{ reorderId=null; row.classList.remove('dragging'); clearMarks(); };
-  row.ondragover=ev=>{ if(reorderId==null||reorderId===o.id)return; ev.preventDefault(); ev.dataTransfer.dropEffect='move';
+  row.ondragover=ev=>{ if(reorderGid==null && (reorderId==null||reorderId===o.id))return; ev.preventDefault(); ev.dataTransfer.dropEffect='move';
     const r=row.getBoundingClientRect(); const after=(ev.clientY-r.top)>r.height/2; clearMarks(); row.classList.add(after?'dz-below':'dz-above'); };
-  row.ondrop=ev=>{ if(reorderId==null)return; ev.preventDefault(); ev.stopPropagation();
-    const r=row.getBoundingClientRect(); const after=(ev.clientY-r.top)>r.height/2; clearMarks(); dropOnObject(reorderId,o.id,after); };
+  row.ondrop=ev=>{ if(reorderGid==null && reorderId==null)return; ev.preventDefault(); ev.stopPropagation();
+    const r=row.getBoundingClientRect(); const after=(ev.clientY-r.top)>r.height/2; clearMarks();
+    if(reorderGid!=null){ moveGroupBlock(reorderGid,{objId:o.id},after); return; }
+    dropOnObject(reorderId,o.id,after); };
   return row;
 }
 function makeGroupRow(g, objs){
@@ -73,10 +94,20 @@ function makeGroupRow(g, objs){
   const del=document.createElement('button'); del.className='del'; del.textContent='🗑'; del.title='Quitar carpeta (conserva las imágenes)';
   del.onclick=ev=>{ ev.stopPropagation(); deleteGroup(g.id); };
   head.append(arr,eye,ico,name,del);
-  // drop target: drop an image here to put it in this folder
-  head.ondragover=ev=>{ if(reorderId==null)return; ev.preventDefault(); ev.dataTransfer.dropEffect='move'; clearMarks(); head.classList.add('dz-into'); };
+  // La CARPETA entera se puede arrastrar para recolocarla (mueve su bloque de objetos en z)
+  head.draggable=true;
+  head.ondragstart=ev=>{ reorderGid=g.id; ev.dataTransfer.effectAllowed='move'; ev.dataTransfer.setData('text/plain',''); head.classList.add('dragging'); ev.stopPropagation(); };
+  head.ondragend=()=>{ reorderGid=null; head.classList.remove('dragging'); clearMarks(); };
+  // drop: imagen → meterla en la carpeta · otra carpeta → reordenar encima/debajo
+  head.ondragover=ev=>{
+    if(reorderGid!=null && reorderGid!==g.id){ ev.preventDefault(); ev.dataTransfer.dropEffect='move';
+      const r=head.getBoundingClientRect(); const after=(ev.clientY-r.top)>r.height/2; clearMarks(); head.classList.add(after?'dz-below':'dz-above'); return; }
+    if(reorderId==null)return; ev.preventDefault(); ev.dataTransfer.dropEffect='move'; clearMarks(); head.classList.add('dz-into'); };
   head.ondragleave=()=>head.classList.remove('dz-into');
-  head.ondrop=ev=>{ if(reorderId==null)return; ev.preventDefault(); ev.stopPropagation(); head.classList.remove('dz-into'); setObjGroup(reorderId, g.id); };
+  head.ondrop=ev=>{
+    if(reorderGid!=null && reorderGid!==g.id){ ev.preventDefault(); ev.stopPropagation();
+      const r=head.getBoundingClientRect(); const after=(ev.clientY-r.top)>r.height/2; clearMarks(); moveGroupBlock(reorderGid,{gid:g.id},after); return; }
+    if(reorderId==null)return; ev.preventDefault(); ev.stopPropagation(); head.classList.remove('dz-into'); setObjGroup(reorderId, g.id); };
   wrap.appendChild(head);
   if(!g.collapsed){
     const body=document.createElement('div'); body.className='grp-body';
@@ -141,6 +172,30 @@ function dropOnObject(dragId, targetId, after){
   arr.splice(after?ti:ti+1, 0, dragged);     // "after"=below target visually=lower z
   markDirty(); renderMinimap(); deferRenderObjList();
 }
+// Mueve el BLOQUE completo de la carpeta gid junto al destino (objeto o carpeta), conservando
+// el orden interno. 'after' = visualmente DEBAJO del destino = índice z menor (objects = z asc,
+// la lista se pinta en reverso). Si el objeto destino está dentro de una carpeta, el destino
+// efectivo es el bloque de esa carpeta (no se parte ningún bloque).
+function moveGroupBlock(gid, target, after){
+  const arr=state.map.objects;
+  const block=arr.filter(o=>o.groupId===gid);
+  if(!block.length) return;                                    // carpeta vacía: nada en z
+  const rest=arr.filter(o=>o.groupId!==gid);
+  let lo=-1, hi=-1;
+  if(target.gid!=null){
+    rest.forEach((o,i)=>{ if(o.groupId===target.gid){ if(lo<0)lo=i; hi=i; } });
+  } else {
+    const i=rest.findIndex(o=>o.id===target.objId);
+    if(i>=0){ const t=rest[i];
+      if(t.groupId!=null){ rest.forEach((o,k)=>{ if(o.groupId===t.groupId){ if(lo<0)lo=k; hi=k; } }); }
+      else { lo=hi=i; } }
+  }
+  pushUndo();
+  if(lo<0) rest.push(...block);
+  else rest.splice(after? lo : hi+1, 0, ...block);
+  state.map.objects=rest;
+  markDirty(); renderMinimap(); deferRenderObjList();
+}
 $('btnNewGroup').onclick=newGroup;
 
 function drawThumb(canvas, key){
@@ -163,6 +218,7 @@ function refreshThumbs(key){
 function deleteObject(id){
   pushUndo();
   state.map.objects=state.map.objects.filter(o=>o.id!==id);
+  selSet.delete(id);
   if(state.selObj===id) deselect();
   renderObjList(); markDirty(); renderMinimap();
 }
