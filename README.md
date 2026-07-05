@@ -1,5 +1,3 @@
-Here is the translation of your text into English, formatted as a README for clarity and scannability:
-
 # Lionheart Map Editor
 
 A browser-based map editor to reuse assets from *Lionheart: Legacy of the Crusader* (proprietary MDL16 and FRM16 formats) as static maps for the Infinity Engine (BG2:EE / EET and compatibles).
