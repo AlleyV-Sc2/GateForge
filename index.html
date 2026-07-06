@@ -4,11 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lionheart · Editor de Mapas</title>
+<link rel="stylesheet" href="styles/editor.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<link rel="stylesheet" href="estilos/editor.css">
 </head>
 <body>
-<div style="position:fixed;right:8px;bottom:8px;z-index:9999;background:#c0392b;color:#fff;font:700 11px monospace;padding:3px 8px;border-radius:6px;pointer-events:none">v13 · multisel · capas↕ · MDL16→BAM</div>
 <div id="app">
 
   <!-- ===== TOOLBAR ===== -->
@@ -38,6 +37,7 @@
       <button class="tb-btn icon" id="btnResize" title="Cambiar tamaño">📐</button>
       <button class="tb-btn icon" id="btnMove" title="Mover">✋</button>
       <button class="tb-btn icon" id="btnFlipH" data-i18n-title="t_flipH" title="Voltear horizontal">⇄</button>
+      <button class="tb-btn icon" id="btnAlign" data-i18n-title="t_align" title="Align to target (A)">⌖</button>
       <button class="tb-btn icon" id="btnBg" data-i18n-title="t_bg" title="Fondo">◐</button>
     </div>
     <!-- Modo -->
@@ -48,18 +48,12 @@
     </div>
     <!-- Herramientas MDL16 -->
     <div class="tb-group">
-      <button class="tb-btn icon" id="btnShiftTool" title="Ajustador Shift MDL16">🎯</button>
-      <button class="tb-btn icon" id="btnExtractTool" title="Extractor / Conversor MDL16 → PNG (multicapa)">📦</button>
-<button class="tb-btn icon" id="btnBamTool" title="Convertir un MDL16 a .BAM de Infinity Engine (frames + ancla)">🎞️ MDL16 → BAM</button>
+<button class="tb-btn icon" id="btnBamTool" data-i18n-title="b_bam" title="MDL16 → BAM (Infinity Engine)">🎞️</button>
       <button class="tb-btn icon" id="btnRecolorTool" title="Recolorear imágenes y guardar">🎨</button>
     </div>
     <div class="spacer"></div>
     <div class="tb-group" style="border-right:none;border-left:1px solid var(--line);margin-left:4px">
-      <button class="tb-btn" id="btnLang" title="Idioma / Language">
-        <span class="fl" data-lang="es" data-active="1">🇪🇸</span><span class="fl" data-lang="en">🇬🇧</span>
-      </button>
-      <button class="tb-btn icon" id="btnKeys" data-i18n-title="b_keys" title="Atajos de teclado">⌨️</button>
-      <button class="tb-btn icon" id="btnAbout" data-i18n-title="b_credits" title="Créditos">ℹ️</button>
+      <button class="tb-btn icon" id="btnInfo" data-i18n-title="b_info" title="Information">ℹ️</button>
     </div>
   </div>
 
@@ -69,6 +63,13 @@
       <button class="bb-tool" id="bbBrush" data-active="1" data-i18n-title="bb_brush" title="">🖌️</button>
       <button class="bb-tool" id="bbEraser" data-i18n-title="bb_eraser" title="">🧽</button>
     </div>
+    <div class="bb-group" id="bbShapes">
+      <button class="bb-tool" data-shape="circle" data-active="1" data-i18n-title="bb_circle" title="">●</button>
+      <button class="bb-tool" data-shape="square" data-i18n-title="bb_square" title="">■</button>
+      <button class="bb-tool" data-shape="diamond" data-i18n-title="bb_diamond" title="">◆</button>
+      <button class="bb-tool" data-shape="spray" data-i18n-title="bb_spray" title="">💨</button>
+      <button class="bb-tool" data-shape="chalk" data-i18n-title="bb_chalk" title="">▒</button>
+    </div>
     <div class="bb-group">
       <button class="bb-tool" id="bbFill" data-i18n-title="bb_fill" title="">🪣</button>
       <button class="bb-tool" id="bbClear" data-i18n-title="bb_clear" title="">🗑️</button>
@@ -76,7 +77,6 @@
     <label class="bb-ctl"><span data-i18n="bb_size">Tamaño</span><input type="range" id="bbSize" min="8" max="420" value="96"><span class="bb-val" id="bbSizeV">96</span></label>
     <label class="bb-ctl"><span data-i18n="bb_soft">Difuminado</span><input type="range" id="bbSoft" min="0" max="100" value="60"><span class="bb-val" id="bbSoftV">60%</span></label>
     <label class="bb-ctl"><span data-i18n="bb_flow">Flujo</span><input type="range" id="bbFlow" min="4" max="100" value="55"><span class="bb-val" id="bbFlowV">55%</span></label>
-    <div class="bb-hint" data-i18n="bb_hint">Pinta sobre la capa activa para mezclar · [ ] tamaño · B/E pincel/borrador</div>
   </div>
 
   <!-- ===== BODY ===== -->
@@ -90,7 +90,11 @@
 
       <div><div class="panel-h h-tree" data-i18n="h_files">Archivos · arrastra al mapa</div></div>
       <div id="treeWrap">
-        <input id="search" type="text" data-i18n-ph="ph_search" placeholder="Buscar archivo…">
+        <div style="display:flex;gap:4px;align-items:center">
+          <input id="search" type="text" data-i18n-ph="ph_search" placeholder="Buscar archivo…" style="flex:1">
+          <button class="tb-btn icon" id="treeOpenAll" data-i18n-title="tree_open_all" title="Expand all">⊞</button>
+          <button class="tb-btn icon" id="treeCloseAll" data-i18n-title="tree_close_all" title="Collapse all">⊟</button>
+        </div>
         <div id="tree"></div>
       </div>
 
@@ -108,15 +112,19 @@
       <canvas id="canvas"></canvas>
       <div id="status">—</div>
       <div id="empty">
-        <h2 data-i18n="empty_h">Editor de mapas para Infinity Engine</h2>
-        <p data-i18n-html="empty_p">Sigue estos pasos para cargar el contenido del juego:</p>
-        <ol id="emptySteps" data-i18n-html="empty_steps" style="text-align:left;max-width:520px;margin:14px auto 4px;padding-left:22px;line-height:1.7;color:#c8cfd8;font-size:13.5px">
-          <li>Descomprime el archivo <code>Data.dat</code> de tu directorio de instalación de <i>Lionheart</i>.</li>
-          <li>Pulsa el botón de abajo y selecciona la carpeta <code>Data</code> que acabas de descomprimir (la que contiene <code>Cache</code> dentro).</li>
-          <li>Puedes añadir tus propias carpetas con archivos <code>.png</code> personalizados dentro de esa carpeta <code>Data</code>; el editor también los cargará.</li>
-        </ol>
-        <button class="big" id="btnFolder2" data-i18n="empty_btn">📁 Seleccionar carpeta Data…</button>
-        <p style="font-size:11px" data-i18n="empty_note">Requiere Chrome o Edge. La carpeta se lee solo en tu equipo; nada se sube a ningún sitio.</p>
+        <div class="cover">
+          <div class="coverInner">
+            <h2 data-i18n="empty_h">Editor de mapas para Infinity Engine</h2>
+            <p data-i18n-html="empty_p">Sigue estos pasos para cargar el contenido del juego:</p>
+            <ol id="emptySteps" data-i18n-html="empty_steps">
+              <li>Descomprime el archivo <code>Data.dat</code> de tu directorio de instalación de <i>Lionheart</i>.</li>
+              <li>Pulsa el botón de abajo y selecciona la carpeta <code>Data</code> que acabas de descomprimir (la que contiene <code>Cache</code> dentro).</li>
+              <li>Puedes añadir tus propias carpetas con archivos <code>.png</code> personalizados dentro de esa carpeta <code>Data</code>; el editor también los cargará.</li>
+            </ol>
+            <button class="lhbtn" id="btnFolder2"><span data-i18n="empty_btn">Seleccionar carpeta Data…</span></button>
+            <p class="mini" data-i18n="empty_note">Requiere Chrome o Edge. La carpeta se lee solo en tu equipo; nada se sube a ningún sitio.</p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -151,7 +159,7 @@
       <div class="viewer-gridwrap"><div class="viewer-grid" id="viewerGrid"></div></div>
     </div>
     <div class="vlightbox" id="vLightbox">
-      <button class="vlclose" id="vlClose">✕</button>
+      <button class="tb-btn" id="vlToBam" data-i18n-title="b_tobam" title="Send to MDL16 → BAM" style="position:absolute;top:10px;right:52px;z-index:5">🎞️→BAM</button><button class="vlclose" id="vlClose">✕</button>
       <canvas id="vlCanvas"></canvas>
       <div class="vlname" id="vlName"></div>
     </div>
@@ -245,35 +253,33 @@
 <input type="file" id="zaxInput" accept=".zax,.txt" class="hidden">
 
 
-<script src="decodificador/decoder_py.js"></script>
-<script src="nucleo/nucleo.js"></script>
-<script src="carga/carga_carpeta.js"></script>
-<script src="carga/arbol.js"></script>
-<script src="decodificador/frm16.js"></script>
-<script src="decodificador/cache_imagenes.js"></script>
-<script src="objetos/mdl16.js"></script>
-<script src="terreno/terreno.js"></script>
-<script src="interfaz/minimapa.js"></script>
-<script src="interfaz/raton.js"></script>
-<script src="interfaz/arrastrar_soltar.js"></script>
-<script src="interfaz/panel_capas.js"></script>
-<script src="interfaz/modos.js"></script>
-<script src="mapa/deshacer_portapapeles.js"></script>
-<script src="mapa/nuevo_guardar_abrir.js"></script>
-<script src="mapa/importar_zax.js"></script>
-<script src="mapa/exportar_png.js"></script>
-<script src="interfaz/modal_creditos.js"></script>
-<script src="interfaz/modal_atajos.js"></script>
-<script src="interfaz/visualizador.js"></script>
-<script src="interfaz/teclado.js"></script>
-<script src="interfaz/estado_inicio.js"></script>
-<script src="herramientas/herramientas_mdl16.js"></script>
-<script src="herramientas/guardar_disco.js"></script>
-<script src="herramientas/ajustador_shift.js"></script>
-<script src="herramientas/extractor_conversor.js"></script>
-<script src="herramientas/exportar_bam.js"></script>
-<script src="herramientas/recolor.js"></script>
-<script src="herramientas/bam_ie.js"></script>
-<script src="herramientas/tamano_mover.js"></script>
+<script src="decoder/decoder_py.js"></script>
+<script src="core/core.js"></script>
+<script src="loader/folder_loading.js"></script>
+<script src="loader/tree.js"></script>
+<script src="decoder/frm16.js"></script>
+<script src="decoder/image_cache.js"></script>
+<script src="objects/mdl16.js"></script>
+<script src="terrain/terrain.js"></script>
+<script src="ui/minimap.js"></script>
+<script src="ui/mouse.js"></script>
+<script src="ui/drag_drop.js"></script>
+<script src="ui/layers_panel.js"></script>
+<script src="ui/modes.js"></script>
+<script src="map/undo_clipboard.js"></script>
+<script src="map/new_save_open.js"></script>
+<script src="map/import_zax.js"></script>
+<script src="map/export_png.js"></script>
+<script src="ui/credits_modal.js"></script>
+<script src="ui/shortcuts_modal.js"></script>
+<script src="ui/viewer.js"></script>
+<script src="ui/keyboard.js"></script>
+<script src="ui/settings.js"></script>
+<script src="ui/status_init.js"></script>
+<script src="tools/mdl16_tools.js"></script>
+<script src="tools/disk_save.js"></script>
+<script src="tools/recolor.js"></script>
+<script src="tools/resize_move.js"></script>
+<script src="tools/bam_ie.js"></script>
 </body>
 </html>
