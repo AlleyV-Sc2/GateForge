@@ -424,6 +424,7 @@ const AREA = (()=>{
   async function autoSR(){
     const m=state.map; if(m.ie) return;
     if(typeof POR2!=='undefined' && POR2.has(m)) return POR2.auto();       // Pool of Radiance rooms: depth + collision
+    if(typeof TOEE!=='undefined' && TOEE.has(m)) return TOEE.auto();       // ToEE maps: the game's walking tiles + clipping meshes
     toast(t('ar_autoSR_w'));
     await Promise.all([...new Set(m.objects.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p)));
     const a=A(), d=dims(), r=AREAAUTO.searchMap(m, a, d);
@@ -464,6 +465,7 @@ const AREA = (()=>{
   }
   async function autoWalls(){
     if(typeof POR2!=='undefined' && POR2.has(state.map) && selection().every(o=>POR2.isPiece(o))) return POR2.auto();   // Pool of Radiance rooms
+    if(typeof TOEE!=='undefined' && TOEE.has(state.map) && !selection().length) return TOEE.auto();   // ToEE maps
     // Lionheart editor markers and effects are invisible in the game → never walls
     const m=state.map, picked=selection(), objs=(picked.length?picked:m.objects).filter(o=>effVisible(o) && o.h>=40 && o.w>=16 && o.cat!=='ed' && o.cat!=='fx');
     if(!objs.length){ toast(t('ar_noObjs'),true); return; }

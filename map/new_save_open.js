@@ -16,7 +16,7 @@ function serializeMap(){
   return { format:'lionheart-map', version:9, tileSize:TILE, gridW:m.gridW, gridH:m.gridH,
     pxW:m.pxW||null, pxH:m.pxH||null, source:m.source||null, bgColor:m.bgColor||'#000000', develop:m.develop||null,
     maskScale:maskScaleFor(m),
-    terrainLayers:m.terrainLayers.map(L=> L.kind==='lhground' ? LHG.serialize(L) : L.kind==='ietiles' ? IETILES.serialize(L)
+    terrainLayers:m.terrainLayers.map(L=> L.kind==='lhground' ? LHG.serialize(L) : L.kind==='ietiles' ? IETILES.serialize(L) : L.kind==='toeeground' ? TOEE.serialize(L)
       : ({ id:L.id, type:L.type||'texture', name:L.name, visible:L.visible!==false, locked:!!L.locked, opacity:(L.opacity==null?1:L.opacity), blend:L.blend||'source-over',
            texKey:L.texKey||null, tex:L.tex||null, adj:L.adj||null, color:L.color||null, mask:L.mask?L.mask.serialize():'full' })),
     activeTerr:m.activeTerr, nextTerrId:m.nextTerrId,
@@ -72,7 +72,8 @@ function loadMap(d){
     const done=()=>{ if(--pending<=0 && state.map===m){ compositeTerrain(); markDirty(); renderMinimap(); renderTerrList(); } };
     for(const sl of d.terrainLayers){
       if(sl.kind==='lhground'){ const G=LHG.deserialize(sl, resolve); m.terrainLayers.push(G); LHG_ensure(G).then(done); continue; }
-      if(sl.kind==='ietiles'){ const G=IETILES.deserialize(sl); m.terrainLayers.push(G); done(); continue; }        // tiles come from the game folder (IET_ensure on first draw)
+      if(sl.kind==='ietiles'){ const G=IETILES.deserialize(sl); m.terrainLayers.push(G); done(); continue; }
+      if(sl.kind==='toeeground'){ const G=TOEE.deserialize(sl); m.terrainLayers.push(G); done(); continue; }       // squares come from the ToEE folder (TOEE_ensure on first draw)        // tiles come from the game folder (IET_ensure on first draw)
       // v6 layer, or v4/v5 texture layer (low-res white×alpha mask → upscaled into the full-resolution mask)
       const L={ id:sl.id, type:sl.type||'texture', texKey:resolve(sl.texKey), name:sl.name||texLabel(sl.texKey), visible:sl.visible!==false, locked:!!sl.locked,
         opacity:(sl.opacity==null?1:sl.opacity), blend:sl.blend||'source-over', tex:{...TEX0,...(sl.tex||{})}, adj:{...ADJ0,...(sl.adj||{})}, color:sl.color||'#6b5a3e', mask:TiledMask.forMap(m) };

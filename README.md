@@ -47,6 +47,7 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
 - Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
 - **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
+- **The Temple of Elemental Evil maps (v2)**: the temple button reads the game's `.dat` archives where they are; pick one of its 118 maps, mark a part of its picture and open it as a new map (ground drawn 1:1 from the game's JPEG squares, kept by reference); **⚙️ Automatic** makes the search map from the game's walking tiles and floor materials and the walls from its clipping meshes, with baselines on the floor line.
 - **Pool of Radiance objects one by one**: all 191 object models of the game in Files → Pool of Radiance · Objetos, by kind; drag one onto the map and it stands where it is dropped (drawn for that spot, in the folder of its room); every PoR2 object moves freely (sorted by the floor under it, regrouped into the room it is left in), **R / Shift+R** turn it, **PgUp / PgDn** raise it onto a table or a wall; skinned models and CNK textures are read too.
 - **Pool of Radiance objects and doors**: every room brings its objects (pillars, arches, bookcases, rocks, tables, lamps…) where the game puts them, drawn from their 3D models with the game's camera, covered by the walls in front of them (room depth) and lit by the floor they stand on; a room and its objects live in one layers folder and move / delete together; doors with an opening animation become BG doors (picture open and closed, door tiles, WED/ARE doors); the Automatic uses the objects as blockers and gives them wall polygons.
 - **Pool of Radiance rooms**: 🏰 loads *Pool of Radiance: Ruins of Myth Drannor*'s Data folder; its 464 joinable rooms (1664×1280 each) go in Files → Pool of Radiance and snap to their grid; seams are coloured (fits / cut / corridor into a wall); new empty map, random dungeon like the game's (units + border) or any part of a game map; **⚙️ Automatic** builds the search map and the wall polygons (baselines on the floor line) from each room's depth buffer and collision mesh.
@@ -132,6 +133,10 @@ por2/             Pool of Radiance: por2_formats.js (MCZ/WMC/WMD/INK/Rand reader
                   por2_objects.js (NAT models, INK textures, CNB/NAB animations,
                   LMM/MRK objects, renderer) · por2.js (folder, rooms on the grid,
                   objects and doors, dialog, Automatic)
+toee/             The Temple of Elemental Evil: toee_dat.js (Troika .dat archives) ·
+                  toee_formats.js (map list, map.prp, sectors, clipping meshes, camera) ·
+                  toee_auto.js (search map, walls) · toee.js (folder, dialog, ground
+                  layer «toeeground», Automatic)
 tools/            MDL16 tools, disk save, shift adjuster, extractor,
                   recolor, resize/move, BAM exporter, creature_bam.js (creature
                   → 13 split BAMs + INI) · a7_anim_slots.js (Argent77's slot

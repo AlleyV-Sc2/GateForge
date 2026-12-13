@@ -13,7 +13,7 @@ const $ = id => document.getElementById(id);
 const T = {
   es:{
     b_new:"🗺️ Nuevo", b_open:"📂 Abrir", b_save:"💾 Guardar", b_export:"🖼️ Exportar PNG",
-    b_zax:"📜 Importar .zax", z_btn_title:"Cargar un mapa original de Lionheart (.zax)", b_por2:"Pool of Radiance: montar mapas con sus salas",
+    b_zax:"📜 Importar .zax", z_btn_title:"Cargar un mapa original de Lionheart (.zax)", b_por2:"Pool of Radiance: montar mapas con sus salas", b_toee:"The Temple of Elemental Evil: áreas con sus mapas",
     z_loaded:"Mapa .zax cargado · {n} modelos · {t} texturas", z_models_only:"{n} modelos colocados (carga la carpeta Cache para ver las imágenes)",
     z_bad:"No parece un .zax válido (falta Width/Height)", z_nocache:"Primero carga la carpeta Cache para resolver los modelos y texturas", z_loading:"Cargando mapa .zax…",
     b_terrain:"🖌️ Terreno", b_objects:"🧩 Objetos", b_folder:"📁 Cargar carpeta Data…", b_credits:"ℹ️ Créditos", b_keys:"⌨️ Atajos de teclado (F1 o ?)", b_viewer:"🔭 Visualizador",
@@ -66,7 +66,7 @@ const T = {
   },
   en:{
     b_new:"🗺️ New", b_open:"📂 Open", b_save:"💾 Save", b_export:"🖼️ Export PNG",
-    b_zax:"📜 Import .zax", z_btn_title:"Load an original Lionheart map (.zax)", b_por2:"Pool of Radiance: build maps with its rooms",
+    b_zax:"📜 Import .zax", z_btn_title:"Load an original Lionheart map (.zax)", b_por2:"Pool of Radiance: build maps with its rooms", b_toee:"The Temple of Elemental Evil: areas from its maps",
     z_loaded:"Loaded .zax · {n} models · {t} textures", z_models_only:"{n} models placed (load the Cache folder to see the images)",
     z_bad:"Not a valid .zax (missing Width/Height)", z_nocache:"Load the Cache folder first to resolve models and textures", z_loading:"Loading .zax map…",
     b_terrain:"🖌️ Terrain", b_objects:"🧩 Objects", b_folder:"📁 Load Data folder…", b_credits:"ℹ️ Credits", b_keys:"⌨️ Keyboard shortcuts (F1 or ?)", b_viewer:"🔭 Content viewer",

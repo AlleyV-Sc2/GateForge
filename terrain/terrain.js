@@ -53,7 +53,7 @@ function duplicateTerrLayer(){
 function delTerr(id){
   const a=state.map.terrainLayers, i=a.findIndex(L=>L.id===id); if(i<0) return;
   terrUndoPush({kind:'lorder', before:a.slice(), active:state.map.activeTerr});
-  if(a[i].kind==='lhground'||a[i].kind==='ietiles') TV.dropLayer(a[i]);
+  if(a[i].kind==='lhground'||a[i].kind==='ietiles'||a[i].kind==='toeeground') TV.dropLayer(a[i]);
   a.splice(i,1); if(state.map.activeTerr===id) state.map.activeTerr=a.length?a[Math.min(i,a.length-1)].id:null;
   compositeTerrain(); markDirty(); renderMinimap(); renderTerrList();
 }
@@ -174,7 +174,7 @@ function drawLayerThumb(c, L, maskThumb){
   const x=c.getContext('2d'); x.clearRect(0,0,c.width,c.height);
   if(maskThumb){ if(!L.mask) return; const W=mapPxW(), H=mapPxH(), k=Math.max(W/c.width,H/c.height); const a=new Uint8Array(c.width*c.height); L.mask.sampleAlpha(0,0,c.width,c.height,k,a);
     const im=x.createImageData(c.width,c.height); for(let i=0;i<a.length;i++){ im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=a[i]; im.data[i*4+3]=255; } x.putImageData(im,0,0); return; }
-  if(L.kind==='lhground'||L.kind==='ietiles'){ if(terrainCanvas.width) x.drawImage(terrainCanvas,0,0,c.width,c.height); return; }
+  if(L.kind==='lhground'||L.kind==='ietiles'||L.kind==='toeeground'){ if(terrainCanvas.width) x.drawImage(terrainCanvas,0,0,c.width,c.height); return; }
   if(L.type==='color'){ x.fillStyle=L.color; x.fillRect(0,0,c.width,c.height); return; }
   const tc=layerTexCanvas(L); if(tc){ x.imageSmoothingEnabled=true; x.drawImage(tc,0,0,c.width,c.height); } else { x.fillStyle='#39414f'; x.fillRect(0,0,c.width,c.height); }
 }
@@ -198,7 +198,7 @@ function makeTerrRow(L, idx){
   const th=document.createElement('canvas'); th.className='tl-thumb'; th.width=30; th.height=30; th.dataset.id=L.id; drawLayerThumb(th,L,false);
   const mt=document.createElement('canvas'); mt.className='tl-mthumb'; mt.width=30; mt.height=30; mt.dataset.id=L.id; if(L.mask) drawLayerThumb(mt,L,true); else mt.style.visibility='hidden';
   const nm=document.createElement('div'); nm.className='tl-name'; nm.textContent=(isLh?'🗺 ':L.type==='color'?'🎨 ':'')+L.name;
-  nm.title= L.kind==='ietiles' ? `${L.res} · ${L.w}×${L.h} tiles · ${L.tis}.TIS${L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}` : isLh ? t('z_groundTip',{n:L.texKeys.length,b:L.blending,m:L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}) : L.name;
+  nm.title= L.kind==='toeeground' ? `ToEE · ${L.map} · ${L.tw}×${L.th} × 256 px` : L.kind==='ietiles' ? `${L.res} · ${L.w}×${L.h} tiles · ${L.tis}.TIS${L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}` : isLh ? t('z_groundTip',{n:L.texKeys.length,b:L.blending,m:L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}) : L.name;
   nm.ondblclick=e=>{ e.stopPropagation(); nm.contentEditable='true'; nm.textContent=L.name; nm.focus(); document.getSelection().selectAllChildren(nm);
     const done=()=>{ nm.contentEditable='false'; const v=nm.textContent.trim(); if(v && v!==L.name){ terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); L.name=v; } renderTerrList(); };
     nm.onblur=done; nm.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter'){ ev.preventDefault(); nm.blur(); } if(ev.key==='Escape'){ nm.textContent=L.name; nm.blur(); } }; };

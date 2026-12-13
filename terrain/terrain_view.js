@@ -46,12 +46,13 @@ const TV = (()=>{
     for(const L of (opts.only?[opts.only]:m.terrainLayers)){
       if(L.visible===false && !opts.only) continue;
       const op=(L.opacity==null?1:L.opacity), blend=L.blend||'source-over';
-      if(L.kind==='ietiles'){
-        // Infinity Engine tiles: pages load once; without the game folder the layer is simply not drawn
-        if(!L._ready){ const p=IET_ensure(L); if(!p || opts.allowPending) continue; return null; }
+      if(L.kind==='ietiles' || L.kind==='toeeground'){
+        // Infinity Engine tiles / ToEE picture squares: they load once; without the game folder the layer is simply not drawn
+        const ens= L.kind==='ietiles'? IET_ensure : TOEE_ensure, tc= L.kind==='ietiles'? IETILES.toCanvas : TOEE.toCanvas;
+        if(!L._ready){ const p=ens(L); if(!p || opts.allowPending) continue; return null; }
         let g;
-        if(opts.lhKey){ const key=`${lhUid(L)}|${L._ver||0}|${opts.lhKey.join('|')}`; const hit=lru(lh,key); g=hit&&hit.cv; if(!g){ g=IETILES.toCanvas(L,x0,y0,ow,oh,k); put(lh,key,g,true); } }
-        else g=IETILES.toCanvas(L,x0,y0,ow,oh,k);
+        if(opts.lhKey){ const key=`${lhUid(L)}|${L._ver||0}|${opts.lhKey.join('|')}`; const hit=lru(lh,key); g=hit&&hit.cv; if(!g){ g=tc(L,x0,y0,ow,oh,k); put(lh,key,g,true); } }
+        else g=tc(L,x0,y0,ow,oh,k);
         const f=adjFilter(L.adj); if(f!=='none') c.filter=f;
         c.globalAlpha=op; c.globalCompositeOperation=blend; c.drawImage(g,0,0);
         if(L.adj && L.adj.tintAmt>0){ c.globalCompositeOperation='color'; c.globalAlpha=op*L.adj.tintAmt; c.fillStyle=L.adj.tint; c.fillRect(0,0,ow,oh); }
@@ -125,6 +126,7 @@ const TV = (()=>{
   async function exportInto(ctx, onProgress){
     for(const L of state.map.terrainLayers) if(L.kind==='lhground' && !L._tex) await LHG_ensure(L);
     for(const L of state.map.terrainLayers) if(L.kind==='ietiles' && !L._ready){ const p=IET_ensure(L); if(p) await p; }
+    for(const L of state.map.terrainLayers) if(L.kind==='toeeground' && !L._ready){ const p=TOEE_ensure(L); if(p) await p; }
     const mw=mapPxW(), mh=mapPxH(), S=512, n=Math.ceil(mw/S)*Math.ceil(mh/S); let i=0;
     for(let y=0;y<mh;y+=S) for(let x=0;x<mw;x+=S){
       const cvs=renderRegion(x,y,Math.min(S,mw-x),Math.min(S,mh-y),1,{}); if(cvs) ctx.drawImage(cvs,x,y);

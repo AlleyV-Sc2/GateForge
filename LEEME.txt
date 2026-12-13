@@ -1,4 +1,4 @@
-GateForge — editor de mapas para Baldur's Gate 1 y 2 · v1
+GateForge — editor de mapas para Baldur's Gate 1 y 2 · v2
 =========================================
 (Antes se llamaba Lionheart Map Editor; la v1 de GateForge sigue donde acabó su v45.)
 Abrir: index.html (funciona en file://, scripts clásicos en orden original)
@@ -82,6 +82,18 @@ v18 (editor de terreno profesional + exportación de área IE):
 - Modo 🏰 Área IE + botón 📦: mapa de búsqueda, alturas, luz, muros (a mano
   o automáticos desde los objetos), entradas, salidas, clima, música y
   versión de noche → ZIP con ARE, WED, TIS, MOS, SR, HT, LM y un .tp2 de WeiDU.
+
+GateForge v2 (mapas de The Temple of Elemental Evil):
+- Botón nuevo (una vidriera del templo): elige la carpeta del juego. Los .dat se leen
+  donde están; no hace falta sacar nada.
+- 🏛 Ventana: los mapas del juego por su nombre (Hommlet, el foso, Nulb, todos los
+  niveles del templo…). Marcas el trozo que quieres sobre su dibujo y lo abres como
+  mapa nuevo: el suelo es ese trozo del dibujo del juego, a tamaño real.
+- ⚙️ Automático: mapa de búsqueda con las casillas por las que se anda en el juego (y
+  su suelo: tierra, hierba, agua, madera, piedra) y muros sacados de las formas 3D que
+  el juego pone delante de los personajes, con su línea base en el suelo.
+- Escala BG de partida: 120 %. Todavía no: objetos 3D (puertas, cofres, muebles),
+  dibujos de noche y luces de las lámparas del mapa.
 
 GateForge v1 (nombre nuevo):
 - La herramienta se llama GateForge: monta áreas de Baldur's Gate 1 y 2 con el arte

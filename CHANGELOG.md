@@ -1,5 +1,13 @@
 # Changelog — GateForge
 
+## v2 — The Temple of Elemental Evil maps
+- New toolbar button (a temple window): pick the folder of *The Temple of Elemental Evil* and its `.dat` archives are read where they are — nothing to extract (`toee/toee_dat.js`: the file table at the end of each archive, zlib-compressed files inflated in the browser; the game's own order, `modules\ToEE.dat` first).
+- 🏛 dialog: the game's maps by name (`rules/MapList.mes` + `mes/map_names.mes`, 118 of them: Hommlet, the moathouse, Nulb, every level of the temple, the elemental nodes…), a small picture of the chosen one and a grid of its 256-px squares; drag over what you want and **open it** as a new map. Its ground is that part of the map's picture, drawn 1:1 from the game's JPEG squares (terrain layer «toeeground», like the tiles of a game area: saved maps keep only where it comes from and load the picture again from the ToEE folder).
+- **⚙️ Automatic** (the 🤖 buttons of the search map and the walls do the same): the **search map** comes from the game's walking tiles (every tile has 3 × 3 sub-tiles, blocked / fly-over / free, and a floor material: dirt, grass, water, wood, stone… → BG materials), and the **walls** from its clipping meshes — the invisible 3D shapes the game draws in front of the characters — laid on the picture with the game's camera: a spot is a wall where walkable floor hides behind it up to a person's height, cut in strips with their baseline on the floor line (as in Pool of Radiance). One undo step.
+- New ToEE areas start as dungeons or outdoor areas as the game says, at **120 % BG scale** (a ToEE person is about 52 px tall, a BG one about 63).
+- Readers in `toee/toee_formats.js` (map list, map properties, sectors with their tiles and lights, clipping meshes, the camera) and the automatic pass in `toee/toee_auto.js` work in the browser and in Node; checked against an independent Python reader (the same 71 084 files, byte for byte) and by laying the walking tiles and the clipping meshes over the pictures.
+- Not yet: the 3D objects ToEE draws live on the maps (doors, chests, furniture), the night pictures, lights from the map's own lamps.
+
 ## v1 — GateForge: the new name
 - The tool is now **GateForge**, a map editor for *Baldur's Gate* 1 and 2 (Infinity Engine) that builds areas with the art of other classic games (*Lionheart*, *Pool of Radiance*…). It was called *Lionheart Map Editor*; GateForge v1 is its v45 with the new name, and the version numbers start again.
 - Saved settings (language, theme, brush, panel sizes, area window, reference character, .zax options, «every room brings its objects») and the imported brushes move to the new name by themselves the first time it opens.
