@@ -316,7 +316,8 @@ function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
       if(it.p){ drawMdlPart(c,o,x,y,unit,it.img,it.p,it.st||null); return; }
       if(it.img){ drawImgFlipped(c,it.img,x,y,o.w*unit,o.h*unit,o.flipH,o.flipV); return; }
       if(it.missing){ if(onMissing) onMissing(o,x,y); return; }
-      const img= typeof POR2!=='undefined' && POR2.isObj(o) ? POR2.objImage(o) : getImg(o.path);   // Pool of Radiance objects: drawn for their place
+      const img= typeof POR2!=='undefined' && POR2.isObj(o) ? POR2.objImage(o)             // Pool of Radiance objects: drawn for their place
+        : typeof TOEE!=='undefined' && TOEE.isObj(o) ? TOEE.objImage(o) : getImg(o.path);   // ToEE objects too
       if(img) drawImgFlipped(c,img,x,y,o.w*unit,o.h*unit,o.flipH,o.flipV); else if(onMissing) onMissing(o,x,y);
     }catch(err){ mdlIssue(o.path, 'error al dibujar: '+(err&&err.message||err)); }
   };

@@ -20,5 +20,6 @@ $('btnPaste').onclick=()=>{ let cb=state.clipboard; if(!cb)return; if(!Array.isA
   pushUndo(); const ids=[];
   for(const src of cb){ const o={...src,id:state.map.nextId++,x:src.x+24,y:src.y+24}; state.map.objects.push(o); ids.push(o.id); }
   if(typeof POR2!=='undefined') POR2.objsMoved(ids.map(id=>obj(id)));
+  if(typeof TOEE!=='undefined') TOEE.objsMoved(ids.map(id=>obj(id)));
   selectMany(ids,false); renderObjList(); markDirty(); renderMinimap(); };
 

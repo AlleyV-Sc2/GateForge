@@ -226,6 +226,11 @@ function drawThumb(canvas, key){
     if(im) paint(im); else setTimeout(()=>{ const im2=o&&POR2.objImage(o); if(im2) paint(im2); },900);
     return;
   }
+  if(typeof TOEE!=='undefined' && TOEE.isObjPath(key)){        // ToEE object: its picture on the map
+    const o=state.map.objects.find(x=>x.path===key), im=o&&TOEE.objImage(o);
+    if(im) paint(im); else setTimeout(()=>{ const im2=o&&TOEE.objImage(o); if(im2) paint(im2); },900);
+    return;
+  }
   const img=getImage(key);                 // FRM16 → canvas · PNG → Image (both cached; refreshThumbs repaints on load)
   if(img) paint(img);
 }

@@ -1,5 +1,14 @@
 # Changelog — GateForge
 
+## v3 — The Temple of Elemental Evil objects: trees, furniture, doors, chests
+- ToEE draws its trees, furniture, doors, chests, the mill wheel, crops… live in 3D on top of the map picture (the picture only has their shadows). Now they come in with the map: opening a part of a ToEE map puts **every object the game draws there** as an editor object, in a layers folder «🌳 Objetos de ToEE». Each one is drawn with the game's camera, turn and size where it stands, and the walls of the map in front of it cover it as in the game.
+- They read like the game: the static objects at the end of each sector and the mobile ones (`.mob`), with their prototype (`rules/protos.tab`) and model (`art/meshes/*.skm` + `.mdf` + `.tga`). What the game does not draw is left out: destroyed, off, «don't draw» or invisible objects and the exit markers (only a highlight). See-through textures (leaves, grilles) blend.
+- They **move** like any object (mouse, arrows, copy / paste, undo): moved, an object is drawn again for its new place and sorted by the floor point under it. They can't be stretched or mirrored. The status bar names the selected one («OakTree-1 · ToEE»).
+- **⚙️ Automatic** with objects: a solid object blocks the floor under it (its shape at knee height; grass and cabbages the game lets you walk through don't), and tall ones (trees, the mill, furniture) make **walls** from their outline, baseline at their foot, so BG characters walk behind them.
+- The export and «Export PNG» draw them. Saved maps keep only where each object comes from (no pictures inside).
+- The ToEE window has a tick «With the game objects» (on by default). A ToEE map opened with v2 gets a button there to put its objects in.
+- Not yet: doors as BG doors (open / closed), the night pictures, lights from the map's own lamps.
+
 ## v2 — The Temple of Elemental Evil maps
 - New toolbar button (a temple window): pick the folder of *The Temple of Elemental Evil* and its `.dat` archives are read where they are — nothing to extract (`toee/toee_dat.js`: the file table at the end of each archive, zlib-compressed files inflated in the browser; the game's own order, `modules\ToEE.dat` first).
 - 🏛 dialog: the game's maps by name (`rules/MapList.mes` + `mes/map_names.mes`, 118 of them: Hommlet, the moathouse, Nulb, every level of the temple, the elemental nodes…), a small picture of the chosen one and a grid of its 256-px squares; drag over what you want and **open it** as a new map. Its ground is that part of the map's picture, drawn 1:1 from the game's JPEG squares (terrain layer «toeeground», like the tiles of a game area: saved maps keep only where it comes from and load the picture again from the ToEE folder).

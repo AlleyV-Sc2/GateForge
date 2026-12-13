@@ -25,6 +25,7 @@ async function renderMapFull(onProgress, opts){
   await TV.exportInto(x, p=>onProgress&&onProgress(p*0.7));
   await Promise.all([...new Set(m.objects.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p)));
   if(typeof POR2!=='undefined') await POR2.prepareObjects(m);          // Pool of Radiance objects, drawn where they stand
+  if(typeof TOEE!=='undefined') await TOEE.prepareObjects(m);          // ToEE objects too
   x.imageSmoothingEnabled=true;
   paintObjects(x, m.objects.filter(effVisible), 1, v=>v, v=>v, k=>state.imgCache.get(k), null, opts&&opts.skip||null);
   await DEV.bake(c, p=>onProgress&&onProgress(0.7+p*0.3));

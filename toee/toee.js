@@ -6,7 +6,9 @@
    · 🏛 dialog: pick a map of the game, drag over its picture what you want → a new map whose ground
      is that part of the picture (terrain layer kind 'toeeground', drawn 1:1 from the JPEG squares);
    · ⚙️ Automatic (the 🤖 buttons of the search map and the walls do the same): search map from the
-     game's walking tiles and floor materials, walls from its clipping meshes (toee/toee_auto.js).
+     game's walking tiles and floor materials, walls from its clipping meshes (toee/toee_auto.js);
+   · 🌳 the 3D objects of the map (trees, furniture, doors, chests…) come in as editor objects, drawn with
+     the game's camera where they stand (toee/toee_models.js); they block walking and make walls.
    New ToEE areas are exported at 120 % (a ToEE person is about 52 px tall, a BG one about 63). */
 const TOEE=(()=>{
   const T=(es,en)=>state.lang==='en'? en : es;
@@ -39,10 +41,11 @@ const TOEE=(()=>{
         const ng=gm.get(P.art+1000);
         maps.push({...e, name:(names.get(e.id)||'').trim()||e.folder, art:P.art, gname:g.toLowerCase(), tiles, x0,y0,x1,y1, night:ng&&ground.has(ng.toLowerCase())? ng.toLowerCase() : null}); }
       maps.sort((a,b)=>a.id-b.id);
-      ready=true;
+      objReset(); ready=true;
     }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return; }
     toast(T(`🏛 ToEE: ${maps.length} mapas listos`,`🏛 ToEE: ${maps.length} maps ready`));
     for(const Ly of (state.map.terrainLayers||[])) if(Ly.kind==='toeeground' && !Ly._ready){ Ly._warned=false; TOEE_ensure(Ly); }
+    if(state.map.objects.some(isObj)) markDirty();                       // objects of a saved map: now they can be drawn
     if($('mdlToolModal') && $('mdlToolModal').classList.contains('show') && $('teBody')) dialog();
   }
 
@@ -105,6 +108,8 @@ const TOEE=(()=>{
     fitView(); if(state.mode!=='place') setMode('place');
     renderObjList(); markDirty(); renderMinimap(); updateStatus();
     TOEE_ensure(L);
+    if(objOn()) addObjects(m).then(n=>{ if(n) toast(T(`🌳 ${n} objetos del juego puestos (árboles, muebles, puertas…). En Área, ⚙️ Automático.`,`🌳 ${n} game objects placed (trees, furniture, doors…). In Area mode, ⚙️ Automatic.`)); })
+      .catch(e=>{ console.error(e); toast('⚠ '+(e&&e.message||e),true); });
     toast(T(`🏛 ${mp.name}: ${tw}×${th} cuadros (${tw*TS}×${th*TS} px). En Área, ⚙️ Automático saca el mapa de búsqueda y los muros.`,`🏛 ${mp.name}: ${tw}×${th} squares (${tw*TS}×${th*TS} px). In Area mode, ⚙️ Automatic makes the search map and the walls.`));
     return m;
   }
@@ -138,17 +143,154 @@ const TOEE=(()=>{
       const a=AREA.A(), d=AREA.dims(), indoor= a.flags.dungeon || !a.flags.outdoor; AREA.pushUndo();
       toast(T('⚙️ Automático: zona transitable…','⚙️ Automatic: walkable area…')); await tick();
       const r=TOEEAUTO.srGrid(R,secs,a.gw,a.gh,d.cw,d.ch,indoor); a.sr=r.sr;
+      // objects: drawn where they stand; a solid one blocks the floor under it (its shape at knee height)
+      await prepareObjects(m); await tick();
+      const objs=m.objects.filter(o=>effVisible(o) && isObj(o)); let blocked=0;
+      for(const o of objs){ const me=OBJ.meta.get(o.path); if(!me || me.flat || me.noBlock) continue; const F=footprint(o); if(!F) continue;
+        let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; for(const [x,y] of F){ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); }
+        for(let gy=Math.max(0,Math.floor(y0/d.ch));gy<=Math.min(a.gh-1,Math.floor(y1/d.ch));gy++) for(let gx=Math.max(0,Math.floor(x0/d.cw));gx<=Math.min(a.gw-1,Math.floor(x1/d.cw));gx++){
+          const px=(gx+.5)*d.cw, py=(gy+.5)*d.ch; let inside=false;
+          for(let i=0,j=F.length-1;i<F.length;j=i++){ const [xi,yi]=F[i], [xj,yj]=F[j]; if((yi>py)!==(yj>py) && px<(xj-xi)*(py-yi)/(yj-yi)+xi) inside=!inside; }
+          const k=gy*a.gw+gx; if(inside && a.sr[k]!==0){ if(a.sr[k]!==8) r.walk--; a.sr[k]=0; blocked++; } } }
       toast(T('⚙️ Automático: muros…','⚙️ Automatic: walls…')); await tick();
       const occ=TOEEAUTO.occGrid(R,secs,cl,mapPxW(m),mapPxH(m),4), W=POR2AUTO.wallPolys(occ,32);
+      // walls of the objects: their outline as drawn (covered parts left out), baseline at their foot
+      for(const o of objs){ const me=OBJ.meta.get(o.path); if(!me || me.flat || me.hpx<40) continue; for(const w of objWalls(o)) W.push({...w, obj:true}); }
       const Hm=mapPxH(m)-1, cy=y=>Math.max(0,Math.min(Hm,y));
       a.walls=a.walls.filter(w=>!w.toee).concat(W.map(w=>({id:a.nextId++, pts:w.pts, base:[w.base[0],cy(w.base[1]),w.base[2],cy(w.base[3])], flags:13, auto:true, toee:true})));
       if(state.mode==='area') AREA.setTool('sr');
       AREA.renderPanel(); markDirty();
-      toast(T(`✅ Automático: ${Math.round(r.walk/a.sr.length*100)} % transitable · ${W.length} muros`,`✅ Automatic: ${Math.round(r.walk/a.sr.length*100)} % walkable · ${W.length} walls`));
-      return {walk:r.walk/a.sr.length, walls:W.length, clips:cl.length};
+      const nO=W.filter(w=>w.obj).length;
+      toast(T(`✅ Automático: ${Math.round(r.walk/a.sr.length*100)} % transitable · ${W.length} muros (${nO} de objetos)`,`✅ Automatic: ${Math.round(r.walk/a.sr.length*100)} % walkable · ${W.length} walls (${nO} from objects)`));
+      return {walk:r.walk/a.sr.length, walls:W.length, clips:cl.length, objWalls:nO, objects:objs.length, blocked};
     }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return null; }
     finally{ busy=false; }
   }
+
+  /* ---------- objects: what the game draws in 3D on top (trees, furniture, doors, chests…), toee/toee_models.js
+     An object is an editor object with path «ToEEobj\<turn>_<size %>_<height>\<model n>\<name>»; it stands on
+     its foot (the floor point under it) and is drawn for where it stands: the clipping meshes of the map
+     in front of it cover it, as in the game. */
+  const OBJ={protos:null, meshes:null, models:new Map(), tex:new Map(), list:new Map(), meta:new Map(), metaP:new Map(), img:new Map(), last:new Map(), pend:new Set(), clipD:new Map()};
+  function objReset(){ OBJ.protos=null; OBJ.meshes=null; for(const k of ['models','tex','list','meta','metaP','img','last','clipD']) OBJ[k].clear(); OBJ.pend.clear(); }
+  const objOn=()=>{ try{ return localStorage.getItem('gf.toeeobj')!=='0'; }catch(_e){ return true; } };
+  const isObjPath=p=>/^ToEEobj\\/.test(p||''), isObj=o=>!!(o && isObjPath(o.path));
+  // «_n» at the end of the numbers: an object people walk through (grass, cabbages…: OF_NO_BLOCK)
+  const objPath=e=>`ToEEobj\\${(+e.rot).toFixed(4)}_${Math.round(e.scale*100)}_${Math.round(e.h)}${(e.flags&TOEEM.PFLAG.OF_NO_BLOCK)?'_n':''}\\${e.mesh}\\${String(e.name||'').split(/[\\/]/).pop()}`;
+  const parsePath=p=>{ const m=String(p||'').match(/^ToEEobj\\(-?[\d.]+)_(\d+)_(-?\d+)(_n)?\\(\d+)\\(.*)$/); return m? {rot:+m[1], scale:+m[2]/100, h:+m[3], nb:!!m[4], mesh:+m[5], name:m[6]} : null; };
+  async function protoTables(){ if(!OBJ.protos){ OBJ.protos=TOEEM.protos(await txt('rules/protos.tab')); OBJ.meshes=TOEEF.mes(await txt('art/meshes/meshes.mes')); } }
+  // the objects of a game map that it draws (static ones of the sectors + mobile ones): scenery, doors, chests
+  async function mapObjects(folder){
+    const k0=folder.toLowerCase(); if(OBJ.list.has(k0)) return OBJ.list.get(k0);
+    await protoTables(); const pre=`maps/${k0}/`, raw=[], out=[];
+    for(const k of DB.idx.keys()){ if(!k.startsWith(pre)) continue;
+      try{ if(/\.sec$/.test(k)) raw.push(...TOEEM.sectorObjects(await rd(k))); else if(/\.mob$/.test(k)) raw.push(TOEEM.readObject(await rd(k),0).o); }catch(e){ console.warn('ToEE object', k, e); } }
+    for(const o of raw){ if(!['scenery','portal','container'].includes(o.type)) continue; const P=OBJ.protos.get(o.proto);
+      if(!TOEEM.drawn(o,P)) continue; const pl=TOEEM.place(o,P); if(!pl||!pl.mesh||!OBJ.meshes.has(pl.mesh)) continue;
+      out.push({...pl, name:OBJ.meshes.get(pl.mesh).replace(/\\/g,'/'), type:o.type, flags:TOEEM.flagsOf(o,P)}); }
+    OBJ.list.set(k0,out); return out;
+  }
+  async function texLoad(p){ const k=String(p||'').toLowerCase(); if(!k) return null; if(!OBJ.tex.has(k)) OBJ.tex.set(k,(async()=>{ const b=await rd(k); return b? TOEEM.tga(b) : null; })()); return OBJ.tex.get(k); }
+  function modelOf(id){
+    if(!OBJ.models.has(id)) OBJ.models.set(id,(async()=>{ await protoTables(); const nm=OBJ.meshes.get(id); if(!nm) return null;
+      const b=await rd('art/meshes/'+nm.replace(/\\/g,'/')+'.skm'); if(!b) return null;
+      const S=TOEEM.skm(b), mats=[], tex={};
+      for(const mp of S.mats){ const t=await rd(mp); const md=t? TOEEM.mdf(TOEEF.latin(t)) : {tex:null}; mats.push(md); if(md.tex) tex[md.tex]=await texLoad(md.tex); }
+      return {S, mats, tex, name:nm}; })());
+    return OBJ.models.get(id);
+  }
+  // what a path needs: the model, its box from the foot (map px) and its height in px
+  function metaOf(path){
+    if(OBJ.meta.has(path)) return Promise.resolve(OBJ.meta.get(path));
+    if(!OBJ.metaP.has(path)) OBJ.metaP.set(path,(async()=>{ const P=parsePath(path), M=P&&await modelOf(P.mesh); if(!M){ OBJ.meta.set(path,null); return null; }
+      const R={gx0:TOEEF.gX(0,0), gy0:TOEEF.gY(0,0,0)}, Ly=TOEEM.layout(M.S,{X:0,Z:0,h:P.h,rot:P.rot,scale:P.scale},R);
+      let lo=Infinity,hi=-Infinity; for(let i=1;i<Ly.P.length;i+=4){ if(Ly.P[i]<lo) lo=Ly.P[i]; if(Ly.P[i]>hi) hi=Ly.P[i]; }
+      const r={P, M, box:Ly.box, hpx:hi-lo, flat:hi-lo<14, noBlock:P.nb, empty:!M.mats.some(t=>!t.add && !t.overlay)};   // empty: only highlights (exit markers)
+      OBJ.meta.set(path,r); return r; })());
+    return OBJ.metaP.get(path);
+  }
+  const footOf=o=>{ const me=OBJ.meta.get(o.path); if(!me) return [o.x+o.w/2, o.y+o.h]; return [o.x-me.box[0], o.y-me.box[1]]; };
+  // nearest clipping mesh per 2 px of the map (a depth), for objects standing behind walls
+  async function clipDepth(m){
+    const S=m.source, key=S.map.toLowerCase()+'@'+S.gx0+','+S.gy0+'#'+mapPxW(m)+'x'+mapPxH(m); if(OBJ.clipD.has(key)) return OBJ.clipD.get(key);
+    const p=(async()=>{ const CL=await clips(S.map), W=mapPxW(m), H=mapPxH(m), gw=Math.ceil(W/2), gh=Math.ceil(H/2), D=new Float32Array(gw*gh).fill(NaN), w3=[0,0,0];
+      for(const C of CL){ const {V,I}=C.mesh, n=V.length/3, Q=new Float32Array(n*3);
+        for(let i=0;i<n;i++){ TOEEF.clipWorld(V[i*3],V[i*3+1],V[i*3+2],C.inst,w3); Q[i*3]=(TOEEF.gX(w3[0],w3[2])-S.gx0)/2; Q[i*3+1]=(TOEEF.gY(w3[0],w3[2],w3[1])-S.gy0)/2; Q[i*3+2]=TOEEM.DZ(w3[0],w3[2],w3[1]); }
+        for(let t=0;t<I.length;t+=3){ const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3, den=(Q[b+1]-Q[c+1])*(Q[a]-Q[c])+(Q[c]-Q[b])*(Q[a+1]-Q[c+1]); if(Math.abs(den)<1e-9) continue;
+          const ya=Math.max(0,Math.floor(Math.min(Q[a+1],Q[b+1],Q[c+1]))), yb=Math.min(gh-1,Math.ceil(Math.max(Q[a+1],Q[b+1],Q[c+1]))), xa=Math.max(0,Math.floor(Math.min(Q[a],Q[b],Q[c]))), xb=Math.min(gw-1,Math.ceil(Math.max(Q[a],Q[b],Q[c])));
+          for(let y=ya;y<=yb;y++) for(let x=xa;x<=xb;x++){ const l0=((Q[b+1]-Q[c+1])*(x+.5-Q[c])+(Q[c]-Q[b])*(y+.5-Q[c+1]))/den, l1=((Q[c+1]-Q[a+1])*(x+.5-Q[c])+(Q[a]-Q[c])*(y+.5-Q[c+1]))/den, l2=1-l0-l1;
+            if(l0<0||l1<0||l2<0) continue; const d=l0*Q[a+2]+l1*Q[b+2]+l2*Q[c+2], k=y*gw+x; if(!(D[k]<=d)) D[k]=d; } } }
+      return (x,y)=>{ x=x>>1; y=y>>1; return x<0||y<0||x>=gw||y>=gh? NaN : D[y*gw+x]; }; })();
+    OBJ.clipD.set(key,p); return p;
+  }
+  async function renderObj(o){
+    const m=state.map, me=await metaOf(o.path); if(!me || !has(m)) return null;
+    const [fU,fV]=footOf(o), S=m.source, w=[0,0]; TOEEF.fromGround(S.gx0+fU, S.gy0+fV, w);
+    const cd=await clipDepth(m), r=TOEEM.render(me.M.S,{X:w[0],Z:w[1],h:me.P.h,rot:me.P.rot,scale:me.P.scale},S,me.M.mats,p=>me.M.tex[p]||null,cd);
+    const cv=document.createElement('canvas');
+    if(!r || !r.cov){ cv.width=cv.height=1; cv._cov=0; return cv; }                // hidden behind the walls: nothing to draw
+    cv.width=o.w; cv.height=o.h; const g=cv.getContext('2d'), t=document.createElement('canvas'); t.width=r.w; t.height=r.h;
+    t.getContext('2d').putImageData(new ImageData(r.rgba,r.w,r.h),0,0); g.drawImage(t, r.x-o.x, r.y-o.y); cv._cov=r.cov; return cv;
+  }
+  const imgKey=o=>o.path+'@'+o.x+','+o.y+'#'+((state.map.source||{}).gx0)+','+((state.map.source||{}).gy0);
+  function objImage(o){
+    if(!ready) return null; const key=imgKey(o);
+    if(OBJ.img.has(key)){ const cv=OBJ.img.get(key); if(cv) OBJ.last.set(o.id,cv); return cv; }
+    if(!OBJ.pend.has(key)){ OBJ.pend.add(key);
+      renderObj(o).then(cv=>{ if(OBJ.img.size>3000) OBJ.img.clear(); OBJ.img.set(key,cv); OBJ.pend.delete(key); markDirty(); })
+        .catch(e=>{ console.error(e); OBJ.img.set(key,null); OBJ.pend.delete(key); }); }
+    return OBJ.last.get(o.id)||null;
+  }
+  async function prepareObjects(m){
+    m=m||state.map; if(!has(m) || !ready) return;
+    for(const o of m.objects){ if(!effVisible(o) || !isObj(o)) continue; await metaOf(o.path); const key=imgKey(o);
+      if(!OBJ.img.has(key) || OBJ.pend.has(key)){ OBJ.pend.add(key); try{ OBJ.img.set(key, await renderObj(o)); }catch(e){ console.error(e); OBJ.img.set(key,null); } OBJ.pend.delete(key); } }
+  }
+  const settle=o=>{ const me=OBJ.meta.get(o.path); if(!me) return; const [,fV]=footOf(o); o.sortY=(me.flat? -1e8 : 0)+fV; };
+  function objsMoved(list){ for(const o of list||[]) if(isObj(o)) settle(o); }
+  const dragSnap=items=>{ for(const it of items||[]) if(isObj(it.o)) settle(it.o); };
+  // the game map's objects standing in this map → editor objects, in one layers folder
+  async function addObjects(m){
+    m=m||state.map; if(!has(m) || !ready) return 0; const S=m.source, W=mapPxW(m), H=mapPxH(m), list=await mapObjects(S.map), add=[];
+    let n=0;
+    for(const e of list){ const fU=TOEEF.gX(e.X,e.Z)-S.gx0, fV=TOEEF.gY(e.X,e.Z,0)-S.gy0; if(fU<-800||fV<-200||fU>W+800||fV>H+1200) continue;
+      const path=objPath(e), me=await metaOf(path); if(!me || me.empty) continue;
+      // only what shows on this map: at least a quarter of its picture inside
+      const bx0=fU+me.box[0], by0=fV+me.box[1], bx1=fU+me.box[2], by1=fV+me.box[3], ov=Math.max(0,Math.min(W,bx1)-Math.max(0,bx0))*Math.max(0,Math.min(H,by1)-Math.max(0,by0));
+      if(ov<(bx1-bx0)*(by1-by0)/4) continue;
+      add.push({path, x:Math.round(fU)+me.box[0], y:Math.round(fV)+me.box[1], w:me.box[2]-me.box[0]+1, h:me.box[3]-me.box[1]+1, visible:true, sortY:(me.flat? -1e8 : 0)+fV, door:e.type==='portal'||undefined});
+      if(++n%20===0) toast(T(`🌳 Objetos del mapa… ${n}`,`🌳 Map objects… ${n}`)); }
+    if(state.map!==m || !add.length) return add.length;
+    const gid=m.nextGroupId++; m.groups.push({id:gid, name:T('🌳 Objetos de ToEE','🌳 ToEE objects'), collapsed:true, visible:true});
+    for(const o of add){ o.id=m.nextId++; o.groupId=gid; delete o.door; m.objects.push(o); }
+    renderObjList(); markDirty(); renderMinimap(); return add.length;
+  }
+  // wall outlines of an object as drawn (baseline at its foot), and the floor it blocks (its shape cut at knee height)
+  function objWalls(o){
+    const cv=OBJ.img.get(imgKey(o)), out=[]; if(!cv || !cv._cov) return out;
+    const w=cv.width, h=cv.height, d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data, CELL=4, gw=Math.ceil(w/CELL), gh=Math.ceil(h/CELL), G=new Uint8Array(gw*gh);
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(d[(y*w+x)*4+3]) G[((y/CELL)|0)*gw+((x/CELL)|0)]=1;
+    const [,fV]=footOf(o);
+    for(const loop of POR2AUTO.contours(G,gw,gh)){
+      let ar=0; for(let i=0,j=loop.length-2;i<loop.length;j=i,i+=2) ar+=loop[j]*loop[i+1]-loop[i]*loop[j+1]; if(Math.abs(ar)/2<8) continue;
+      let eps=1.2, sp=POR2AUTO.simplify(loop,eps); while(sp.length/2>40 && eps<8){ eps*=1.4; sp=POR2AUTO.simplify(loop,eps); } if(sp.length<6) sp=loop;
+      const pts=sp.map((v,i)=> i%2? o.y+v*CELL : o.x+v*CELL); let x0=Infinity,x1=-Infinity; for(let i=0;i<pts.length;i+=2){ x0=Math.min(x0,pts[i]); x1=Math.max(x1,pts[i]); }
+      if(x1>x0) out.push({pts, base:[x0,Math.round(fV),x1,Math.round(fV)]}); }
+    return out;
+  }
+  function footprint(o){
+    const me=OBJ.meta.get(o.path); if(!me) return null; const [fU,fV]=footOf(o), {V,F}=me.M.S, P=me.P, th=P.rot-2.3561945, c=Math.cos(th), s=Math.sin(th), pts=[], ZP=20;
+    const wp=i=>{ const x=-V[i*3]*P.scale, y=V[i*3+1]*P.scale+P.h, z=V[i*3+2]*P.scale; return [x*c+z*s, y, -x*s+z*c]; };
+    for(let f=0;f<F.length;f+=4){ const q=[wp(F[f+1]),wp(F[f+2]),wp(F[f+3])];
+      for(let k=0;k<3;k++){ const a=q[k], b=q[(k+1)%3]; if((a[1]-ZP)*(b[1]-ZP)<0){ const t=(ZP-a[1])/(b[1]-a[1]), X=a[0]+t*(b[0]-a[0]), Z=a[2]+t*(b[2]-a[2]);
+        pts.push([fU+TOEEF.KX*(Z-X), fV+TOEEF.KY*(X+Z)]); } } }
+    if(pts.length<3) return null;
+    pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]); const cr=(o2,a,b)=>(a[0]-o2[0])*(b[1]-o2[1])-(a[1]-o2[1])*(b[0]-o2[0]), lo=[], up=[];
+    for(const q of pts){ while(lo.length>=2 && cr(lo[lo.length-2],lo[lo.length-1],q)<=0) lo.pop(); lo.push(q); }
+    for(let i=pts.length-1;i>=0;i--){ const q=pts[i]; while(up.length>=2 && cr(up[up.length-2],up[up.length-1],q)<=0) up.pop(); up.push(q); }
+    return lo.slice(0,-1).concat(up.slice(0,-1));
+  }
+  const label=o=>{ const P=parsePath(o&&o.path); return P? `${P.name} · ToEE` : null; };
 
   /* ---------- the dialog */
   function dialog(){
@@ -167,8 +309,16 @@ const TOEE=(()=>{
       <div class="iex-card plain">
         <div class="iex-row"><label>${T('Mapa','Map')}</label><div class="iex-val"><select class="iex-in" id="teMap">${maps.map(mp=>`<option value="${esc(mp.folder)}">${esc(mp.name)} — ${esc(mp.folder)}</option>`).join('')}</select></div></div>
         <div style="overflow:auto;max-height:52vh;border:1px solid #2c333c;border-radius:6px;background:#000"><canvas id="tePrev" style="display:block;cursor:crosshair"></canvas></div>
-        <div class="iex-btns"><button class="iex-btn" id="teOpen" disabled>🏛 ${T('Abrir lo marcado','Open the marked part')}</button><span class="iex-ro" id="teSel"></span></div></div>`;
+        <div class="iex-row"><label></label><div class="iex-val"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="teObj" ${objOn()?'checked':''}> 🌳 ${T('Con los objetos del juego (árboles, muebles, puertas, cofres…)','With the game objects (trees, furniture, doors, chests…)')}</label></div></div>
+        <div class="iex-btns"><button class="iex-btn" id="teOpen" disabled>🏛 ${T('Abrir lo marcado','Open the marked part')}</button><span class="iex-ro" id="teSel"></span></div></div>
+      ${has(state.map) && !state.map.objects.some(isObj) ? `<div class="iex-card plain"><div class="iex-lab">${T('El mapa abierto es de ToEE y no tiene sus objetos (se abrió con GateForge v2).','The open map is from ToEE and has no objects (it was opened with GateForge v2).')}</div>
+        <div class="iex-btns"><button class="iex-btn" id="teAddObj">🌳 ${T('Poner los objetos del juego en este mapa','Put the game objects on this map')}</button></div></div>` : ''}`;
     const sel=box.querySelector('#teMap'), cvp=box.querySelector('#tePrev'), info=box.querySelector('#teSel'), openB=box.querySelector('#teOpen');
+    box.querySelector('#teObj').onchange=e=>{ try{ localStorage.setItem('gf.toeeobj', e.target.checked?'1':'0'); }catch(_e){} };
+    const addB=box.querySelector('#teAddObj');
+    if(addB) addB.onclick=()=>{ $('mdlToolModal').classList.remove('show'); pushUndo();
+      addObjects(state.map).then(n=>toast(n? T(`🌳 ${n} objetos del juego puestos`,`🌳 ${n} game objects placed`) : T('Este trozo del mapa no tiene objetos','This part of the map has no objects')))
+        .catch(e=>{ console.error(e); toast('⚠ '+(e&&e.message||e),true); }); };
     let cur=null, R=null, drag=null, P=null;
     const draw=()=>{ if(!cur||!P) return; if(cvp.width!==P.cv.width){ cvp.width=P.cv.width; cvp.height=P.cv.height; }
       const x=cvp.getContext('2d'); x.drawImage(P.cv,0,0);
@@ -191,6 +341,7 @@ const TOEE=(()=>{
     const pref=maps.find(mp=>/temple-interior/i.test(mp.folder))||maps[0]; if(pref){ sel.value=pref.folder; sel.onchange(); }
   }
   return { load, dialog, ensure, toCanvas, serialize, deserialize, openRegion, has, auto, preview, sectors, clips,
+    isObj, isObjPath, objImage, prepareObjects, addObjects, objWalls, footprint, label, dragSnap, objsMoved, parsePath, metaOf, footOf, OBJ, objectsOn:objOn,
     get ready(){ return ready; }, get maps(){ return maps; }, mapOf, SCALE, TS };
 })();
 // load the squares of a ToEE ground once, then refresh everything that shows it

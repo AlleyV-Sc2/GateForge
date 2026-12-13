@@ -13,6 +13,7 @@ cv.addEventListener('wheel', e=>{
 function resizeHandleAt(mx,my){
   const o=obj(state.selObj); if(!o) return null;
   if(typeof POR2!=='undefined' && (POR2.isPiece(o) || POR2.isObj(o))) return null;   // drawn in 3D: they can't be stretched
+  if(typeof TOEE!=='undefined' && TOEE.isObj(o)) return null;
   const x=w2sX(o.x), y=w2sY(o.y), ww=o.w*cam.zoom, hh=o.h*cam.zoom, R=9;
   const corners=[['nw',x,y],['ne',x+ww,y],['sw',x,y+hh],['se',x+ww,y+hh]];
   for(const [name,cx,cy] of corners){ if(Math.abs(mx-cx)<=R && Math.abs(my-cy)<=R) return name; }
@@ -70,6 +71,7 @@ window.addEventListener('mousemove', e=>{
   else if(dragMode==='obj'){ const dx=(mx-objStart.mx)/cam.zoom, dy=(my-objStart.my)/cam.zoom;
     for(const it of objStart.items){ it.o.x=Math.round(it.ox+dx); it.o.y=Math.round(it.oy+dy); }
     if(typeof POR2!=='undefined') POR2.dragSnap(objStart.items);           // Pool of Radiance rooms jump from cell to cell
+    if(typeof TOEE!=='undefined') TOEE.dragSnap(objStart.items);           // ToEE objects: drawing order from their foot
     markDirty(); updateStatus(); renderMinimap(); }
   else if(dragMode==='marquee'){ marquee.x1=s2wX(mx); marquee.y1=s2wY(my); markDirty(); }
 });

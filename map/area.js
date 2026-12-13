@@ -714,6 +714,7 @@ const AREA = (()=>{
       const AN=await ARANIM.build(m, a, d, RES, p=>prog('ar_s_anim',p));
       for(const b of AN.bams) files.push({name:dir+b.name, data:b.data});
       if(typeof POR2!=='undefined') await POR2.prepareObjects(m);          // Pool of Radiance objects and doors known and drawn
+      if(typeof TOEE!=='undefined') await TOEE.prepareObjects(m);          // ToEE objects
       // doors (map/area_doors.js): the picture all open + all closed, their shapes in each state
       const DOORS= a.doorsOn===false ? [] : ARDOOR.scan(m).filter(c=>ARDOOR.isOn(a,c)).slice(0,99);
       const doorIds=new Set(DOORS.map(c=>c.o.id));          // every door object (before doors that share tiles are joined)
