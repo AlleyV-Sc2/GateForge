@@ -1,100 +1,327 @@
 "use strict";
-/* ============================================================ MDL16 OBJECTS (layers + live shift) */
-const mdlData = new Map();   // key -> {frames:[{width,height,rows,opaque,shift}]}
-const mdlPix  = new Map();   // "key|layer|shift" -> canvas
+/* ============================================================ MDL16 OBJECTS
+   A model = its sequences (objects/mdl_seq.js). What an entity shows = its sequence plus every
+   sequence chained after it (parts, shadow), each with its own position and draw order.
+   Frames are decoded with the engine's own layout (object pixels + soft-edge pixels with alpha);
+   all 18 872 frames of the game's 4 787 models decode this way. */
+const mdlData = new Map();   // key -> {frames:[all non-empty frames], seqs:[sequences], bytes}
+const mdlPix  = new Map();   // merged-canvas cache (previews)
 function isMdlKey(key){ const i=state.files.get(key); return !!(i && (i.mdl || /\.mdl16$/i.test(i.name||''))); }
-async function ensureMdl(key){
+// one decode per file: the render loop asks for every visible object each frame, so without this
+// a big map decoded the same sprite hundreds of times while loading (minutes instead of seconds)
+const mdlLoading = new Map();
+// problems found while decoding/drawing models (shown in the import report, see map/zax_report.js)
+const mdlIssues = new Map();   // key -> message
+function mdlIssue(key,msg){ if(!mdlIssues.has(key)){ mdlIssues.set(key,String(msg)); console.warn('[MDL]',key,msg); } }
+function ensureMdl(key){
+  if(mdlData.has(key)) return Promise.resolve(mdlData.get(key));
+  let p=mdlLoading.get(key);
+  if(!p){ p=loadMdl(key).finally(()=>mdlLoading.delete(key)); mdlLoading.set(key,p); }
+  return p;
+}
+async function loadMdl(key){
   if(mdlData.has(key)) return mdlData.get(key);
   const info=state.files.get(key); if(!info) return null;
   try{
     const d=new Uint8Array(await info.file.arrayBuffer());
-    let frames=MDL.decodeAll(d).filter(f=>f.opaque>0);
-    // main first: NON-shadow before shadow (a large shadow can have more opaque
-    // pixels than the object and would steal the box/anchor), then most opaque within each group.
+    const all=MDL.decodeAll(d);
+    // the model's sequences (states + their shadows), see objects/mdl_seq.js
+    let seqs=[]; try{ seqs=MDLSEQ.parse(d,all); }catch(_e){ seqs=[]; }
+    for(const q of seqs) if(q.isShadow) for(const f of q.frames) f.isShadow=true;
+    // only for a file without a sequence table (none in the game): object frames first, densest first
+    const frames=all.filter(f=>f.opaque>0);
     frames.sort((a,b)=>(a.isShadow?1:0)-(b.isShadow?1:0) || b.opaque-a.opaque);
-    // ANIMATION (swaying trees, etc.): variants share W×H and nearly the same
-    // position. A static map should paint only ONE per group (most opaque = first);
-    // stacking them all overlaid N displaced shadows = distorted lines. Frames marked
-    // 'dup' remain reachable as layers with «,»/«.». 100% structural criterion.
-    const kept=[];
-    for(const f of frames){
-      f.dup = !!kept.find(k=>k.isShadow===f.isShadow && k.width===f.width && k.height===f.height
-        && Math.abs((k.posX||0)-(f.posX||0))<=2 && Math.abs((k.posY||0)-(f.posY||0))<=2);
-      if(!f.dup) kept.push(f);
-    }
-    frames.forEach(f=>{ f.shift=0; });   // no shift: the row table already places each row
-    const e={frames};
+    // memory: pixel rows (plain JS arrays) are dropped and decoded again from the file bytes only
+    // when a canvas is built — big maps reference hundreds of large sprites
+    for(const f of all) f.rows=null;
+    const e={frames, seqs, bytes:d, sortY:0};
+    try{ e.sortY=MDLSEQ.modelSortY(d, seqs); }catch(_e){ e.sortY=0; }
+    try{ e.foot=MDLSEQ.footprint(d, seqs); }catch(_e){ e.foot=null; }
+    if(!all.length) mdlIssue(key, 'sin imágenes reconocibles ('+d.length+' bytes)');
     mdlData.set(key,e); return e;
-  }catch(err){ mdlData.set(key,{frames:[]}); return mdlData.get(key); }
+  }catch(err){ mdlIssue(key, 'no se pudo leer: '+(err&&err.message||err)); mdlData.set(key,{frames:[],seqs:[]}); return mdlData.get(key); }
 }
-function mdlPixCanvas(key,layer,shift){
-  const e=mdlData.get(key); if(!e||!e.frames[layer]) return null;
-  const f=e.frames[layer]; const W=f.width; const sh=((shift%W)+W)%W;
-  const ck=key+'|'+layer+'|'+sh;
-  if(mdlPix.has(ck)) return mdlPix.get(ck);
-  const cv=MDL.toCanvas(f.rows,W,sh,false);   // NO cropping → stable size while adjusting shift
-  mdlPix.set(ck,cv); return cv;
-}
-// Composes ALL of the MDL's frames into one image, like the game (object + shadow + silhouette).
-// The canvas spans the BOUNDING BOX of every frame (aligned by posX/posY), so shadows/
-// lighting that stick out beyond the main frame are NOT cropped. Painted from least
-// opaque (shadow, below) to most opaque (object, above). Stores on 'e' the main frame's
-// offset within the canvas (mergedAnchorX/Y) and its size (mainW/mainH) to anchor drawing.
-function mdlMergedCanvas(key){
-  const e=mdlData.get(key); if(!e||!e.frames.length) return null;
-  const main=e.frames[0];
-  const used=e.frames.filter(f=>!f.dup);                    // without animation variants
-  const anyMain=used.some(f=>!f.isShadow);                  // shadow-only MDL → normal color
-  // bounding box of the USED frames relative to the main frame at (0,0). ALWAYS computed
-  // (cheap) so mainW/anchor stay available even when the canvas comes from cache.
-  let minX=0, minY=0, maxX=main.width, maxY=main.height;
-  for(const f of used){
-    const lx=(f.posX||0)-(main.posX||0), ly=(f.posY||0)-(main.posY||0);
-    if(lx<minX) minX=lx; if(ly<minY) minY=ly;
-    if(lx+f.width>maxX) maxX=lx+f.width; if(ly+f.height>maxY) maxY=ly+f.height;
+function mdlRows(e,f){ if(f.rows) return f.rows; const r=MDL.decodeFrameComposite(e.bytes,f.at); return r?r.rows:[]; }
+// What the game shows for an entity: its sequence (the .zax "Cur Sequence"; "Idle" or the first
+// state otherwise) AND every sequence chained after it. Each sequence names the next one to render
+// with it (the field after the flags): simple models chain Idle → Idle Shadow; composite buildings
+// chain several parts, e.g. Houses: Idle → Idle Front → Idle Mid → Idle Middle → Idle Railing →
+// Idle Shadow. Every part has its own offset, sort offset, ground flag and cutting lines.
+// Animated sequences show their first frame (first non-empty one if the sequence auto-animates).
+// Without a sequence table: the most opaque object frame + the most opaque shadow frame.
+// Cutting lines (CVerticalCut: x from the hotspot + sort offset of the strip that starts there).
+// A cut starts a strip that sorts with the cut's offset; left of the first cut, the sequence's.
+// (Checked on the game's models: over 2 300 strips this reading follows the sprite's base line.)
+function mdlStrips(q, f, base, W, dy0){
+  if(!q || !q.cuts || !q.cuts.length) return null;
+  const st=[]; let x0=0, dy=dy0;
+  for(const ct of [...q.cuts].sort((a,b)=>a.x-b.x)){
+    const cx=Math.max(0, Math.min(W, ct.x-(f.posX||0)));
+    if(cx>x0){ st.push({x0, x1:cx, dy}); x0=cx; }
+    dy=(ct.sy||0)-base;
   }
-  e.mergedAnchorX=-minX; e.mergedAnchorY=-minY; e.mainW=main.width; e.mainH=main.height;
-  const ck=key+'|merged';
-  if(mdlPix.has(ck)) return mdlPix.get(ck);
-  const W=Math.max(1,maxX-minX), H=Math.max(1,maxY-minY);
-  const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
-  const ctx=cv.getContext('2d');
-  // MERGED into a single image: first the SHADOWS baked as black-α (≡ Blend_Black_Bias
-  // multiply for greys: dst·g/255 = dst·(1-a/255)), then the object on top.
-  const paint=(f,asShadow)=>{
-    const lx=(f.posX||0)-(main.posX||0)-minX, ly=(f.posY||0)-(main.posY||0)-minY;
-    ctx.drawImage(MDL.toCanvas(f.rows,f.width,0,false,asShadow), lx, ly);
-  };
-  for(let i=used.length-1;i>=0;i--){ const f=used[i]; if(anyMain&&f.isShadow)   paint(f,true);  }
-  for(let i=used.length-1;i>=0;i--){ const f=used[i]; if(!(anyMain&&f.isShadow)) paint(f,false); }
+  if(x0<W) st.push({x0, x1:W, dy});
+  return (st.length>1 || (st.length===1 && st[0].dy!==dy0)) ? st : null;
+}
+function seqRot0(q){ return q.frames.slice(0, Math.max(1, Math.min(q.frames.length, q.perRot||q.frames.length))); }
+function mdlMain(e, seqName){
+  if(e.seqs && e.seqs.length){
+    const i=MDLSEQ.pick(e.seqs, seqName);
+    if(i>=0){
+      const q=e.seqs[i], rot0=seqRot0(q);
+      let main=rot0[0]; if(q.autoAnimate || !main.opaque){ const ne=rot0.find(f=>f.opaque>0); if(ne) main=ne; }
+      const fi=Math.max(0,rot0.indexOf(main));
+      const chain=[{q,f:main}], seen=new Set([i]);
+      for(let j=q.shadowIdx; j>=0 && j<e.seqs.length && !seen.has(j); j=e.seqs[j].shadowIdx){
+        seen.add(j); const z=e.seqs[j]; if(z.editorOnly || !z.frames.length) continue;
+        const r=seqRot0(z); let f=r[Math.min(fi, r.length-1)];
+        if(!f || !f.opaque) f=r.find(x=>x.opaque>0)||null;
+        if(f) chain.push({q:z,f});
+      }
+      return {main, seq:q, idx:i, mode:q.mode||'normal', chain};
+    }
+  }
+  const obj=e.frames.find(f=>!f.isShadow);
+  const main=obj||e.frames[0]||null;
+  const shadow= obj ? e.frames.find(f=>f.isShadow && f!==main)||null : null;
+  const chain=[]; if(main) chain.push({q:null,f:main}); if(shadow) chain.push({q:null,f:shadow,shadow:true});
+  return {main, seq:null, idx:-1, mode:'normal', chain};
+}
+// A sprite = everything the game draws for one model + sequence, as PARTS (one per chained
+// sequence). Part offsets are relative to the main frame's top-left; the object's logical box is
+// the main frame (mw × mh). part.dy = its sort offset relative to the object's (main) sort position;
+// part.strips = vertical strips from the cutting lines, each with its own sort offset.
+const mdlSprites = new Map();
+const mdlBroken = new Set();   // models whose canvas could not be built: skipped instead of retried every frame
+function mdlSprite(key, seqName){
+  try{ return mdlSprite_(key, seqName); }
+  catch(err){ mdlBroken.add(key); mdlIssue(key, 'no se pudo componer: '+(err&&err.message||err)); return null; }
+}
+function mdlSprite_(key, seqName){
+  const e=mdlData.get(key); if(!e || mdlBroken.has(key)) return null;
+  const sel=mdlMain(e, seqName); const main=sel.main; if(!main) return null;
+  const ck=key+'|'+(sel.seq? sel.idx : 'f'); let S=mdlSprites.get(ck); if(S) return S;
+  const mk=f=>{ const rr=mdlRows(e,f); if(!rr.length || !f.width) return null; return MDL.toCanvas(rr,f.width,0,false,false); };
+  const base=sel.seq? (sel.seq.sortY||0) : 0;
+  const parts=[];
+  for(const c of sel.chain){
+    const q=c.q, f=c.f, cv=mk(f); if(!cv) continue;
+    const shadow= q? !!q.isShadow : !!c.shadow;
+    const p={ cv, x:(f.posX||0)-(main.posX||0), y:(f.posY||0)-(main.posY||0),
+      ground: shadow || !!(q&&q.onGround), shadow, mode: q&&q.mode || 'normal',
+      dy: q? (q.sortY||0)-base : 0, name: q? q.name : '', main: f===main, strips:null, q: q||null };
+    if(!p.ground && p.mode!=='amplify') p.strips=mdlStrips(q, f, base, cv.width, p.dy);
+    parts.push(p);
+  }
+  if(!parts.length) return null;
+  const mw=main.width, mh=main.height;
+  let ux0=0, uy0=0, ux1=mw, uy1=mh;
+  for(const p of parts){ ux0=Math.min(ux0,p.x); uy0=Math.min(uy0,p.y); ux1=Math.max(ux1,p.x+p.cv.width); uy1=Math.max(uy1,p.y+p.cv.height); }
+  const mp=parts.find(p=>p.main)||parts[0], sp=parts.find(p=>p.shadow)||null;
+  S={ isSprite:true, parts, obj:mp, sh:sp, mw, mh, ux0, uy0, uw:ux1-ux0, uh:uy1-uy0, width:ux1-ux0, height:uy1-uy0,
+      main, seq:sel.seq, mode:sel.mode||'normal', key, ck };
+  mdlSprites.set(ck,S); return S;
+}
+// Everything in ONE canvas (previews, thumbnails, tools): ground parts first, then the rest in
+// chain order. Carries the main frame's offset inside it (_ax/_ay), its size (_mw/_mh), the main
+// frame (_main) and the sequence (_seq).
+function mdlMergedCanvas(key, seqName){
+  const S=mdlSprite(key, seqName); if(!S) return null;
+  const ck=S.ck+'|merged'; if(mdlPix.has(ck)) return mdlPix.get(ck);
+  const cv=document.createElement('canvas'); cv.width=Math.max(1,S.uw); cv.height=Math.max(1,S.uh);
+  const o={path:key, seq:seqName, x:-S.ux0, y:-S.uy0, w:S.mw, h:S.mh, sortY:0};
+  paintObjects(cv.getContext('2d'), [o], 1, v=>v, v=>v, ()=>null, null);   // same painter as the map
+  cv._ax=-S.ux0; cv._ay=-S.uy0; cv._mw=S.mw; cv._mh=S.mh; cv._main=S.main; cv._seq=S.seq;
   mdlPix.set(ck,cv); return cv;
 }
-// ready image for an MDL object (or null while still decoding)
+// What the game draws for one state of a model, straight from the file bytes, one canvas per frame
+// of the animation (tools that work on a loose file: BAM export, recolour). Each frame carries
+// (minX,minY) = its top-left relative to the entity position (hotspot). opts.shadows: include shadows.
+// draws the parts of one frame (items: {f, dy, ground, strips}) in the game's order into one canvas;
+// minX/minY = its top-left relative to the entity position (hotspot)
+function mdlDrawItems(items){
+  if(!items.length) return null;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const it of items){ x0=Math.min(x0,it.f.posX); y0=Math.min(y0,it.f.posY); x1=Math.max(x1,it.f.posX+it.f.width); y1=Math.max(y1,it.f.posY+it.f.height); }
+  const cv=document.createElement('canvas'); cv.width=Math.max(1,x1-x0); cv.height=Math.max(1,y1-y0); const c=cv.getContext('2d');
+  const pieces=[]; items.forEach((it,pi)=>{ const img=MDL.toCanvas(it.f.rows,it.f.width,0,false,false);
+    if(it.strips) it.strips.forEach((s,si)=>pieces.push({img,it,s,k:s.dy,pi,si})); else pieces.push({img,it,s:null,k:it.dy,pi,si:0}); });
+  pieces.sort((a,b)=>(a.it.ground===b.it.ground?0:a.it.ground?-1:1) || a.k-b.k || a.pi-b.pi || a.si-b.si);
+  for(const p of pieces){ const sx=p.s?p.s.x0:0, sw=p.s?p.s.x1-p.s.x0:p.img.width; if(sw>0) c.drawImage(p.img,sx,0,sw,p.img.height,p.it.f.posX-x0+sx,p.it.f.posY-y0,sw,p.img.height); }
+  return {canvas:cv, minX:x0, minY:y0, w:cv.width, h:cv.height};
+}
+// frames of rotation r of a sequence (frames are stored rotation after rotation)
+function seqRotN(q, r){ const per=Math.max(1, q.perRot||q.frames.length), n=Math.max(1, Math.min(q.nRot||1, Math.floor(q.frames.length/per)||1));
+  const k=((r%n)+n)%n; const out=q.frames.slice(k*per, k*per+per); return out.length? out : q.frames.slice(0, per); }
+// One frame of one rotation of a sequence, as the game draws it (creature converter):
+// which='obj' → the sequence and the non-shadow parts chained to it; 'shadow' → only its shadows.
+// Parts with fewer rotations use the nearest one. Returns null when nothing is drawn.
+function mdlComposeFrame(seqs, qi, rot, fi, which){
+  const q=seqs[qi]; if(!q) return null;
+  const base=q.sortY||0, chain=[q], seen=new Set([qi]);
+  for(let j=q.shadowIdx; j>=0 && j<seqs.length && !seen.has(j); j=seqs[j].shadowIdx){ seen.add(j); const z=seqs[j]; if(!z.editorOnly && z.frames.length) chain.push(z); }
+  const items=[], nq=Math.max(1,q.nRot||1);
+  for(const z of chain){
+    const shadow=!!z.isShadow && z!==q; if((which==='shadow')!==shadow) continue;
+    const nz=Math.max(1,z.nRot||1), rz= nz===nq ? rot : Math.round(rot*nz/nq)%nz;
+    const r=seqRotN(z, rz), f=r[Math.min(fi, r.length-1)]; if(!f || !f.opaque) continue;
+    const ground= shadow || !!z.onGround, dy=(z.sortY||0)-base;
+    items.push({f, dy, ground, strips: ground? null : mdlStrips(z, f, base, f.width, dy)});
+  }
+  return mdlDrawItems(items);
+}
+function mdlComposeBytes(d, seqName, opts){
+  opts=opts||{}; const all=MDL.decodeAll(d); let seqs=[]; try{ seqs=MDLSEQ.parse(d,all); }catch(_e){ seqs=[]; }
+  const draw=mdlDrawItems;
+  if(!seqs.length){
+    const fr=all.filter(f=>f.opaque>0 && (!f.isShadow || opts.shadows));
+    return {seq:null, parts:[], frames:fr.map(f=>draw([{f,dy:0,ground:false,strips:null}])).filter(Boolean)};
+  }
+  const i=MDLSEQ.pick(seqs, seqName); if(i<0) return null;
+  const q=seqs[i], base=q.sortY||0, chain=[q], seen=new Set([i]);
+  for(let j=q.shadowIdx; j>=0 && j<seqs.length && !seen.has(j); j=seqs[j].shadowIdx){ seen.add(j); const z=seqs[j]; if(!z.editorOnly && z.frames.length) chain.push(z); }
+  const N=seqRot0(q).length, frames=[];
+  for(let fi=0; fi<N; fi++){
+    const items=[];
+    for(const z of chain){
+      const shadow=!!z.isShadow; if(shadow && !opts.shadows && z!==q) continue;
+      const r=seqRot0(z), f=r[Math.min(fi, r.length-1)]; if(!f || !f.opaque) continue;
+      const ground= shadow || !!z.onGround, dy=(z.sortY||0)-base;
+      items.push({f, dy, ground, strips: ground? null : mdlStrips(z, f, base, f.width, dy)});
+    }
+    const fr=draw(items); if(fr) frames.push(fr);
+  }
+  return {seq:q.name, parts:chain.map(z=>z.name), frames};
+}
+// ready image for an MDL object (or null while still decoding): always what the game draws —
+// its sequence and every part chained to it. (The old «,»/«.» "layers" showed raw frames one by
+// one; they were a workaround from when the frames could not be composed and are gone.)
 function mdlObjImage(o){
   const e=mdlData.get(o.path);
   if(!e){ ensureMdl(o.path).then(()=>markDirty()); return null; }
-  if(!e.frames.length) return null;
-  if(o.layer==null) return mdlMergedCanvas(o.path);   // default: all frames merged (like the game)
-  if(o.layer>=e.frames.length) o.layer=0;
-  if(o.shift==null) o.shift=e.frames[o.layer].shift;
-  return mdlPixCanvas(o.path,o.layer,o.shift);
+  if(!e.frames.length && !(e.seqs&&e.seqs.length)) return null;
+  return mdlSprite(o.path, o.seq);
 }
-// Draws an MDL object. The object's logical box is (o.w × o.h) = the main frame.
-// In «Merged» mode the canvas is larger (includes shadows): drawn at natural scale and offset
-// by the anchor, so the main frame lands EXACTLY in the box and the shadow sticks out
-// without cropping. 'unit' = screen px per logical unit (cam.zoom on canvas; 1 on export).
-function drawMdlObj(c,o,sx,sy,unit,img){
-  const e=mdlData.get(o.path); if(!img) img=mdlObjImage(o); if(!img) return;
-  const boxW=o.w*unit, boxH=o.h*unit;
-  if(o.layer!=null || !e || e.mergedAnchorX==null || !e.mainW){   // single frame: direct draw
-    drawImgFlipped(c,img,sx,sy,boxW,boxH,o.flipH,o.flipV); return;
+// The model's STATES: sequences that start a chain (Idle, Open, Closed, Broken…). Parts reached
+// through another sequence (Idle Front, Idle Shadow…) are not states; editor-only ones neither.
+function mdlStates(e){
+  if(!e || !e.seqs || !e.seqs.length) return [];
+  const linked=new Set(e.seqs.map(q=>q.shadowIdx).filter(i=>i>=0));
+  const out=[]; e.seqs.forEach((q,i)=>{ if(!linked.has(i) && q.frames.length && !q.editorOnly) out.push(i); });
+  return out;
+}
+// Entity position (the game's Position X/Y) of a placed model, from its box: hotspot of the main
+// frame (mirrored with the object), raised back by the rendering height. Follows moves.
+function mdlEntityPos(o, S){
+  S=S||mdlObjImage(o); if(!S || !S.isSprite) return null;
+  const sx=o.w/S.mw, sy=o.h/S.mh; let hx=-(S.main.posX||0); if(o.flipH) hx=S.mw-hx;
+  return {x:o.x+hx*sx, y:o.y-(S.main.posY||0)*sy+(o.rh||0), sx, sy};
+}
+// Its footprint on the ground in map pixels ([x0,y0,…]) or null (no polygon in the model)
+function mdlFootprint(o){
+  const e=mdlData.get(o.path); if(!e || !e.foot) return null;
+  const P=mdlEntityPos(o); if(!P) return null;
+  const f=e.foot, out=new Array(f.length);
+  for(let i=0;i<f.length;i+=2){ out[i]=P.x+(o.flipH? -f[i] : f[i])*P.sx; out[i+1]=P.y+f[i+1]*P.sy; }
+  return out;
+}
+// Puts an MDL object in another state like the game does: the entity position (hotspot) stays,
+// the box follows the new main frame (keeping any scale the user gave it).
+function mdlSetSeq(o, name){
+  const S0=mdlSprite(o.path, o.seq); if(!S0) return false;
+  const sx=o.w/S0.mw, sy=o.h/S0.mh;
+  // the anchor follows the box when the object was moved (or never had one); mirroring included
+  const P=mdlEntityPos(o,S0);
+  if(P && (o.ax==null || Math.abs(P.x-o.ax)>1.5 || Math.abs(P.y-o.ay)>1.5)){ o.ax=P.x; o.ay=P.y; o.anchored=true; }
+  const S=mdlSprite(o.path, name); if(!S) return false;
+  o.seq=name;
+  o.w=Math.max(1,Math.round(S.mw*sx)); o.h=Math.max(1,Math.round(S.mh*sy));
+  const hx= o.flipH ? S.mw+(S.main.posX||0) : -(S.main.posX||0);
+  o.x=Math.round(o.ax-hx*sx); o.y=Math.round(o.ay+(S.main.posY||0)*sy-(o.rh||0));
+  if(o.sortY!=null){ const q=S.seq, e=mdlData.get(o.path); o.sortY=o.ay+(e&&e.sortY||0)+(q&&q.sortY||0); o.ground=!!(q&&q.onGround); }
+  return true;
+}
+// Objects saved with the old frame "layers": back to the real model, same centre.
+async function mdlFixLegacyLayers(m){
+  const todo=m.objects.filter(o=>o._oldLayer && isMdlKey(o.path)); if(!todo.length) return;
+  for(const o of todo){
+    try{ await ensureMdl(o.path); const S=mdlSprite(o.path,o.seq);
+      if(S){ const cx=o.x+o.w/2, cy=o.y+o.h/2; o.w=S.mw; o.h=S.mh; o.x=Math.round(cx-o.w/2); o.y=Math.round(cy-o.h/2); } }catch(_e){}
+    delete o._oldLayer;
   }
-  const scx=boxW/e.mainW, scy=boxH/e.mainH;                       // canvas px → screen
-  const dw=img.width*scx, dh=img.height*scy;
-  const rightOver=img.width-e.mergedAnchorX-e.mainW, botOver=img.height-e.mergedAnchorY-e.mainH;
-  const dx=o.flipH ? sx-rightOver*scx : sx-e.mergedAnchorX*scx;   // with flip the overhang switches sides
-  const dy=o.flipV ? sy-botOver*scy   : sy-e.mergedAnchorY*scy;
-  drawImgFlipped(c,img,dx,dy,dw,dh,o.flipH,o.flipV);              // object + shadow MERGED
+  markDirty(); renderMinimap();
+}
+// Draws an MDL object into its box (sx,sy, o.w×o.h · unit). part: 'all' | 'shadow' (= the ground
+// parts) | 'object' (= the upright parts). Parts stick out of the box at their real offsets; flips
+// mirror everything inside the box.
+function drawSubFlipped(c,img,sx,sy,sw,sh,dx,dy,dw,dh,fh,fv){
+  if(!(sw>0&&sh>0&&dw>0&&dh>0)) return;
+  if(!fh&&!fv){ c.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh); return; }
+  c.save(); c.translate(dx+(fh?dw:0), dy+(fv?dh:0)); c.scale(fh?-1:1, fv?-1:1); c.drawImage(img,sx,sy,sw,sh,0,0,dw,dh); c.restore();
+}
+function drawMdlPart(c,o,sx,sy,unit,img,p,st){
+  const scx=o.w*unit/img.mw, scy=o.h*unit/img.mh, W=p.cv.width, H=p.cv.height;
+  const x0=st? st.x0 : 0, x1=st? st.x1 : W;
+  let lx=p.x+x0, ly=p.y; const lw=x1-x0;
+  if(o.flipH) lx=img.mw-(lx+lw);
+  if(o.flipV) ly=img.mh-(ly+H);
+  if(p.mode==='amplify') drawAmplify(c,p.cv,sx+(o.flipH? img.mw-(p.x+W) : p.x)*scx,sy+ly*scy,W*scx,H*scy,o.flipH,o.flipV);
+  else drawSubFlipped(c,p.cv,x0,0,lw,H,sx+lx*scx,sy+ly*scy,lw*scx,H*scy,o.flipH,o.flipV);
+}
+function drawMdlObj(c,o,sx,sy,unit,img,part){
+  if(!img) img=mdlObjImage(o); if(!img) return;
+  if(!img.isSprite){ if(part!=='shadow') drawImgFlipped(c,img,sx,sy,o.w*unit,o.h*unit,o.flipH,o.flipV); return; }   // single layer
+  for(const g of [true,false]){
+    if(g && part==='object') continue;
+    if(!g && part==='shadow') continue;
+    for(const p of img.parts) if(p.ground===g) drawMdlPart(c,o,sx,sy,unit,img,p,null);
+  }
+}
+// world rectangle actually covered by a drawn MDL object (box + shadow overhang)
+function mdlDrawRect(o){
+  const S=isMdlKey(o.path)? mdlObjImage(o) : null;
+  if(!S || !S.isSprite) return {x:o.x,y:o.y,w:o.w,h:o.h};
+  const scx=o.w/S.mw, scy=o.h/S.mh;
+  const ux= o.flipH? S.mw-(S.ux0+S.uw) : S.ux0, uy= o.flipV? S.mh-(S.uy0+S.uh) : S.uy0;
+  return { x:o.x+ux*scx, y:o.y+uy*scy, w:S.uw*scx, h:S.uh*scy };
+}
+// Paints objects like the game: first the ground layer (shadows, rugs, street patterns: every part
+// whose sequence renders on the ground), then the upright parts. Each part — and each strip of a
+// part with cutting lines — is sorted on its own: object sort position + its sort offset.
+// Objects placed by hand (no sort position) keep their place in the list.
+// X/Y map world → target coordinates, 'unit' = target px per world px.
+// skip(o, part) → true leaves that part out (area export: parts that become real animations)
+function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
+  const G=[], U=[];
+  let last=-Infinity;
+  for(let li=0; li<list.length; li++){
+    const o=list[li];
+    let k; if(o.sortY!=null){ k=o.sortY; last=k; } else k=last;
+    if(!isMdlKey(o.path)){ U.push({o,k,li,pi:0,si:0}); continue; }
+    if(mdlBroken.has(o.path)) continue;
+    let img=null; try{ img=mdlObjImage(o); }catch(err){ mdlIssue(o.path,'error al dibujar: '+(err&&err.message||err)); continue; }
+    if(!img){ U.push({o,k,li,pi:0,si:0,missing:true}); continue; }
+    if(!img.isSprite){ U.push({o,k,li,pi:0,si:0,img}); continue; }
+    for(let pi=0; pi<img.parts.length; pi++){
+      const p=img.parts[pi], arr=p.ground? G : U; if(skip && skip(o,p)) continue;
+      if(p.strips) for(let si=0; si<p.strips.length; si++) arr.push({o,img,p,st:p.strips[si],k:k+p.strips[si].dy,li,pi,si});
+      else arr.push({o,img,p,k:k+p.dy,li,pi,si:0});
+    }
+  }
+  const cmp=(a,b)=>(a.k-b.k) || (a.li-b.li) || (a.pi-b.pi) || (a.si-b.si);
+  G.sort(cmp); U.sort(cmp);
+  const one=it=>{
+    const o=it.o, x=X(o.x), y=Y(o.y);
+    try{
+      if(it.p){ drawMdlPart(c,o,x,y,unit,it.img,it.p,it.st||null); return; }
+      if(it.img){ drawImgFlipped(c,it.img,x,y,o.w*unit,o.h*unit,o.flipH,o.flipV); return; }
+      if(it.missing){ if(onMissing) onMissing(o,x,y); return; }
+      const img= typeof POR2!=='undefined' && POR2.isObj(o) ? POR2.objImage(o) : getImg(o.path);   // Pool of Radiance objects: drawn for their place
+      if(img) drawImgFlipped(c,img,x,y,o.w*unit,o.h*unit,o.flipH,o.flipV); else if(onMissing) onMissing(o,x,y);
+    }catch(err){ mdlIssue(o.path, 'error al dibujar: '+(err&&err.message||err)); }
+  };
+  for(const it of G) one(it);
+  for(const it of U) one(it);
 }
 const cv=$('canvas'), ctx=cv.getContext('2d'), stage=$('stage');
 function resizeCanvas(){
@@ -108,14 +335,53 @@ const cam=state.cam;
 const w2sX=wx=>(wx-cam.x)*cam.zoom, w2sY=wy=>(wy-cam.y)*cam.zoom;
 const s2wX=sx=>sx/cam.zoom+cam.x, s2wY=sy=>sy/cam.zoom+cam.y;
 function markDirty(){ state.dirty=true; }
+// screen-space overhang of a merged MDL (shadows sticking out of the box), for culling; null = unknown yet
+function mdlObjScreenPad(o){
+  const e=mdlData.get(o.path); if(!e) return null;
+  const S=mdlSprite(o.path, o.seq); if(!S) return null;
+  const sx=o.w/S.mw*cam.zoom, sy=o.h/S.mh*cam.zoom;
+  const ox=Math.max(-S.ux0, S.ux0+S.uw-S.mw, 0)*sx, oy=Math.max(-S.uy0, S.uy0+S.uh-S.mh, 0)*sy;
+  return {l:ox,r:ox,t:oy,b:oy};
+}
+// One failing draw must never stop the loop (that froze the editor with a blank map)
+let _loopErr='';
 function loop(){
-  if(terrDirty){ const L=activeTerrLayer(); if(L) renderTerrLayer(L); compositeTerrain(); terrDirty=false; state.dirty=true; }
-  if(state.dirty){ draw(); state.dirty=false; }
+  try{
+    if(terrDirty||terrDirtyRect){ flushTerrDirty(); state.dirty=true; }
+    if(state.dirty){ try{ draw(); }finally{ state.dirty=false; } }
+  }catch(err){
+    const m=String(err&&err.message||err);
+    if(m!==_loopErr){ _loopErr=m; console.error('[draw]',err); if(typeof zaxLog==='function') zaxLog('Error al dibujar: '+m); toast('⚠ Error al dibujar: '+m, true); }
+  }
   requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(loop));   // after every script has run
 
 let bgMode='dark';
+// "Blend Amplify Light": dst = dst·(1+src) per channel (clamped) — the engine's 16-bit table.
+// Canvas has no such operator, so: copy what is below, multiply the sprite into it, keep it only
+// where the sprite is, and ADD that on top (dst + dst·src). Works on the editor view and exports.
+let _ampCv=null;
+function drawAmplify(c,img,x,y,w,h,fh,fv){
+  if(!(w>0&&h>0)) return;
+  const T=c.getTransform? c.getTransform() : {a:1,b:0,c:0,d:1,e:0,f:0};
+  if(T.b||T.c){ drawImgFlipped(c,img,x,y,w,h,fh,fv); return; }      // rotated target: plain draw
+  const X0=Math.floor(T.a*x+T.e), Y0=Math.floor(T.d*y+T.f), X1=Math.ceil(T.a*(x+w)+T.e), Y1=Math.ceil(T.d*(y+h)+T.f);
+  const cx0=Math.max(0,X0), cy0=Math.max(0,Y0), cx1=Math.min(c.canvas.width,X1), cy1=Math.min(c.canvas.height,Y1);
+  const W=cx1-cx0, H=cy1-cy0; if(W<=0||H<=0) return;
+  if(!_ampCv) _ampCv=document.createElement('canvas');
+  if(_ampCv.width<W) _ampCv.width=W; if(_ampCv.height<H) _ampCv.height=H;
+  const t=_ampCv.getContext('2d');
+  t.setTransform(1,0,0,1,0,0); t.globalCompositeOperation='copy';
+  t.drawImage(c.canvas,cx0,cy0,W,H,0,0,W,H);                                   // what is below
+  t.setTransform(T.a,0,0,T.d,T.e-cx0,T.f-cy0);
+  t.globalCompositeOperation='multiply'; drawImgFlipped(t,img,x,y,w,h,fh,fv);    // dst·src
+  t.globalCompositeOperation='destination-in'; drawImgFlipped(t,img,x,y,w,h,fh,fv);   // only under the sprite
+  t.setTransform(1,0,0,1,0,0); t.globalCompositeOperation='source-over';
+  c.save(); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='lighter';
+  c.drawImage(_ampCv,0,0,W,H,cx0,cy0,W,H);                                    // dst + dst·src
+  c.restore();
+}
 function drawImgFlipped(c,img,x,y,w,h,fh,fv){
   if(!fh&&!fv){ c.drawImage(img,x,y,w,h); return; }
   c.save(); c.translate(x+(fh?w:0),y+(fv?h:0)); c.scale(fh?-1:1,fv?-1:1); c.drawImage(img,0,0,w,h); c.restore();

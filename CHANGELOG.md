@@ -1,4 +1,266 @@
-# Changelog
+# Changelog — GateForge
+
+## v1 — GateForge: the new name
+- The tool is now **GateForge**, a map editor for *Baldur's Gate* 1 and 2 (Infinity Engine) that builds areas with the art of other classic games (*Lionheart*, *Pool of Radiance*…). It was called *Lionheart Map Editor*; GateForge v1 is its v45 with the new name, and the version numbers start again.
+- Saved settings (language, theme, brush, panel sizes, area window, reference character, .zax options, «every room brings its objects») and the imported brushes move to the new name by themselves the first time it opens.
+- WeiDU: the macros are now `GF_<name>` (`LAM ~GF_AR1234~`, `LAM ~GF_mapamundi~`…). Every `.tph` also keeps the old name `LHME_<name>`, which calls the new one, so a mod that still does `LAM ~LHME_…~` keeps installing.
+- Saved maps, .zax imports, game areas and Pool of Radiance folders open as before. The shortcuts window marks with ✨ what is new from GateForge v1 on.
+
+---
+
+# Before: Lionheart Map Editor (v1–v45)
+
+## v45 — Pool of Radiance objects one by one: the whole catalogue
+- Every object model of the game (191 of them) is in Files → **Pool of Radiance · Objetos**, in folders by kind: doors, pillars and arches, bookcases and shelves, furniture, rugs / tapestries / screens, lights, chests / coffins / boxes, water and wells, rocks and nature, stairs / bridges / platforms, gems and crystals, glyphs and runes, traps, statues / idols / altars. Clicking one shows it in the preview, drawn with the game's camera (doors say so).
+- **Drag one onto the map** and it stands where it is dropped: drawn for that spot (the walls in front cover it, the floor lights it) and put in the folder of the room under it. Doors dropped this way are BG doors like the ones the rooms bring.
+- Any Pool of Radiance object (dropped or brought by a room) now **moves freely**: dragged with the mouse or the arrow keys it is drawn in front of / behind the others by the floor point under it, and when let go it goes into the folder of the room it stands in (folders made by hand are left alone). Copy / paste works too. They can't be stretched or mirrored (they are drawn in 3D).
+- **R / Shift+R turn** an object 15° at a time; **PgUp / PgDn raise / lower** it 10 units (with Shift, 1) to put it on a table or on a wall. It keeps standing over the same point of the floor and is redrawn; the status bar shows its turn and height. One undo step per key press.
+- New in the model reader: **skinned models** (vertices hanging from several bones with turns: the flag, the portal, the egg, the ice rocks, the orrery…) and textures kept inside **CNK** files (the flag, the portal). Flames and glows (animated `.avi` / `.ifl` textures) are not drawn as grey squares any more: they wait for the animated lights. Hanging models (the flag) are dropped with their lowest point on the floor.
+- Left out of the list: markers the player never sees (`dummy*`, `trns*`, `soulhole`…), the flames and glows, and the few models whose textures are not in the game's Data (they would come out grey).
+- Objects are sorted by the floor point under them, and something raised onto another object (a lamp on a table, a box on a crate) is drawn after it — the rooms' own objects too. `sedoor`, `specdoor`, `specgate` and `theatrdr` are doors as well.
+
+## v44 — Pool of Radiance objects and doors
+- PoR2 draws its objects live in 3D on top of the rooms, so the room pictures don't have them. Now **every room brings its objects**: pillars, arches, bookcases, rocks and rubble, tables, beds, crates, rugs, obelisks, lamps, fountains… placed exactly where the game puts them (the map's `LMM` for rooms of a game map, `Rand/MRK/UnitNNNN.mrk` for the random rooms), turned as in the game.
+- They are drawn with the game's camera from their 3D models (`Anims/Objects/*.nat`, textures from `INK`), every pixel tested against the room's depth so the walls in front of them cover them, and lit with the light of the floor they stand on. Objects inside rock or under a black roof come out empty.
+- They are normal editor objects (move, delete, hide); each room and its objects go in one folder of the layers panel, and moving (mouse or arrow keys) or deleting a room takes its objects along. When moved, an object is redrawn for its new place. Option in the 🏰 dialog: «Every room brings its objects» (on by default).
+- **Doors** (door models with an «open» animation, `*_open.nab` inside the `CNB` files): placed closed and turned into BG doors by the area export — the picture is drawn with every door closed and open (the leaves swing as in the game's animation), the changed tiles go to the TIS as door tiles, WED + ARE doors with their walls in each state and the search-map cells they block. They show in the Doors tab and open / close in the walk test. Doors buried in rock are left out.
+- ⚙️ Automatic now uses the objects too: they block walking (their 3D shape cut at knee and chest height, filled) and get their own wall polygons (their outline as drawn, baseline at their foot). Doors are left walkable: the BG door blocks its cells while closed.
+- Export draws every object into the picture. Saved maps keep the objects (and each door's state).
+- Readers in `por2/por2_objects.js` (NAT models and bones, INK textures, CNB / NAB animations, LMM / MRK object records, the renderer) work in the browser and in Node; checked against an independent Python renderer.
+- Not yet: animated flames and lights (drawn still for now), chests and coffins as containers.
+
+## v43 — Pool of Radiance rooms: build maps with them, «Automatic» does the rest
+- New toolbar button (a Pool of Radiance room): pick the **Data folder of *Pool of Radiance: Ruins of Myth Drannor*** and its 464 rooms that can be joined (same camera, floor at the same height, their own collision: dwarf and elf levels, castle, hideout, lizard tunnels, traps, barrow, the random-dungeon rooms and borders) appear in Files → **Pool of Radiance**, in folders by level.
+- A room is 1664×1280 px and always sits on that grid: dropped, dragged with the mouse or moved with the arrow keys, it goes from cell to cell and can't be resized. Rooms stay loaded when the Lionheart folder is loaded too; saved maps keep them by name.
+- **Seams** between rooms are coloured in Objects mode: green = fits, amber = something is cut, red = a corridor runs into a wall (checked along the seam with each room's depth; 94 % of the joins in the game's own maps come out green).
+- Dialog: **🧱 new empty map** of N×M rooms, **🎲 random dungeon like the game** (its «unit» rooms with their weights from `unit.nfo`, inside the border frame) and **🏰 part of a game map**: pick the map, drag over its picture grid what you want (the giant dungeons come out in parts of 3×3 or 4×4 rooms). New PoR2 maps are dungeon areas (no weather) at 70 % BG scale.
+- **⚙️ Automatic** (the 🤖 buttons of the search map and the walls do the same on these maps): the search map and the wall polygons come from the game's own data — each room's depth buffer (what is floor, what hides it) and its collision walls (`WMC`). Walkable = floor seen in the picture, grown under walls and through doorways, stopped by the collision and by big rock tops (rooms under a black roof stay shut). Walls = every pixel that hides walkable floor behind it up to a person's height, cut in strips where the foot of the wall bends, each with its baseline on the floor line (over a doorway, the floor line of the wall, not the lintel). One undo step.
+- The minimap shows the rooms' pictures.
+- Readers in `por2/por2_formats.js` (MCZ picture / depth / edges, WMC, WMD, INK, randmap, unit.nfo) and the automatic pass in `por2/por2_auto.js` work in the browser and in Node; checked against an independent Python version (same walkable map within 0.02 %, same wall mask within 0.03 %).
+- Not yet: the objects PoR2 draws live on top of the rooms (doors, arches, lamps, pillars, rocks, bookcases…) are not in the pictures; doors and exits are added by hand as in any new area.
+
+## v42 — WeiDU installers in order: .tph for the actions, .tra for the texts
+- **New area export**: the `.tp2` only installs (BACKUP, VERSION, LANGUAGE Castellano / English, the component and `INCLUDE` + `LAM`). What it does is in `lib/<AREA>.tph`, a macro `LHME_<AREA>` that copies `area/` to override and gives the new texts their string numbers with `SAY … @n`. The texts are in `tra/spanish/<AREA>.tra` (with a copy in `tra/english/` to translate) and the component name in `tra/<language>/setup.tra`. The macro loads its own .tra (`WITH_TRA ~%MOD_FOLDER%/tra/%LANGUAGE%/<AREA>.tra~`), so the .tph + .tra pair can be moved into any mod: `INCLUDE ~%MOD_FOLDER%/lib/<AREA>.tph~` and `LAM ~LHME_<AREA>~`.
+- **Game area save**: instead of `<AREA>_textos_nuevos.tpa` (with the texts inside and a path to fix), `<AREA>.tph` (macro `LHME_<AREA>`, `COPY_EXISTING` of the ARE after your mod copies it) and `<AREA>.tra` with the texts.
+- **World map export**: `lib/worldmap_instalar.tph` (libraries included at the top, macro `LHME_mapamundi`) and the names in `tra/spanish/worldmap.tra` + `tra/english/worldmap.tra` (`path_to_trans` points at `tra/%LANGUAGE%/`).
+- **Creature animations**: `lib/<folder>_animacion.tph` (macro `LHME_<folder>`; override mode: `<RES>_animacion.tph`).
+- The BP-BGT-Worldmap and Argent77 libraries are copied unchanged with their own names.
+
+## v41 — «Area editor» window, DLTCEP style
+- The 🏰 Area panel is now one **Area editor** window with DLTCEP's tabs, in DLTCEP's order: General, Creatures (Actors), Regions, Spawns, Entrances, Containers, Ambient sounds, Doors, Animations, Variables & notes, Maps and Projectile traps (each tab's tooltip gives DLTCEP's name). The same window for new areas and game areas; every label in Spanish and English.
+- The window docks right (as before), at the bottom, or floats (drag it by its title, resize it from the corner; double-click the title to switch floating / docked). It remembers where it was. ✕ hides it; the 🏰 Area button brings it back. Title bar: 💾 save / export, 🧱 WED, 👁 what is shown, 🚶 walk test.
+- Each tab: «➕ Add…» buttons, the list of what the area has, and the selected record's fields. Clicking something on the map opens its tab.
+- Pop-ups (movable, Esc closes the one you are typing in): **Edit WED** (every wall polygon with DLTCEP's flags — wall, semi-transparent, hovering, cover animations, door — base line, reverse, centre, delete; game areas also list the WED doors and the water / lava layers), **Songs and ambience**, **Rest interruptions**, **What is shown**. A wall picked on the map shows its options at the top of the window; with the 🧩 tiles tool (game areas) the chosen tiles do too, so nothing covers the map.
+- **New areas get every record a game area has**: creatures, triggers / info points / travel regions, containers with their items, ambient sounds, spawn points, projectile traps, variables, map notes, BG animations (besides the automatic Lionheart ones), neighbouring areas, rest encounters and songs — written in the ARE at the export scale. New texts (info point text, notes, lock text…) go in the .tp2 with `SAY` so they get real string numbers when installed.
+- Lionheart doors of a new area get their BG options in the Doors tab: name, hit points, armour, cursor, lock and key, trap, secret door, open / close sounds, script, dialogue… (exported into their ARE door).
+- **«…» file chooser** next to every file field (CRE, WAV, ITM, BAM, VVC, SPL, PRO, ARE…): searches the files of the loaded game folder and shows the creature / item / spell name from dialog.tlk, the item icon or the BAM picture, and ▶ plays WAV sounds. Without a game folder it offers to load one.
+- BAM animations (Animations tab, any map): flag names corrected to IESDP (bit 2 = not self-illuminated, bit 3 = partial animation, bit 7 = disabled on slow machines) and the three Enhanced Edition flags added (WBM video, stenciled, PVRZ).
+- Fix: a field that lost focus while the window redrew could throw an error.
+- Not yet: animated water layers (WED overlays) for new areas; the WED pop-up says so.
+
+## v40 — keyboard shortcuts window
+- New toolbar button (a BG scroll icon, GUIBTACT) and **F1** or **?** from anywhere open a full shortcuts window; Esc or the same key closes it. Still reachable from ℹ️ Information.
+- Every shortcut of the editor, checked against the code, in tabs: General, Objects, Terrain, New area, Game area and World map, plus «All» in two columns. It opens on the tab of the mode you are in (World map when that window is open).
+- Search box (keys or words, every tab, Spanish / English key names), «✨ Only new» filter and a version badge on each shortcut that arrived lately (✨ from v34). 🖨 prints it (or saves a PDF) with every section.
+- While it is open, keys don't reach the map behind it.
+
+## v39 — walk test in the editor
+- 🏰 Area → **🚶 walk test** (key P): the BG reference character, at its exported size, appears at the first entrance (or at the one you pick in «Appear at») and walks where you click along the search map: A* on the 16×12 BG grid, 8 directions without cutting corners, obstacles 0 / 8 / 10 / 12 / 13 and closed doors blocking their cells. Clicking an unwalkable spot goes to the nearest walkable cell; Esc stops it. About BG's walking speed.
+- What it shows: the path, the footstep material under its feet (👣 Stone…), the exit it steps on and where it leads (🗺 Tran0700 → AR0700 (Exit9900)), the light-map colour on the character (and the night light map with «🌙 At night»), and walls it goes behind covering it (dithered, as in the engine).
+- Clicking a ticked door (outside an exit) opens / closes it — the object's state, with undo.
+- Fixes: switching a model's state with , and . keeps it in place after it has been moved or mirrored; exported door frames / posts keep blocking the search map while the door is open.
+
+## v38 — quick exits on the map edges, exits and arrival points from Lionheart
+- 🏰 Area → 🗺 exits tool: a **Destination** box and four buttons ⬆ ➡ ⬇ ⬅. Each one makes, on that edge, a travel region over the walkable stretch nearest to it (from the search map: the first 3-line band from the edge with a walkable run, the longest within the next lines; without a search map, the middle third of the edge) and an entrance a few cells inside, on walkable ground, facing into the area.
+- Names follow BG's habit so two areas made this way link up by themselves: exit `Tran0700` → AR0700, arriving at AR0700's entrance `Exit9900` (this area), and entrance `Exit0700` here for whoever comes back from AR0700. More exits to the same area get b, c… Without a destination: `TranN` / `ExitN`… and the exit shows ? in the list until you set it.
+- **🦁 From Lionheart**: the map's arrival points (`Editor/Spawn Point`: «Start Here», «From Camp»…, now read on import and saved) become entrances with their names, and its transition polygons («transition poly to Retreat of Souls») become exits (`TranRetreatOfSouls`) with the original name as a tooltip; set their destination. Running it again adds only what is missing. One undo step.
+
+## v37 — doors in new areas
+- 🏰 Area panel → **🚪 Doors**: every object whose model has an «Open» and a «Closed» state. Doors of the Lionheart map (its `CDoorAI`, now kept on import and saved) and models with door / gate / puerta / portcullis… in their path come ticked; chests, coffins, switches… only if you tick them. 🔍 shows each one on the map; it starts as the editor shows it (change it with , and .).
+- Export: the picture is drawn with every ticked door open and again closed. The 64×64 tiles that change go into the TIS twice — open = primary tile, closed = alternate tile, as the engine reads them (IESDP) — in the day and night TIS alike.
+- **WED**: one door per object with its tiles, its state and its wall polygons in each state (its silhouette, baseline at the foot, door-wall flag); the object's own automatic walls give way to them. Doors whose changed tiles overlap become one door (the engine gives each tile to one door).
+- **ARE**: each door with its outlines open / closed (where you click), its box, the cursor, the point it starts open or closed, two points to stand on to open it and the **search-map cells it blocks while closed**: the cells of the model's footprint under its moving part (the columns that change between open and closed); footprint cells under the frame or posts keep blocking in both states. The door's own cells stay walkable in the search map (the engine blocks them only while closed).
+- Placed models now switch state keeping their entity position even after being moved or mirrored.
+- Writers: WED with doors, door tile cells and alternate tiles; ARE with the doors section (0xC8 each) and their outlines / blocked cells in the vertex list.
+
+## v36 — automatic lights (light map + lit night)
+- 🏰 Area → 💡 light map → **🤖 Automatic** fills the whole light map (how characters are lit), one undo step:
+  - **ambient** from the picture itself: each cell as bright as the map around it (dark crypt floor → dim, sunny grass → full; never pitch black), with a hint of its colour;
+  - **light sources** found on the map: objects or parts named torch, lantern, lamp, candle, brazier, campfire, sconce, fire, flame, glow, «Lite», «Light Flicker»… (Spanish too: antorcha, farol, vela, fuego…; not lightning / highlight / moonlight) and parts drawn with «blend amplify light». Each sits on its glowing part, takes its colour from that part's pixels (warm firelight otherwise) and lights a BG-sized radius (candle 70, lantern 120, torch 130, brazier / campfire 170 BG px), squashed like BG's perspective. While the 💡 tool is on, the sources are shown as rings.
+- **Night version**: new option «💡 The map's lights light up the night» (on by default). The night picture keeps pools of the day picture, warmed by each light's colour, around every source; the night light map (LN) keeps them lit too. Plain darkening everywhere else, as before.
+- Animated light parts (v34) are exported as self-illuminated: they don't darken at night.
+
+## v35 — automatic search map (where you can walk + footstep sounds)
+- 🏰 Area → 🟫 search map → **🤖 Automatic** fills the whole BG grid in one go (one undo step):
+  - **material = the ground under each cell**: the Lionheart ground texture there (same plasma selector as the render) or the top painted terrain layer, read from the texture name (English or Spanish): grass, stone (echoing stone in dungeons / indoor areas), wood, dirt/sand/snow, water, deep water/lava; «Black» ground = void (obstacle). Unknown names use the area's default. Lionheart ground polygons over it (water, floors; «Black» polygons = void) count when they cover half a cell.
+  - **obstacles = what Lionheart itself blocks**: every collideable object's **footprint polygon** (read from the model: «POLY2D», in all 4 835 models; trees, rocks, barrels, fences, walls…), placed, scaled and mirrored like the object (it follows moves), and the map's own **collision polygons** (`CFreeRangePoly` with Collideable=1: cliff and wall outlines, buildings). A quarter of a cell is enough. Tall things (≥ 100 BG px) block sight (0 Obstacle); low ones don't (8 Obstacle, see-through). Cells outside the map are obstacles.
+- The .zax import now keeps each object's «Collideable» and the map's free polygons (also the trigger ones, e.g. «transition poly to …» exits, for later); both are saved with the map. Maps imported before v35: import the .zax again to use the collision polygons (the footprints work anyway).
+- Heights (HT) are not generated: Lionheart maps have no height data («Elevations» are the ground texture selectors).
+
+## v34 — animated objects become real area animations
+- New maps (🏰 → 📦): objects whose model plays an animation (torches, lantern flicker, fire pits, banners, water…) are no longer frozen in the picture. Each animated **part** of a model leaves the baked background and is exported as a **BAM V1** (same BG scale, mirroring and object size; EE palette alpha for translucent glows) plus one **ARE animation** per object, so it moves in the game.
+- Panel «✨ Animated objects»: every animated model part on the map with its frame count, how many copies, and ⟳ when Lionheart plays it by itself. Those are ticked by default; the rest (doors, chests, explosions, one-off effects) stay still unless you tick them. One switch turns the whole thing off. Saved with the map, with undo.
+- Speed: the engine plays area animations at 15 frames a second; frames are repeated or skipped so each loop keeps Lionheart's speed. Each BAM holds up to 4 cycles = the same loop started at another frame; every object picks one, so copies don't flicker in step (parts of one object share it).
+- ARE entries follow the game's own areas: position = bottom centre of the part, height = down to the object's base line (wall covering), shown all day and in combat, lit by the area (non-self-illuminated); parts lying on the ground are drawn as background; «blend amplify light» parts use black-is-transparent blending. Shadows stay in the picture.
+- BAM names = area resref + 2 characters (never H, L, N or S first, so they can't clash with the area's own files). Zero-speed sequences (still variants) are not animations.
+- The ARE writer now writes the animations section (0x4C per entry, count/offset at 0xAC/0xB0).
+
+## v33 — language on the start screen
+- The start screen has an «Idioma · Language» switch (Español / English, with flags drawn in SVG so they also show on Windows). It is the same switch as in ℹ️ Information: the choice is remembered and both places stay in step.
+
+## v32 — BG1 / BG2 icons on the toolbar
+- Every toolbar button now shows an icon from Baldur's Gate EE instead of an emoji, cut from the game's own interface and item BAMs (BG-Database): action bar (GUIBTACT: arrows for undo/redo, sword = cut, party = copy, bag = paste, four arrows = resize, star = align), left-side buttons of BG2 EE (GUILS10: book = open, quill = save, portrait = export picture, book with arrow = export area, compass = open a game area, exchange arrows = flip, closed eye = background, question mark = info), the store/inventory and difficulty pictures (hand = move, crate = objects, gate = area mode, dragon = creature → BAM), the world map button (GUIMAPWC) and item icons (bag of holding = Data folder, worn map = new map, annotated map = import .zax, feather = terrain, mirror = viewer, crystal = recolour). The tree's ⊞ / ⊟ use the red + / − buttons (GUIOSW).
+- 48 px PNGs in `assets/icons/`, shown at 26 px; the emoji stays as the image's alt text. Hover glow in gold, pressed and disabled states. The MDL16 → BAM, creature and world map windows use the same icons in their titles.
+
+## v31 — world map editor (🗺️) for EET + BP-BGT-Worldmap
+- **🗺️ World map** (toolbar): opens the WMP of the loaded game folder or BG-Database copy (WORLDMAP.WMP, BGMAP, WORLDM25…) with its picture (MOS V1/V2, drawn in 512 px pieces, 1/8 overview filled in the background), every area icon (BAM V2 from its PVRZ pages), names from dialog.tlk (also read straight from BG-Database's dialog.zip) and links (coloured by edge: north, east, south, west; incoming dashed).
+- **Areas**: «➕ New area» + click places one (free LH#### resref, name, tooltip, icon, the 4 flags, script name, loading screen); existing areas can be dragged, re-flagged or given another icon. Icon gallery with every icon of the map + **own icons from PNG** (several PNGs = animated icon).
+- **Links**: «🔗 Connect» + click two areas (optionally both ways); the edge is taken from the direction on the map, the hours from the map's own scale. Each link: edge, destination, **entrance where the party appears** (list from the destination's ARE + its minimap with the entrances: click one), travel hours, default edge, 5 random-encounter areas and the chance. Each area shows its arrivals (who comes in and at which entrance) on its own minimap.
+- Undo / redo of everything; search by resref or name.
+- **Export for the mod**, the way BP-BGT-Worldmap asks (Modder's Notes for EET): `Worldmap/areas_bp_bgt.tbl` + `links_bp_bgt.tbl` (or `areas.tbl` / `links.tbl` for another map), `worldmap.tra`, own icons as `Worldmap/ee/icon.bam` (BAM V2) + `mos0000.pvrz` (DXT5), the functions `ADD_WORLDMAP_TBL` / `ADD_MAP_ICONS_EE` in `lib/` (unchanged) and `worldmap_instalar.tpa` that calls them (own icons are numbered 9000… and remapped to their real numbers on install; `patch_bp_files` and `patch_mastarea` on). Optionally the whole WMP to try at once in override. Into a chosen folder or a ZIP.
+- Original links are shown read-only (the install function only adds links). For a changed original area with its own tooltip the text is copied (the function would write a numeric tooltip over the name).
+- `ie/ie_wmp.js`: WMP reader/writer (the three WMPs of BG-Database are written back byte-identical), BAM V1/V2 icon reader, BAM V2 + PVRZ (DXT5) writer, .tbl/.tra writers.
+
+## v30 — MDL16 → BAM with a model browser
+- **🎞️ MDL16 → BAM now opens a browser of the loaded Data folder**: folders on the left (with how many models each holds), the folder's subfolders and models as cards in the middle, each with its picture and **how many pictures its animation has** (▶ 8 pictures · 2 anim.). «Animated only» (on by default) hides the still models; a search box looks through all of Data.
+- **Preview before generating**: the chosen model plays (at its own speed) with every picture in a strip below (click one to stop on it), the big picture count, and a menu to pick **which animation** of the model to export when it has several (each with its picture count). Anchor (click the view), merged shadow, EE alpha and the resource name as before; then «💾 Generate .BAM».
+- A model with several directions says that only the first one is exported here and points to 🐉 for creatures.
+- Without the Data folder the window offers to load it, and a single .mdl16 / .frm16 can still be dropped in.
+- The content viewer's «🎞️→BAM» opens this window on that model (it refused every model before: it checked the name without its extension).
+
+## v29 — creature converter ready for Test Your Mettle!'s animation system
+- **Install like Test Your Mettle!** (Argent77), which uses the same G-table scheme: the converter now writes a `7xxx.ini` template and a WeiDU snippet that, when the mod is installed, claims a **free «monster» animation slot** with `FIND_FREE_ANIMATION_SLOT`, copies the INI as `<slot>.ini`, appends the symbol to `ANIMATE.IDS` and leaves the number in `slot_<folder>` for the `.CRE` files (`WRITE_LONG 0x28`). Argent77's `lib/a7#anim_slots.tph` (public domain) is shipped with it, unchanged. Files are laid out as in that mod: `creatures/animations/<folder>/` + `lib/` + the snippet. The old way (fixed ID, loose files for override) stays as «Plain override».
+- **Slots checked against the engine** (NearInfinity's decoder and Test Your Mettle!'s BAMs): G1 9-17 is the **combat stance** and G12 18-26 the **idle**, so «Stand» now goes to G12 and «Ready (combat)» to G1; G14 also carries the dead pose at 45-53 (as Test Your Mettle! does), besides hit 27-35 and die 36-44 (die is also used for sleep and, backwards, for getting up); G23 / G24 are attacks 4 and 5 (ranged).
+- **Unused cycles are empty** and BAMs are **zlib-compressed (BAMC)** by default, as in Test Your Mettle! (can be switched off).
+- **BAM resource up to 5 characters** (`A7#CH` style: 5 + `G26` = 8), ANIMATE.IDS symbol and folder name of your choice, a name for the INI comment.
+- **Sounds in the INI**: attack (also slash / backslash / jab), damage, die, battle cry, selection, fall and steps (`walk_sound`), with their `_frame` lists; `light_source=0` and `sound_freq=9` as in the mod's INIs.
+- The save buttons sit under the action table so they are always in view.
+
+## v28 — BG scale for new maps + creature converter
+- **📏 BG scale** (🏰 mode, new maps): Lionheart is drawn bigger than BG1/BG2, so a map can be exported at a scale, like resizing a picture (10–150 %, or type up to 200 %). The panel shows the size the area will have in BG (pixels and tiles).
+- **Reference character**: a BG-sized character (AlleyV's BG1 template, 27×63 px; any picture can replace it) drawn on the map at the size it will have once exported. Drag it (🖐 or Alt+drag) next to a Lionheart character or door and move the scale until they match. It is kept with the map.
+- **Everything follows the scale**: the picture is reduced (in halving steps, so it stays sharp), and walls with their baselines, exits, entrances and the search / height / light maps go out at the same scale. The grid on screen already shows the real BG 16×12 cells, so what is painted is what the game gets. Moving the slider back and forth never blurs what was painted (one undo step per change). Game areas are not affected.
+- **🐉 Creature → BAM (BG)** (toolbar): turns a Lionheart creature (.mdl16 with rotations, or .png frames) into a BG creature animation with AlleyV's G table — type 7000 `[monster]` `split_bams=1`, as the game's own split monsters (checked on MAIR, MASG, MEAE, MFIE):
+  - 13 BAMs `<RES>G1`, `G11`–`G15` (54 cycles) and `<RES>G2`, `G21`–`G26` (63 cycles); each action = 9 cycles, one per direction S → N through the west (the engine mirrors the east): G1 9-17 stand · G11 0-8 walk · G12 18-26 ready · G13 27-35 hit · G14 27-35 hit + 36-44 die · G15 45-53 dead · G2 0-8 attack · G21 9-17 attack 2 · G22 18-26 attack 3 · G23 27-35 ranged · G24 36-44 ranged 2 · G25 45-53 conjure · G26 54-62 cast; unused cycles hold one empty frame, as in the game's files.
+  - Animations are matched to actions by name (Idle, Walk, Attack, Hit, Death, Cast…), changeable per action; a missing action borrows the closest one (ready ← stand, dead ← last frame of die, attack 2 ← attack 1…).
+  - Model rotations → the 9 IE directions with «rotation facing south» and the turning sense; 9 thumbnails and an animated preview next to the reference character to check size and facing.
+  - Same scale as the map; palette index 1 = the creature's shadow (black, as in BG); optional soft edges (EE alpha).
+  - Writes `<ID>.INI` (ellipse, personal space, speed, blood colour, translucent) and a WeiDU snippet that appends the animation to `ANIMATE.IDS`. Saved into a folder you choose or as a ZIP.
+- The BAM writer now does several cycles (the MDL16 → BAM tool is unchanged).
+
+## v27 — save game areas as override files (phase 4)
+- **💾 Save the area** (⚙ Area tab, the 📦 button or the panel's save button): the area is written as loose files — as they go in `override` — into **a folder you choose** (Chrome / Edge; other browsers get one ZIP). You decide afterwards what goes into your mod. The name can be changed to save it as another area.
+- **Only what changed is ticked**: the editor takes a fingerprint of the area when it opens it. Always the ARE; the WED (+ night WED) when tiles, walls or doors changed; each BMP map (SR, HT, LM, LN) only if it was painted; TIS (+ night TIS) with the new tiles and new **PVRZ pages** (DXT1, EE) or palette tiles (classic); the **MOS** minimap redrawn when the picture changed.
+- **Nothing is lost**: every ARE record starts from its original bytes (unknown fields, text after names, embedded CREs, projectile trap effects kept); the original bounding boxes stay unless an outline changed. Checked on six real areas (BG2 EE, BG1 and IWD in EET): every record reads back identical; walls, doors, tile maps, water layers and BMP maps too; wall groups hold every wall the original lists (boxes include the baseline, as in the game's files; door walls included).
+- **New texts** typed in the editor go to `<AREA>_textos_nuevos.tpa`, a WeiDU snippet with `SAY` at the exact offset of each field (override files cannot add strings to dialog.tlk).
+- **Night version**: the night tileset gets the new tiles darkened; if it has a different number of tiles, the night WED points at the right ones.
+- The saved files are read back before finishing; the dialog lists what was written and what to do next.
+- Fixes: height maps (4-bit) are read by palette index; wall boxes of new maps include the baseline too.
+
+
+## v26 — tiles, WED doors and maps of game areas (phase 3)
+- **🧩 Tiles tool (G)** for game areas: click a tile or drag a rectangle (Shift+click extends). For the chosen cells: set the normal tile or the alternative (door) tile by number, pick one from a **tileset browser** with thumbnails, copy another cell's tile with the **eyedropper**, mark the **water / lava** layers that show under transparent tiles, remove alternative tiles.
+- **Import a picture as tiles**: it is cut into 64×64 tiles over the selection (fitted if the size differs) as normal or alternative tiles. New tiles are kept in the map file and drawn like the game's own.
+- **New doors**: choose tiles → «Create a door with these tiles» makes the WED door (its tiles), the ARE door (outline, use points, blocked cells) and selects it. Then «Import the picture of the other position…» gives it its closed / open picture. Doors can now be deleted (their WED door and tiles are freed).
+- **WED door data in the door's panel**: name in the WED (renames the ARE link too), which state the normal tiles show, choose the door's tiles on the map, its **WED walls** (open / closed) with point editing, add / remove walls.
+- **Cells a door blocks** (search map 16×12, open and closed) are read from the ARE, drawn red / green, can be marked on the map (click or drag) or calculated from the outline.
+- **Night light map (LN)**: 🌙 tool to paint it, for areas that have one.
+- **WED water and lava tilesets** (overlays 1-4) editable in ⚙ Area.
+- Undo covers tiles, WED doors and blocked cells; no empty undo steps when a field is left unchanged.
+- Opened game areas are still not exported (phase 4).
+
+
+## v25 — edit everything in a game area's ARE (phase 2)
+- **Every ARE record can be edited**: creatures, activators, info points, exits, entrances, containers and their items, doors, animations, ambient sounds, spawn points, map notes, projectile traps, rest encounters, music and ambience, neighbouring areas (with their party flags), area rules and variables.
+- **On the map** (🖐 tool): click to select, drag to move (a creature's destination follows it); drag the white points of an outline, Shift+click an edge to add a point, Alt+click a point to remove it; drag use points, launch points, door points and an ambient sound's radius; 🎯 next to any position picks it on the map. Arrows nudge 1 px (Shift 10), Ctrl+D duplicates, Ctrl+C / Ctrl+V copy and paste at the mouse, Del deletes, Ctrl+Z undoes everything.
+- **Add new records**: creatures, animations, sounds, spawn points, notes and traps with one click; activators, info points and containers by clicking their corners (double-click or Enter finishes). Doors stay tied to the WED tiles: new doors come with phase 3.
+- **A roomy inspector** in four tabs — 🔍 Object · 📚 List · 👁 View · ⚙ Area — with large text, one field per line, collapsible cards, named options instead of bit numbers, a 24-hour schedule grid, facing by name, ✓/⚠ next to every resource (found in the game or not), the dialog.tlk text under every string number and a box for new text (added when installing, phase 4). Activators and info points can switch type.
+- **The right panel can be resized**: drag its left edge (double-click resets). Game areas open it wider (460 px) by default; the width is remembered.
+- Every record keeps its original bytes (and embedded CREs), so saving back to the game later loses nothing the editor does not show.
+- Opened game areas are still not exported (phase 4); the map saves and opens with all the edits.
+
+
+## v24 — open the game's own areas (phase 1 of the DLTCEP-style area editor: view)
+- **🏯 Open a game area.** Pick the game folder (BG1 EE / BG2 EE / EET / IWD EE: `chitin.key` + `data/*.bif` + `override` + `lang/<xx>/dialog.tlk`) or an exported folder (NearInfinity / DLTCEP export, BG-Database). The editor indexes every resource the way the engine does (override > loose files > BIF; plain `BIFF`, `BIFC` and `BIF V1.0` archives; tilesets stored in BIFs) and lists the areas with their names (world map + dialog.tlk, or `_INDICE/areas.tsv`). Nothing is read until it is needed.
+- **The area is drawn from its own tiles**: WED overlay 0 + TIS (EE PVRZ pages with DXT1/DXT5, or classic palette tiles), water/lava overlays under the cells that show them, door tiles open or closed like the engine (`state = open ? !closedIndex : closedIndex`), and a 🌙 day/night switch when the area has an N version. New terrain layer kind `ietiles`; decoded pages are shared between maps (reopening an area is instant).
+- **Editable right away in 🏰 mode**: search, height and light maps (from the SR/HT/LM BMPs), WED wall polygons (baselines kept), exits (travel regions), entrances, area flags, weather, script and music.
+- **Everything else in the ARE is shown and inspected**: creatures (name, CRE, facing), activators, info points, containers with their items, doors (open/closed outlines, locks, flags), animations, ambient sounds (with radius), spawn points, map notes (texts from dialog.tlk), projectile traps, rest encounters, songs, variables. Switches to show/hide each kind (walls start hidden), names when zoomed in, click (🖐) to see every field, lists to jump to any item, "show open/closed" for doors.
+- Opened game areas cannot be exported yet (that would overwrite the original area with only part of its data): saving back to the game comes in phase 4. The map itself can be saved/opened as usual (the tiles come back from the game folder).
+- Fix: since v23 the 🏰 overlay (walls, exits, entrances, painted maps), the terrain brush cursor and the selection rectangle were no longer drawn.
+- Checked on BG2 EE (AR0700, AR2600, AR0602), BG1 in EET (BG0100, BG2600) and IWD in EET (IW1000), and on a synthetic game folder (KEY + BIFF + BIFC + override + TLK).
+
+
+## v23 — models read and placed as the game does, no more "layers"
+- **The old frame "layers" are gone.** «,» / «.» showed the raw frames of a file one by one and «S» shifted them: a workaround from the first days, when frames could not be composed. Objects now always show the real model.
+  - «,» / «.» now change the object's **state** (Idle, Open, Closed, Broken…) — the sequences that start a chain. The entity position stays; the box follows the new frame.
+  - «D» prints the model's sequence table (parts, ground/shadow flags, sort offsets, cutting lines) in the console.
+  - Maps saved with a frame layer open with the real model again (same centre).
+- **The model's own sort position** ("Debug/Sorting Y", CModel+0x44) is now read from every model (all 4 835 files of the game; it sits at the middle of the model's footprint). Every object sorts at *Position Y + model offset + sequence/strip offset*. This was the missing piece: the back row of houses in Gate District now stands in front of the city wall with its doors and flags, and the hay bales no longer float in front of the towers.
+- Previews, thumbnails, BAM export and the recolour tool use the same composition as the map (every part of the state, in its place; BAM gets the whole animation of the state).
+- The frame decoder keeps only the engine's layout; the old guessing helpers (auto shift, crack filling, "headerless layers") are removed. All 18 872 frames of the game decode (object pixels + soft-edge pixels with alpha; no other kinds exist).
+- Save format v9 (older saves are re-sorted on load, manual moves kept).
+
+## v22 — checked against the real game files (200 maps, 4 787 models)
+- **Composite models are drawn whole.** The field after the sequence flags is not "the shadow": it is the NEXT sequence to render with this one, and it chains. Buildings are several parts (e.g. `Houses`: Idle → Idle Front → Idle Mid → Idle Middle → Idle Railing → Idle Shadow; `WoodGate 1`: floor → gate → gate shadow → lights → torches). Before, only the first part was drawn: half the houses were missing and their shadows showed as big black holes.
+- Every part keeps its own offset, ground flag and sort offset, and is sorted on its own.
+- **Cutting lines** read with their real layout (20 bytes: tag 27.0, 36.0, 0, x from the hotspot, strip sort offset). Each part is split into vertical strips that sort separately: wall towers now sit in front of their walls, and pieces hidden behind walls show again.
+- **No more duplicated trees.** Maps place a tree's shadow as its own entity with *Cur Sequence = Idle Shadow*; it was replaced by "Idle", which drew a second tree. The sequence the map asks for is now always used, shadows included.
+- All 200 maps of the game import with an empty report (no errors, no missing sequences); Gate District 3 s, Port District 3 s.
+
+## v21
+- **Fix of a v20 regression.** v20 darkened every sequence flagged *Is Shadow* or using *Blend Black Bias*: street patterns (`Rethgorad/Town/Street/pattern1-3`) and `smoke 4` turned into dark stains. A closer look at `Lionheart.exe` shows that in 16-bit colour *Blend Black Bias* and *Blend Test Light* are the same blender class (0x4c44a0) and draw with plain alpha; shadows are dark only because their frames are black + alpha. Those sequences are now drawn as stored, as the game does.
+- Shadow-flagged sequences that the map uses on their own (street patterns, decals) stay on the ground layer, under every upright object.
+- *Blend Amplify Light* unchanged (`dst·(1+src)`).
+
+## v20
+- **Special blenders of the sequences** (read from `Lionheart.exe`):
+  - *Is Shadow* and the *Blend Black Bias* blender are one switch in the engine. Models whose only sequence is like this (scorch marks, burn decals) used to be painted as plain colour — grey clouds on the ground. They now darken what is below, like the game, and sit on the ground layer.
+  - *Blend Amplify Light* (glows, glints): `dst·(1+src)` per channel, from the engine's 16-bit tables — brightens what is below and adds nothing over black. Same result on screen and in every export.
+- **A map can no longer freeze the editor.** An error while drawing stopped the render loop for good (blank or frozen map). Now each object is drawn on its own: one that fails is skipped and reported, the rest of the map keeps drawing. Import steps are guarded the same way.
+- **Import report** (📜 › 🩺): missing files, models that could not be read or drawn, sequences the map asks for that the model lacks, sequences with special blenders, models without a sequence table, every error caught, timings. One button copies it. It opens by itself when a map had errors.
+- Auto walls skip on-ground objects, decals and glows.
+- Tested: all 109 LionheartFixt maps import with an empty error log; new checks for decals, light blending, a corrupt model, a missing sequence and forced errors in the renderer.
+
+## v19
+- **Original maps (`.zax`) load completely and in the right order.**
+  - Each object now shows only the **sequence it is in** (`Cur Sequence`: Idle, Closed, Open…) plus the shadow sequence that one links to. Before, every frame of the model was merged — all states and animation frames piled up in one spot. The model's sequence table (`CRotationSequence`) is read from the `.mdl16` (`objects/mdl_seq.js`), layout taken from the exe and checked on real files.
+  - **Rendering Height**: torches on walls, pots on boxes, signs, chimney smoke… are drawn raised as in the game; they keep sorting by their ground position.
+  - **Draw order like the engine**: sequences marked *Render On Ground* (rugs, decals, floor traps) and every **shadow** go on a ground layer under all upright objects; the rest sort by Position Y + the sequence's *Sorting Y Offset*. *Editor Only* sequences are hidden.
+  - **Big maps**: the same sprite was decoded again and again while the map loaded (minutes and huge memory on maps with hundreds of models); now once. Pixel rows are no longer kept in memory after drawing. A 300-model, 1500-object test map places in ~6 s instead of ~160 s.
+  - **Ground polygons**: every Render Type is drawn (Trans Red/Blue/Green translucent fills, Animated Texture and Animated Texture Transparent from their sequence, Warped). The missing types crashed the ground of Crypt, Alamut, Sewers and Shrine maps; a broken ground can no longer take the map down.
+  - Tested by importing all 109 maps shipped with LionheartFixt without errors.
+- Saves are now v7 (keep sequence, rendering height and order). Imported objects in older saves are re-anchored on their sequence, keeping any manual move.
+
+## v18
+- **New terrain engine**: layers of type texture / solid colour / Lionheart ground, each with visibility, lock, opacity, 15 blend modes, texture scale/rotation/offset and colour adjustments; drag to reorder, duplicate, rename; panel with layer + mask thumbnails and a properties section.
+- **Full-resolution masks** (`terrain/masks.js`): 8-bit coverage per map pixel in 256-px tiles (empty/full tiles cost nothing). Fill, clear, invert, soften, procedural noise patches.
+- **Brush engine** (`terrain/brush_engine.js`): Photoshop flow/opacity model (16-bit stroke buffer), spacing, angle, roundness, scatter, jitters, follow-direction, grain, stabilizer, pressure, coalesced pointer events; tools brush, eraser, soften, gradient (linear/radial, Ctrl erases), layer picker; Shift+click lines; keyboard shortcuts.
+- **Brush library** (`terrain/brushes.js`): 14 presets + import of PNG/JPG/WebP and Photoshop `.abr` (v1, v2, v6–v10, raw and PackBits); stored in IndexedDB. Verified against a real 31-brush Photoshop file (identical to an independent decoder).
+- **One renderer** (`terrain/terrain_view.js`) for screen chunks, minimap and export; invalidated chunks stay visible until redrawn (no flicker while painting).
+- **Fix: dark exports.** Unpainted or partly painted terrain used to be transparent, so viewers and converters showed it black. The map now has an opaque background colour, the first layer fills the map, and the export says how much of the map has no terrain.
+- **Develop** (`terrain/develop.js`): final colour grade (levels, exposure, midtones, contrast, warmth, saturation, Auto) shown live through an SVG filter and baked identically into the export.
+- **IE area mode (🏰) and export (📦)** (`map/area.js`, `map/ie_writers.js`): search / height / light maps on the engine grid, wall polygons (manual, or automatic from object silhouettes with the baseline at the object's foot), entrances, travel regions, area flags, weather, music, optional night version. ZIP with ARE, WED, TIS, MOS, SR/HT/LM BMPs (+ N files), reference PNGs and a WeiDU `.tp2`.
+- Save format v6 (opens v1–v5; old low-resolution masks are upscaled).
+- Fix: the render loop could start before every script had loaded.
+
+## v17
+- **Real `.zax` import** of the original Lionheart maps, with their assets:
+  - Parser for Lionheart's text object format (`map/zax_parser.js`), latin-1 safe.
+  - Objects placed exactly like the engine: frame top-left = `Position − stored hotspot`, drawn in ascending `Position Y`. Sorted into folders (Scenery / Effects / Markers); effects, editor markers and hidden objects are optional.
+  - Import dialog lists every map found under `Data/Levels` (filterable) or takes a loose `.zax`; options are remembered.
+  - If the Data folder is loaded after the map, paths are resolved again and the models placed automatically.
+- **Original ground (`Plasma Ground`, `CPlasmaTileMap`)** rebuilt from `Lionheart.exe` and verified bit-for-bit against the exe's own code under x86 emulation (`terrain/lh_ground.js`):
+  - `Elevations` is a texture **selector**, not a height; inside each 64-px tile it is a **plasma fractal** (midpoint displacement, R250 generator seeded `0xE6CEF`, reset per edge so tiles join seamlessly).
+  - 256-slot texture table from the declared textures and `Blending` (crossfade between neighbouring textures, x87 single-precision maths), 565 blending.
+  - `Light Overlay` (B,G,R per vertex, 128 neutral): flat / bilinear per tile with the engine's clamp tables.
+  - `CRenderablePolygon` (floors, water, black areas, shadows) drawn into the ground — approximate, not yet verified.
+  - Shown as a non-paintable terrain layer (🗺); painted layers can go on top.
+- **No size cap**: maps keep their real pixel size (e.g. 7500×4000, not rounded to 128); *New* accepts up to 512×512 tiles.
+- **Hi-res terrain view** (`terrain/terrain_view.js`): when the 1024-px composite is too coarse for the zoom, the screen is drawn from cached 512-px chunks at the zoom's resolution level (time-budgeted, centre first). Small maps keep the old path.
+- PNG export renders the terrain chunk by chunk at full resolution (less memory on big maps); objects off screen are skipped while drawing.
+- Fix: RAW `.frm16` ground textures were read from byte 32 instead of 36 (end of the 36-byte header), shifting them 2 px with 2 black pixels per tile.
+- Fix: *New* left the previous map's terrain composite on screen.
+- Save format v5 (backward compatible): exact map size, imported ground layer, object anchors.
 
 ## v16
 - Static sidebar layout: the file tree scrolls inside its own pane (search and expand/collapse buttons stay put), and the preview pane no longer resizes with the image — fixed 300 px box, images and decoded canvases letterboxed inside.

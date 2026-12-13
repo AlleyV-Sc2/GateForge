@@ -1,8 +1,10 @@
-# Lionheart Map Editor
+# GateForge
 
-A browser-based map editor that reuses **Lionheart: Legacy of the Crusader** assets (the proprietary **MDL16** and **FRM16** formats) to build static maps for the **Infinity Engine** (BG:EE, BG2:EE, IWD:EE, EET and compatible games).
+A browser-based map editor for **Baldur's Gate 1 and 2** (Infinity Engine: BG:EE, BG2:EE, EET, IWD:EE and compatible games) that builds areas with the art of other classic games: **Lionheart: Legacy of the Crusader** (its proprietary **MDL16** and **FRM16** formats) and **Pool of Radiance: Ruins of Myth Drannor** (its rooms and 3D objects).
 
-It decodes Lionheart sprites and models directly in the browser — no pre-conversion, no external tools — and lets you paint layered terrain, place MDL16 objects with their shadows, export the whole map as a single PNG, and convert individual models to Infinity Engine **BAM** files.
+*Formerly **Lionheart Map Editor**. GateForge v1 is where the old v45 left off; the version numbers start again.*
+
+It decodes Lionheart sprites and models directly in the browser — no pre-conversion, no external tools — and lets you paint layered terrain with a Photoshop-style brush engine, place MDL16 objects with their shadows, and export either a PNG or a **complete Infinity Engine area** (ARE, WED, TIS, MOS, search/height/light maps and a WeiDU installer), plus individual models as **BAM** files.
 
 ---
 
@@ -10,11 +12,11 @@ It decodes Lionheart sprites and models directly in the browser — no pre-conve
 
 - Browsing and previewing Lionheart assets (`.mdl16`, `.frm16`, `.seq16`) without decompiling anything.
 - Composing static maps: layered painted terrain + hand-placed objects.
-- Exporting the result as a high-resolution PNG, the base image for an Infinity Engine area.
+- Exporting the result as a high-resolution PNG, or as a ready-to-install IE area (ZIP with a WeiDU `.tp2`).
 - Exporting individual models as **BAM V1** files ready for the IE toolchain (DLTCEP, NearInfinity, WeiDU).
 - Serving as a reference MDL16/FRM16 decoder; the format spec (Python) is downloadable from the UI.
 
-It is not an IE area editor itself (it does not generate `.are`/`.tis`/`.wed`): it produces the **map image** and **BAM assets**, which you then assemble with DLTCEP / NearInfinity / WeiDU like any custom area.
+The area export covers what a static area needs (picture, walls, search/height/light maps, entrances, exits, weather, music). Actors, containers, doors and scripts are still added with NearInfinity / DLTCEP / WeiDU as usual.
 
 ## What it does
 
@@ -23,22 +25,66 @@ It is not an IE area editor itself (it does not generate `.are`/`.tis`/`.wed`): 
 - **MDL16**: multi-frame composition exactly like the game — object (slot 0) + silhouette/shadow (slot 4 with its alpha in slot 3) — with blending derived from engine decompiles (linear alpha `a·v/255`, shadows as `Blend_Black_Bias` ≈ multiply, baked as translucent black so object and shadow stay merged).
 
 **Terrain**
-- Splatmap layer system: each layer is a repeated texture masked by a paint map, reorderable with ▲/▼.
-- Brush library: circle, square, diamond, spray and chalk grain (size, flow, hardness); every shape works as an eraser; per-layer opacity/visibility, fill/clear, undo.
-- Shortcuts: `[` / `]` brush size, `B` / `E` brush/eraser.
+- Layers like an image editor: texture, solid colour or the imported Lionheart ground; visibility, lock, opacity, **15 blend modes**, drag to reorder, duplicate, rename (double-click), undo of every change.
+- Per-layer texture **scale, rotation and offset**, and colour adjustments (brightness, contrast, saturation, hue, tint).
+- **Full-resolution masks** (1 mask px = 1 map px; 2 px above 8192 px), stored in 256-px tiles allocated only where needed. Mask tools: fill, clear, invert, soften, procedural patches (noise).
+- **Brush engine**: flow builds up, opacity caps the stroke (as in Photoshop); size, hardness, spacing, angle, roundness, scatter, size/angle/flow jitter, follow-stroke, grain texture, lazy-mouse stabilizer, pen pressure. Tools: brush, eraser, soften, linear/radial gradient, layer picker (Alt+click); Shift+click straight lines.
+- **Brush library**: 14 presets (hard/soft round, airbrush, chalk, rough edge, clouds, splatter, grass, gravel, leaves, noise, cracks, dry brush) and **import** of PNG/JPG/WebP images and **Photoshop `.abr`** files (sampled brushes, v1, v2 and v6–v10); imported brushes are kept in the browser.
+- **One renderer** for screen, minimap and export: what you see is exactly what is exported, always opaque (map background colour underneath).
+- **Develop** (final colour grade): blacks/whites, exposure, midtones, contrast, warmth, saturation, *Auto* — previewed live and baked into the export.
+- Shortcuts: `B E R G I` tools, `X` brush/eraser, `[ ]` size, `Shift+[ ]` hardness, `1…0` opacity, `Shift+1…0` flow.
 
 **MDL16 objects**
 - Placement, movement, scaling, H/V flipping.
 - Multi-selection: Ctrl+click, Shift+drag marquee, group move, Del, Ctrl+C/X/V/A; layers panel with draggable folders.
 - **Align to target** (⌖ / `A`): click a reference object, then align the selection (edges, centers, both axes, or base).
-- Layer mode (`,` / `.`): step through a model's frames or view them merged; shift mode (`S`) for live row-shift adjustment.
+- `,` / `.` change a model's state (Idle, Open, Closed…); `D` prints its sequence table.
 
-**Infinity Engine export**
+**Infinity Engine area — 🏰 mode and 📦 export**
+- Search map (SR, 16 materials), height map (HT) and light map (LM) painted on the engine's 16×12 px grid, with brush, bucket and fill.
+- **Wall polygons**: drawn by hand (first edge = baseline) or **built automatically from the objects' silhouettes**, with the baseline at each object's foot (the Lionheart hotspot for imported maps).
+- Entrances (with orientation) and exits (travel regions with target area and entrance).
+- Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
+- Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
+- **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
+- **Pool of Radiance objects one by one**: all 191 object models of the game in Files → Pool of Radiance · Objetos, by kind; drag one onto the map and it stands where it is dropped (drawn for that spot, in the folder of its room); every PoR2 object moves freely (sorted by the floor under it, regrouped into the room it is left in), **R / Shift+R** turn it, **PgUp / PgDn** raise it onto a table or a wall; skinned models and CNK textures are read too.
+- **Pool of Radiance objects and doors**: every room brings its objects (pillars, arches, bookcases, rocks, tables, lamps…) where the game puts them, drawn from their 3D models with the game's camera, covered by the walls in front of them (room depth) and lit by the floor they stand on; a room and its objects live in one layers folder and move / delete together; doors with an opening animation become BG doors (picture open and closed, door tiles, WED/ARE doors); the Automatic uses the objects as blockers and gives them wall polygons.
+- **Pool of Radiance rooms**: 🏰 loads *Pool of Radiance: Ruins of Myth Drannor*'s Data folder; its 464 joinable rooms (1664×1280 each) go in Files → Pool of Radiance and snap to their grid; seams are coloured (fits / cut / corridor into a wall); new empty map, random dungeon like the game's (units + border) or any part of a game map; **⚙️ Automatic** builds the search map and the wall polygons (baselines on the floor line) from each room's depth buffer and collision mesh.
+- **WeiDU files in order**: every export writes its actions as a macro in a `.tph` (`INCLUDE` + `LAM ~GF_…~`; the old `LHME_…` names still work) and every text in `.tra` files (`tra/spanish`, `tra/english`); a new area's `.tp2` only installs (languages, component, include and launch).
+- **Area editor window**: DLTCEP's tabs in DLTCEP's order (General, Actors, Regions, Spawns, Entrances, Containers, Ambients, Doors, Animations, Variables & notes, Maps, Projectile traps), the same for new and game areas, docked right / bottom or floating; pop-ups for Edit WED (wall flags, WED doors, water), songs, rest and view; new areas carry every ARE record (creatures, regions, containers + items, sounds, spawns, traps, variables, notes, BG animations, door options) with new texts installed through `SAY`; a «…» chooser lists the loaded game's files with names, icons / BAM pictures and WAV playback. Spanish / English.
+- **Shortcuts window**: toolbar button, F1 or ?; every shortcut by mode in tabs, search, «only new» filter with version badges, printable.
+- **Walk test**: 🚶 / P — the BG-sized reference character walks the search map (A* on the 16×12 grid, closed doors block), tinted by the light map (or the night one), covered by the walls it passes behind, showing the footstep material and the exit it steps on; clicking a ticked door toggles it.
+- **Quick exits**: ⬆ ➡ ⬇ ⬅ make a travel region on the walkable stretch nearest that edge plus an inward-facing entrance, named BG-style (`Tran0700` → AR0700 arriving at `Exit9900`; `Exit0700` to come back), so areas made this way link up; «From Lionheart» turns the map's spawn points into entrances and its transition polygons into exits.
+- **Doors**: models with Open / Closed states (Lionheart `CDoorAI` doors ticked by default) become BG doors: the map is drawn open and closed, changed tiles go to the TIS as primary (open) / alternate (closed) tiles, WED doors with their tiles and per-state wall polygons, ARE doors with outlines, cursor, open points and the search-map cells the moving part blocks while closed (frame cells keep blocking).
+- **Automatic lights**: 🤖 fills LM from the picture's own brightness around each cell plus every light source found on the map (torches, lanterns, candles, braziers, fires, «Lite» / «Light Flicker» parts, amplify-light glows; colour sampled from the glow, BG-sized radius). The night version keeps warm pools of the day picture around each source and a matching LN.
+- **Automatic search map**: 🤖 fills SR from the ground texture under each cell (Lionheart plasma ground / painted layers / ground polygons → grass, stone, echoing stone indoors, wood, dirt, water, deep water; black = void) and blocks what Lionheart blocks: each collideable object's footprint polygon (the models' `POLY2D`, placed/scaled/mirrored like the object) and the map's `CFreeRangePoly` collision outlines; tall blockers hide sight (0), low ones don't (8).
+- **Animated objects**: on export, every animated model part (torches, flickering lights, fire pits, banners, water…) leaves the baked picture and becomes a BAM V1 + an ARE animation entry, at the BG scale, mirrored/scaled like the object, resampled to the engine's 15 fps, with up to 4 phase-shifted cycles so copies don't move in step. A panel lists them (⟳ = Lionheart plays it by itself, ticked by default).
+- **Test Your Mettle!'s animation system**: the creature converter can write a `7xxx.ini` template + a WeiDU snippet that claims a free «monster» slot on install (`FIND_FREE_ANIMATION_SLOT`, Argent77's public-domain `lib/a7#anim_slots.tph`, shipped), with TYM's folder layout, BAMC files, empty unused cycles, 5-character resources and INI sounds; slots follow the engine (G1 = combat stance, G12 = idle, G14 also holds the dead pose).
+- **🐉 Creature → BAM**: Lionheart creature (.mdl16 with rotations, or .png frames) → BG creature animation type 7000 `[monster]` `split_bams=1`: 13 BAMs (`G1`, `G11`–`G15` with 54 cycles, `G2`, `G21`–`G26` with 63), 9 directions per action (S → N through the west), palette index 1 = shadow, `<ID>.INI` and an `ANIMATE.IDS` WeiDU snippet; actions matched by name with fallbacks, rotation→direction mapping, scale, animated preview next to the reference character.
+- **World map editor**: 🗺️ opens the game's WMP (EET + BP-BGT-Worldmap) with picture, icons, names and links; place / move areas, pick icons or import PNG icons, connect areas (edge, destination, entrance where the party appears picked on the destination's minimap, hours, encounters), undo/redo, and export BP-BGT-Worldmap's mod files (areas/links .tbl, worldmap.tra, icon BAM V2 + PVRZ, ADD_WORLDMAP_TBL / ADD_MAP_ICONS_EE and a ready .tpa) or the whole WMP to test.
+- **MDL16 → BAM browser**: the 🎞️ tool browses the loaded Data folder (folder tree, model cards with picture and picture count, «animated only», search), plays the chosen model with a strip of all its pictures, lets you pick which animation to export, then generates the BAM.
 - **MDL16 → BAM V1**: every animation frame as one cycle, optional shadow baking, automatic and adjustable (0,0) anchor, palette alpha for EE (or classic threshold mode), 256-color median-cut palette and RLE — byte layout replicated from DLTCEP's writer and validated with a lossless round-trip. Reachable from the toolbar or straight from the content viewer.
 
+**Game areas — 🏯 open BG1 EE / BG2 EE / EET / IWD EE areas**
+- Reads the game folder (`chitin.key`, BIFF / BIFC / BIF V1.0 archives, `override`, `dialog.tlk`) or an exported folder, with the engine's priority (override > loose > BIF), and lists the areas by name.
+- Draws the area from its WED/TIS tiles (EE PVRZ DXT1/DXT5 or palette tiles), with water overlays, door tile states and the night version.
+- Search/height/light maps, wall polygons, exits, entrances and area settings become editable 🏰 data; actors, triggers, info points, containers + items, doors, animations, ambients, spawn points, notes, traps, rest encounters, songs and variables are shown with switches and a click inspector (texts resolved from dialog.tlk).
+- **Editing**: every ARE record and field — select, drag, outline points (Shift+click adds, Alt+click removes), use/launch/door points, 🎯 pick-on-map, add, duplicate, copy/paste, delete, undo — in a roomy tabbed inspector (🔍 Object · 📚 List · 👁 View · ⚙ Area) with named options, schedule grid, resource checks and dialog.tlk texts. The right panel is resizable.
+- **Tiles, WED doors and maps**: 🧩 tiles tool (number, tileset browser, eyedropper, water/lava mask, import a picture as new tiles), new doors from tiles with their alternative pictures, WED door walls, blocked search-map cells (read, drawn, marked, calculated), night light map painting, WED water/lava tilesets.
+- **Saving**: 💾 writes the area as loose override files into a folder the user picks (ZIP fallback): ARE always; WED (+N), SR/HT/LM/LN, TIS (+N) with new DXT1 PVRZ pages and the MOS only when they changed. Records start from their original bytes (lossless); new texts go to a WeiDU `SAY` snippet. Round-trip checked on six real areas.
+
+**Original maps (`.zax`)**
+- Imports the game's own maps with their assets: every object shows the sequence it is in (and that sequence's shadow), at the engine's position (`Position − sprite hotspot`, raised by `Rendering Height`), in the engine's order (ground layer with shadows and on-ground sequences first, then `Position Y` + sequence sorting offset), grouped into folders.
+- Rebuilds the original ground (`Plasma Ground`) exactly as the engine draws it — plasma-fractal texture selector, `Blending` crossfades, `Light Overlay` — verified bit-for-bit against `Lionheart.exe`. Ground polygons (floors, water, shadows) are drawn approximately.
+- Composite models: each sequence chains the next one to render (buildings = several parts + shadow); every part and every cutting-line strip is sorted on its own, at Position Y + the model's own sort offset + the sequence/strip offset.
+- «,» / «.» change an object's state (Idle, Open, Closed…); «D» prints its sequence table.
+- Sequence blenders as in the engine's 16-bit path: *Blend Black Bias* / *Test Light* / shadow sequences draw with plain alpha (shadow frames are black + alpha), *Blend Amplify Light* brightens (`dst·(1+src)`).
+- Maps found in `Data/Levels` are listed in the import dialog; a loose `.zax` works too.
+- Import report (📜 › 🩺): missing files, unreadable models, missing sequences, special blenders and caught errors, copyable as text.
+
 **Map & project**
-- Configurable grid (128 px tiles by default), `.zax` import, seamless PNG export, minimap, content viewer, bilingual UI (EN/ES), themes (five presets + custom, persisted), diagnostics hotkey `D` for per-file frame tables.
-- Save/open as JSON (`format: "lionheart-map"`, version 4, backward compatible) preserving the full per-object state: position, size, flips, folder, visibility and the chosen layer/shift.
+- No size cap: maps keep their real pixel size (Lionheart maps reach 7500×4000 and more). Configurable grid (128 px tiles by default), seamless full-resolution PNG export, hi-res chunked terrain view, minimap, content viewer, bilingual UI (EN/ES), themes (five presets + custom, persisted), diagnostics hotkey `D` for per-file frame tables.
+- Save/open as JSON (`format: "lionheart-map"`, version 9, opens v1–v8 too) preserving the full per-object state, every terrain layer with its full-resolution mask, the develop settings and the IE area data.
 
 ## Installation
 
@@ -65,13 +111,31 @@ styles/           CSS
 core/             state, i18n (EN/ES), constants
 loader/           Cache folder loading + file tree
 decoder/          FRM16, image cache, Python spec of the decoder
-objects/          MDL16: layers, shift, shadow, render loop
-terrain/          splatmaps and brushes
-ui/               minimap, mouse, drag-drop, layers panel, modes,
+objects/          MDL16: sequences (mdl_seq.js), sprites + shadows, render loop
+terrain/          masks.js (tiled masks) · terrain.js (layers, panel) ·
+                  terrain_view.js (shared renderer) · brushes.js (library,
+                  PNG/ABR import) · brush_engine.js (strokes, tools) ·
+                  develop.js (colour grade) · lh_ground.js (original ground)
+ui/               minimap, mouse, drag-drop, layers panel, modes, panel resize,
                   modals, viewer, keyboard, settings, init
-map/              undo, new/save/open, .zax import, PNG export
+map/              undo, new/save/open, .zax parser + import + report, PNG export,
+                  area.js (IE area mode, BG scale) · ref_char.js (BG reference
+                  character) · ie_writers.js (TIS/WED/ARE/MOS/BMP/ZIP)
+ie/               ie_formats.js (KEY/BIF/TLK/ARE/WED/TIS/PVRZ/MOS/BMP readers) ·
+                  ie_res.js (game / exported folder index) · ie_tiles.js (tile
+                  ground layer) · ie_area.js (open dialog, overlay, inspector) ·
+                  ie_save.js (ARE/WED/TIS/PVRZ/BMP writers) · ie_save_ui.js (save dialog)
+                  · ie_wmp.js (WMP / icon BAM read-write) · ie_worldmap.js (🗺️ world
+                  map editor) · bpbgt_lib.js (BP-BGT-Worldmap's WeiDU functions)
+por2/             Pool of Radiance: por2_formats.js (MCZ/WMC/WMD/INK/Rand readers) ·
+                  por2_auto.js (walkable map, search map, wall polygons, seams) ·
+                  por2_objects.js (NAT models, INK textures, CNB/NAB animations,
+                  LMM/MRK objects, renderer) · por2.js (folder, rooms on the grid,
+                  objects and doors, dialog, Automatic)
 tools/            MDL16 tools, disk save, shift adjuster, extractor,
-                  recolor, resize/move, BAM exporter
+                  recolor, resize/move, BAM exporter, creature_bam.js (creature
+                  → 13 split BAMs + INI) · a7_anim_slots.js (Argent77's slot
+                  finder for WeiDU, public domain)
 ```
 
 See `CHANGELOG.md` for version history.
@@ -80,5 +144,10 @@ See `CHANGELOG.md` for version history.
 
 - FRM16 specification based on format reverse engineering (Edheldil's RLE notes as a starting point) and engine decompiles.
 - BAM V1 writer layout replicated from DLTCEP's `bam.cpp`.
+- IE area formats from [IESDP](https://gibberlings3.github.io/iesdp/) and real BG2 EE areas ([BG-Database](https://github.com/AlleyV-Sc2/BG-Database)); wall polygon semantics cross-checked with GemRB. ABR parsing follows GIMP's loader; tested with a real Photoshop file from Krita's test data.
+- `.zax` structure and sprite hotspot convention: documentation of [LionheartModTools](https://github.com/EricHype/LionheartModTools) (vkays, MIT). The ground renderer was rebuilt from the executable and verified against it.
+- Environment sprites as "one frame per state and shadow": notes in [LionheartFixt](https://github.com/EricHype/LionheartFixt); the sequence layout itself was read from the executable.
 
-*Lionheart: Legacy of the Crusader* belongs to its respective owners. This tool ships no game assets; it only reads them from your local copy. Add your license of choice for the editor code (e.g. MIT).
+*Lionheart: Legacy of the Crusader* belongs to its respective owners. Game data is read from your local copy.
+
+The toolbar icons (`assets/icons/`) are cut from *Baldur's Gate: Enhanced Edition* game files (interface BAMs GUIBTACT, GUILS10, GUIDIFFS, GUIOSW, GUISTBBC, GUIMAPWC and a few item icons; the shortcuts button uses GUIBTACT's scroll), © Beamdog / Wizards of the Coast. Add your license of choice for the editor code (e.g. MIT).

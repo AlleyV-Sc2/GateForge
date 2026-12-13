@@ -29,6 +29,7 @@ function selectMany(ids, add){
 function deselect(){ state.selObj=null; selSet.clear(); markDirty(); document.querySelectorAll('.objrow[data-sel="1"]').forEach(n=>n.dataset.sel='0'); }
 function deleteSelection(){
   const ids=new Set(selection().map(o=>o.id)); if(!ids.size) return;
+  if(typeof POR2!=='undefined'){ const rooms=selection().filter(o=>POR2.isPiece(o)); if(rooms.length) for(const o of POR2.objectsIn(rooms)) ids.add(o.id); }   // a room takes its objects
   pushUndo();
   state.map.objects=state.map.objects.filter(o=>!ids.has(o.id));
   deselect(); renderObjList(); markDirty(); renderMinimap();
@@ -215,9 +216,14 @@ function drawThumb(canvas, key){
   const paint=(im)=>{ if(!im)return; const iw=im.naturalWidth||im.width, ih=im.naturalHeight||im.height; if(!iw||!ih)return;
     const s=Math.min(canvas.width/iw, canvas.height/ih), w=iw*s, h=ih*s;
     c.clearRect(0,0,canvas.width,canvas.height); c.drawImage(im,(canvas.width-w)/2,(canvas.height-h)/2,w,h); };
-  if(isMdlKey(key)){                       // MDL16 → object decoder (densest layer)
-    const im=mdlObjImage({path:key, layer:0, shift:null});
-    if(im) paint(im); else ensureMdl(key).then(()=>{ const im2=mdlObjImage({path:key, layer:0, shift:null}); if(im2) paint(im2); });
+  if(isMdlKey(key)){                       // MDL16 → the model as the game shows it (default state + parts)
+    const im=mdlData.has(key) && mdlMergedCanvas(key,null);
+    if(im) paint(im); else ensureMdl(key).then(()=>paint(mdlMergedCanvas(key,null)));
+    return;
+  }
+  if(typeof POR2!=='undefined' && /^PoR2obj\\/.test(key)){      // Pool of Radiance object: its picture on the map
+    const o=state.map.objects.find(x=>x.path===key), im=o&&POR2.objImage(o);
+    if(im) paint(im); else setTimeout(()=>{ const im2=o&&POR2.objImage(o); if(im2) paint(im2); },900);
     return;
   }
   const img=getImage(key);                 // FRM16 → canvas · PNG → Image (both cached; refreshThumbs repaints on load)

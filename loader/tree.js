@@ -2,8 +2,8 @@
 /* ============================================================ TREE */
 function buildTree(){
   const root={name:'Cache',dirs:new Map(),files:[],path:'Cache'};
-  for(const [key] of state.files){
-    const parts=key.split('\\'); let node=root;
+  for(const [key,info] of state.files){
+    const parts=(info.treePath||key).split('\\'); let node=root;
     for(let i=1;i<parts.length-1;i++){
       const seg=parts[i];
       if(!node.dirs.has(seg)) node.dirs.set(seg,{name:seg,dirs:new Map(),files:[],path:parts.slice(0,i+1).join('\\')});
@@ -22,6 +22,7 @@ function renderTree(filter){
 // Which files each mode shows: Terrain → Textures folder · Objects → Models/Environments folder
 function modeShows(fl){
   const p='/'+(fl.key||'').replace(/\\/g,'/').toLowerCase();
+  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m) return true; }      // Pool of Radiance rooms and objects
   return state.mode==='paint' ? p.includes('/textures/') : p.includes('/environments/');
 }
 function renderNode(node, depth, filter, isRoot){
@@ -45,7 +46,7 @@ function renderNode(node, depth, filter, isRoot){
     if(!modeShows(fl)) continue;
     if(filter && !fl.name.toLowerCase().includes(filter)) continue;
     const el=document.createElement('div'); el.className='tfile'; el.draggable=true; el.dataset.key=fl.key;
-    el.innerHTML=`<span class="dot ${fl.kind==='tex'?'tex':'obj'}"></span><span class="lbl">${esc(fl.name.replace(/\.png$/i,''))}</span>`;
+    el.innerHTML=`<span class="dot ${fl.kind==='tex'?'tex':'obj'}"></span><span class="lbl">${esc(fl.name.replace(/\.(png|mcz)$/i,''))}</span>`;
     el.onclick=()=>selectFile(fl.key, el);
     el.ondragstart=ev=>{ ev.dataTransfer.setData('text/path', fl.key); ev.dataTransfer.effectAllowed='copy'; };
     frag.appendChild(el);
@@ -75,13 +76,21 @@ function showPreview(key){
   const info=state.files.get(key); if(!info) return;
   const box=$('preview'); box.innerHTML='';
   $('previewName').textContent = info.kind==='tex' ? t('prev_tex',{n:info.name}) : t('prev_obj',{n:info.name});
+  if(info.p2m && typeof POR2!=='undefined'){                    // Pool of Radiance object: drawn with the game's camera
+    box.textContent='…'; POR2.preview(key).then(cv=>{ if(state.selectedPath!==key) return; box.innerHTML='';
+      if(!cv){ box.textContent=state.lang==='en'? 'Nothing to see' : 'No se ve nada'; return; }
+      const c2=document.createElement('canvas'); c2.width=cv.width; c2.height=cv.height; c2.getContext('2d').drawImage(cv,0,0); c2.style.maxWidth='100%'; c2.style.maxHeight='100%'; box.appendChild(c2);
+      $('previewName').textContent=`${info.name} · ${cv.width}×${cv.height}`+(cv._door? (state.lang==='en'? ' · door' : ' · puerta') : ''); }).catch(()=>{ box.textContent='⚠'; });
+    return;
+  }
   if(isMdlKey(key)){
     ensureMdl(key).then(e=>{
       if(state.selectedPath!==key) return;
-      if(!e||!e.frames.length){ box.textContent='MDL16 sin capas'; return; }
-      const cv=mdlPixCanvas(key,0,e.frames[0].shift);
+      const cv=e && mdlMergedCanvas(key,null);
+      if(!cv){ box.textContent='MDL16 sin capas'; return; }
       if(cv){ const c2=cropCanvas(cv); c2.style.maxWidth='100%'; c2.style.imageRendering='pixelated'; box.appendChild(c2); }
-      $('previewName').textContent = `${info.name} · ${e.frames.length} capa(s)`;
+      const sq=e.seqs&&e.seqs.length ? ` · ${e.seqs.filter(q=>!q.isShadow).map(q=>q.name).join(', ')}` : '';
+      $('previewName').textContent = `${info.name} · ${e.frames.length} capa(s)${sq}`;
     });
     return;
   }

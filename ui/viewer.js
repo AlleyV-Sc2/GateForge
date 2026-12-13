@@ -60,7 +60,7 @@ function viewerLightbox(key, name){
   const lb=$('vLightbox'), c=$('vlCanvas'); $('vlName').textContent=name;
   const draw=im=>{ if(!im)return; const iw=im.naturalWidth||im.width, ih=im.naturalHeight||im.height; if(!iw||!ih)return; c.width=iw; c.height=ih; c.getContext('2d').drawImage(im,0,0); };
   c.width=1; c.height=1;
-  if(isMdlKey(key)){ const im=mdlObjImage({path:key,layer:null,shift:null}); if(im) draw(im); else ensureMdl(key).then(()=>draw(mdlObjImage({path:key,layer:null,shift:null}))); }
+  if(isMdlKey(key)){ const im=mdlData.has(key)&&mdlMergedCanvas(key,null); if(im) draw(im); else ensureMdl(key).then(()=>{ const c=mdlMergedCanvas(key,null); if(c) draw(c); }); }
   else { const im=getImage(key); if(im) draw(im); else { const iv=setInterval(()=>{ const im2=state.imgCache.get(key); if(im2){ clearInterval(iv); draw(im2); } },120); setTimeout(()=>clearInterval(iv),5000); } }
   lb.classList.add('show');
 }
@@ -70,9 +70,9 @@ $('viewerModal').addEventListener('click', e=>{ if(e.target===$('viewerModal')) 
 $('vlClose').onclick=()=> $('vLightbox').classList.remove('show');
 $('vlToBam').onclick=()=>{
   const info=viewerFileKey && state.files.get(viewerFileKey);
-  if(!info || !/\.(mdl16|frm16|seq16)$/i.test(info.name)){ toast(t('t_bamNeedMdl'),true); return; }
+  if(!info || !(info.mdl||info.frm16||info.seq16||/\.(mdl16|frm16|seq16)$/i.test(info.name))){ toast(t('t_bamNeedMdl'),true); return; }
   $('vLightbox').classList.remove('show'); $('viewerModal').classList.remove('show');
-  showBamTool(); bamLoad(info.file);
+  showBamTool(viewerFileKey);
 };
 $('vLightbox').addEventListener('click', e=>{ if(e.target===$('vLightbox')) $('vLightbox').classList.remove('show'); });
 $('viewerSearch').addEventListener('input', e=> viewerSearch(e.target.value));

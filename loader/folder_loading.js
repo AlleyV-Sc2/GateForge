@@ -5,9 +5,13 @@ $('btnFolder').onclick = ()=> $('folderInput').click();
 $('btnFolder2').onclick = ()=> $('folderInput').click();
 
 function loadFolder(fileList){
+  // original maps (.zax, under Data/Levels) are listed by the .zax importer
+  const zax=[...fileList].filter(f=>/\.zax$/i.test(f.name));
+  if(zax.length){ state.zaxFiles=new Map(); for(const f of zax){ let rel=(f.webkitRelativePath||f.name).replace(/\\/g,'/'); const i=rel.toLowerCase().indexOf('levels/'); if(i>=0) rel=rel.slice(i+7); state.zaxFiles.set(rel.replace(/\.zax$/i,''), f); } }
   const files=[...fileList].filter(f=>/\.(png|mdl16|frm16|seq16)$/i.test(f.name));
   if(!files.length){ toast(t('t_noPng'), true); return; }
-  state.files.clear(); state.imgCache.clear(); mdlData.clear(); mdlPix.clear();
+  for(const [k,v] of [...state.files]) if(!v.mcz && !v.p2m){ state.files.delete(k); state.imgCache.delete(k); }   // Pool of Radiance rooms and objects stay
+  mdlData.clear(); mdlPix.clear();
   for(const f of files){
     let rel=f.webkitRelativePath||f.name;
     const idx=rel.toLowerCase().indexOf('cache/');
@@ -18,6 +22,7 @@ function loadFolder(fileList){
   buildTree(); renderTree();
   $('empty').style.display='none';
   toast(t('t_loaded',{n:state.files.size}));
+  if(typeof zaxRelink==='function') zaxRelink();         // a .zax imported before the folder: resolve its assets now
   markDirty(); renderMinimap();
 }
 

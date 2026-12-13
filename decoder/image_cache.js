@@ -5,6 +5,11 @@ function getImage(key){
   if(state.pending.has(key)) return null;
   const info=state.files.get(key); if(!info) return null;
   state.pending.add(key);
+  if(info.mcz && typeof POR2!=='undefined'){                 // Pool of Radiance room → decode its 130 JPEG squares
+    POR2.decode(key).then(cv=>{ if(cv) state.imgCache.set(key,cv); state.pending.delete(key); markDirty(); renderMinimap(); refreshThumbs(key); })
+      .catch(()=>state.pending.delete(key));
+    return null;
+  }
   if(isFrm16Key(key)){                                       // FRM16 → decode to canvas
     info.file.arrayBuffer().then(buf=>{
       try{ const cv=FRM16.decode(new Uint8Array(buf)); if(cv) state.imgCache.set(key,cv); }catch(e){}
@@ -23,6 +28,7 @@ function ensureLoaded(keys){
   for(const key of keys){
     if(state.imgCache.has(key)) continue;
     const info=state.files.get(key); if(!info) continue;
+    if(info.mcz && typeof POR2!=='undefined'){ proms.push(POR2.decode(key).then(cv=>{ if(cv) state.imgCache.set(key,cv); }).catch(()=>{})); continue; }
     if(isFrm16Key(key)){
       proms.push(info.file.arrayBuffer().then(buf=>{ try{ const cv=FRM16.decode(new Uint8Array(buf)); if(cv) state.imgCache.set(key,cv); }catch(e){} }).catch(()=>{}));
       continue;

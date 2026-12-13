@@ -1,5 +1,6 @@
-Lionheart Map Editor — estructura modular · v13
+GateForge — editor de mapas para Baldur's Gate 1 y 2 · v1
 =========================================
+(Antes se llamaba Lionheart Map Editor; la v1 de GateForge sigue donde acabó su v45.)
 Abrir: index.html (funciona en file://, scripts clásicos en orden original)
 
 index.html                  esqueleto + <script src> en el orden exacto del monolito
@@ -63,3 +64,309 @@ v13:
   índice 0 verde transparente. Validado con parser independiente:
   round-trip RGBA sin pérdida, runs >256, modo clásico, median-cut 1000
   colores y BAM real generado desde Pine3_A.
+
+v18 (editor de terreno profesional + exportación de área IE):
+- Capas: textura, color liso o suelo de Lionheart; ojo, candado, opacidad,
+  15 modos de fusión, arrastrar para ordenar, duplicar, renombrar (doble clic).
+  Textura con escala / rotación / desplazamiento y ajustes de color.
+- Máscaras a resolución completa (terreno/masks.js). Rellenar, vaciar,
+  invertir, suavizar, manchas de ruido.
+- Pinceles tipo Photoshop (terreno/brush_engine.js): flujo y opacidad,
+  dureza, espaciado, ángulo, redondez, dispersión, variaciones, grano,
+  estabilizador, presión. Herramientas: pincel B, borrador E, difuminar R,
+  degradado G, cuentagotas de capa I / Alt+clic. Mayús+clic = línea recta.
+- Biblioteca de pinceles (terreno/brushes.js): 14 incluidos + importar
+  PNG/JPG y Photoshop .abr. Se guardan en el navegador.
+- Exportación SIEMPRE opaca (color de fondo del mapa) → arreglado el mapa
+  oscuro. «Revelado» (color final) se ve en pantalla y se aplica al exportar.
+- Modo 🏰 Área IE + botón 📦: mapa de búsqueda, alturas, luz, muros (a mano
+  o automáticos desde los objetos), entradas, salidas, clima, música y
+  versión de noche → ZIP con ARE, WED, TIS, MOS, SR, HT, LM y un .tp2 de WeiDU.
+
+GateForge v1 (nombre nuevo):
+- La herramienta se llama GateForge: monta áreas de Baldur's Gate 1 y 2 con el arte
+  de otros juegos clásicos (Lionheart, Pool of Radiance…). Las versiones vuelven a empezar.
+- Tus ajustes (idioma, tema, pincel, paneles, ventana de área, personaje de
+  referencia, opciones de .zax) y tus pinceles importados pasan solos al nombre nuevo.
+- WeiDU: las macros ahora son GF_<nombre>  (LAM ~GF_AR1234~). Cada .tph trae también
+  la macro antigua LHME_<nombre>, así que los mods que la usan siguen instalando.
+
+--- Antes: Lionheart Map Editor (v1–v45) ---
+
+v45 (objetos de Pool of Radiance uno a uno):
+- Todos los objetos del juego (191) en Archivos → Pool of Radiance · Objetos, en
+  carpetas por tipo (puertas, columnas, muebles, cofres, luces, agua, rocas…).
+  Al pulsar uno se ve en la previsualización.
+- Arrástralo al mapa: se queda de pie donde lo sueltas, tapado por las paredes de
+  delante y con la luz del suelo. Las puertas son puertas de BG.
+- Cualquier objeto de PoR2 se mueve libre (ratón o flechas) y pasa a la carpeta de
+  la sala donde lo dejas. No se estiran ni se voltean (son 3D).
+- R / Mayús+R: girar 15°. Re Pág / Av Pág: subir / bajar (a una mesa, a una pared).
+  Lo que pones encima de otro objeto (una lámpara en una mesa) se pinta delante.
+- Ya salen la bandera, el portal, el huevo, las rocas de hielo… (modelos con piel y
+  texturas dentro de CNK). Las llamas ya no salen como cuadrados grises.
+
+v44 (objetos y puertas de Pool of Radiance):
+- Cada sala trae sus objetos (columnas, arcos, estanterías, rocas, mesas, lámparas…)
+  en el sitio y con el giro del juego, pintados con su cámara: las paredes de
+  delante los tapan y toman la luz del suelo donde están.
+- Son objetos normales del editor; cada sala y sus objetos van en una carpeta de
+  capas: al mover o borrar la sala, sus objetos van con ella.
+- Las puertas (con su animación de abrir) salen cerradas y al exportar son puertas
+  de BG: dibujadas abiertas y cerradas, con sus tiles, muros y casillas.
+- ⚙️ Automático: los objetos bloquean el paso y tienen sus propios muros.
+- Todavía no: llamas animadas y cofres como contenedores.
+
+v43 (salas de Pool of Radiance + Automático):
+- Botón nuevo (una sala de PoR2): elige la carpeta Data de Pool of Radiance: Ruins of
+  Myth Drannor. Sus 464 salas que se pueden unir salen en Archivos → Pool of Radiance.
+- Cada sala mide 1664×1280 y va siempre en esa rejilla: al soltarla, al arrastrarla y
+  con las flechas salta de casilla en casilla. Las juntas se pintan en modo Objetos:
+  verde encaja, amarillo algo queda cortado, rojo un pasillo choca con una pared.
+- Diálogo: mapa nuevo vacío, mazmorra aleatoria como la del juego (con su borde) y
+  parte de un mapa del juego (las mazmorras gigantes, a trozos de 3×3 o 4×4 salas).
+- ⚙️ Automático: mapa de búsqueda y muros sacados de la profundidad y del choque de
+  cada sala; cada muro con su línea base en el suelo. Escala BG de partida: 70 %.
+- Todavía no: los objetos que PoR2 pinta encima (puertas, arcos, lámparas…).
+
+v42 (instaladores ordenados: .tph y .tra):
+- Área nueva: el .tp2 solo instala (idiomas, componente, INCLUDE y LAM). Lo que hace
+  está en lib/<ÁREA>.tph (macro LHME_<ÁREA>) y los textos en tra/spanish/<ÁREA>.tra,
+  con copia en tra/english/ para traducir. El nombre del componente, en setup.tra.
+  El .tph carga su propio .tra, así que el par se puede llevar a cualquier mod:
+  INCLUDE ~%MOD_FOLDER%/lib/<ÁREA>.tph~  y luego  LAM ~LHME_<ÁREA>~
+- Área del juego: <ÁREA>.tph + <ÁREA>.tra en vez de <ÁREA>_textos_nuevos.tpa.
+- Mapamundi: lib/worldmap_instalar.tph (LAM ~LHME_mapamundi~) y tra/<idioma>/worldmap.tra.
+- Animaciones de criatura: lib/<carpeta>_animacion.tph (LAM ~LHME_<carpeta>~).
+
+v41 (ventana «Editor de área» como DLTCEP):
+- El panel de 🏰 Área es ahora una ventana con las pestañas de DLTCEP y en su orden:
+  General, Criaturas, Regiones, Apariciones, Entradas, Contenedores, Sonidos,
+  Puertas, Animaciones, Variables y notas, Mapas y Proyectiles. La misma para áreas
+  nuevas y del juego. Todo en castellano y en inglés.
+- Acoplada a la derecha, abajo o suelta (arrástrala por el título, cambia su tamaño
+  por la esquina; doble clic en el título = suelta / acoplada). ✕ la oculta y el
+  botón 🏰 Área la vuelve a sacar. 💾 del título = guardar / exportar.
+- Ventanas emergentes: Editar WED (muros con sus opciones de DLTCEP, puertas y agua
+  del WED), Canciones y ambiente, Interrupciones del descanso, Qué se ve.
+- Las áreas nuevas ya llevan criaturas, regiones, contenedores con objetos, sonidos,
+  apariciones, trampas, variables, notas y animaciones de BG, y sus puertas de
+  Lionheart tienen las opciones de BG (cerradura, llave, sonidos, script…).
+- Botón «…» junto a cada archivo: busca en la carpeta del juego cargada, con nombre,
+  icono o dibujo del BAM, y ▶ para oír los WAV.
+- Falta: capas de agua animada (WED) en áreas nuevas.
+
+v40 (ventana de atajos):
+- Nuevo botón en la barra (el pergamino) o F1 / ? en cualquier momento: todos los
+  atajos del editor por pestañas (General, Objetos, Terreno, Área nueva, Área del
+  juego, Mapamundi). Se abre en la del modo en que estás. Tiene buscador, filtro
+  «✨ Solo lo nuevo» y 🖨 para imprimirla. Esc la cierra.
+
+v39 (probar a caminar):
+- 🏰 Área → 🚶 (tecla P). El personaje de BG sale en la primera entrada (o en la
+  que elijas en «Aparecer en») y va a donde hagas clic por donde se puede andar.
+  Esc lo para.
+- Enseña los pasos (👣 Piedra…), la salida que pisa y adónde lleva, la luz del
+  mapa sobre el personaje (y la de noche con «🌙 De noche») y los muros que lo
+  tapan al pasar por detrás.
+- Clic en una puerta marcada (fuera de una salida) = abrirla / cerrarla.
+
+v38 (salidas rápidas):
+- 🏰 Área → 🗺 (salidas): escribe el área de destino (p. ej. AR0700) y pulsa
+  ⬆ ➡ ⬇ ⬅. Crea la salida en el camino más cercano a ese borde y una entrada
+  para volver. Los nombres siguen la costumbre de BG (Tran0700 / Exit0700), así
+  que dos áreas hechas así se conectan solas.
+- «🦁 De Lionheart»: los puntos de llegada del mapa (Start Here, From…) pasan a
+  ser entradas y sus polígonos de transición, salidas. Luego pon el destino de
+  cada salida (sale con ? en la lista).
+
+v37 (puertas en áreas nuevas):
+- En el panel del área, «🚪 Puertas»: los objetos que se abren y se cierran. Las
+  puertas del mapa de Lionheart vienen marcadas; cofres, ataúdes… solo si los
+  marcas. 🔍 la enseña en el mapa.
+- Al exportar, cada puerta marcada es una puerta de BG: se abre y se cierra con
+  un clic, cierra el paso mientras está cerrada y empieza como se ve en el editor
+  (cámbialo con , y .).
+
+v36 (luces automáticas):
+- 🏰 Área → 💡 mapa de luz → botón «🤖 Automático». Rellena todo el mapa de luz
+  (cómo se iluminan los personajes): oscuro donde la imagen es oscura, claro donde
+  es clara, y luz cálida alrededor de antorchas, faroles, velas y fuegos. Con la
+  herramienta 💡 puesta se ven las luces encontradas como círculos.
+- Versión de noche: nueva casilla «💡 Las luces del mapa encienden la noche»
+  (viene marcada). Alrededor de cada luz se ve la imagen de día con luz cálida, y
+  los personajes se iluminan al pasar. El resto se oscurece como antes.
+
+v35 (mapa de búsqueda automático):
+- 🏰 Área → 🟫 mapa de búsqueda → botón «🤖 Automático». Rellena todo el mapa:
+  · el material (y el sonido de los pasos) sale de la textura del suelo:
+    hierba, piedra, madera, tierra, agua… El suelo negro de Lionheart = vacío.
+  · los obstáculos salen de Lionheart: la huella de cada objeto (árboles, rocas,
+    barriles, vallas, muros…) y los polígonos de colisión del mapa.
+  · Se puede deshacer y retocar a mano después.
+- Si importaste el .zax antes de esta versión, vuelve a importarlo para que use
+  también los polígonos de colisión del mapa.
+
+v34 (objetos animados en las áreas nuevas):
+- Al exportar un mapa nuevo (🏰 → 📦), las antorchas, faroles, fuegos, banderas,
+  agua… que se mueven en Lionheart ya no quedan congeladas: salen de la imagen
+  del fondo y van como animaciones del área (un .BAM por objeto + su entrada en
+  el .ARE), así que se mueven en el juego.
+- En el panel del área, «✨ Objetos animados»: la lista de lo que se mueve en el
+  mapa. Marcado = se mueve en el juego; desmarcado = queda quieto en el fondo.
+  ⟳ = Lionheart lo anima solo (vienen marcados). Los demás suelen ser efectos de
+  un solo uso (puertas, cofres, explosiones) y vienen desmarcados.
+- Van a la misma escala BG que el mapa, a la velocidad de Lionheart, y las copias
+  de un mismo objeto no parpadean a la vez.
+
+v33 (idioma en el inicio):
+- En la pantalla de inicio, arriba a la derecha: «Idioma · Language» con Español
+  e English. Se recuerda para la próxima vez.
+
+v32 (iconos de BG en la barra):
+- Los botones de la barra llevan iconos de Baldur's Gate EE (de la interfaz y de
+  objetos del juego) en vez de emojis. Pasa el ratón por encima para ver qué hace
+  cada uno, como antes.
+
+v31 (editor del mapamundi):
+- Botón 🗺️ «Mapamundi». Carga la carpeta del juego o tu copia de BG-Database y abre
+  el WORLDMAP.WMP con su dibujo, los iconos, los nombres y las conexiones.
+- «➕ Zona nueva» y clic en el mapa: nombre, icono (de la lista o un PNG tuyo),
+  estado (visible, se puede viajar…). Las zonas se mueven arrastrándolas.
+- «🔗 Conectar» y clic en dos zonas (con «ida y vuelta» se hacen los dos caminos).
+  En cada conexión: por qué borde sale, a qué zona llega, en qué entrada aparece
+  el grupo (la eliges sobre el minimapa del área), horas, encuentros.
+- «💾 Exportar para el mod»: los archivos de BP-BGT-Worldmap (areas/links .tbl,
+  worldmap.tra, iconos) y un .tpa listo para INCLUDE en tu .tp2.
+
+v30 (MDL16 → BAM con explorador):
+- El botón 🎞️ abre un explorador de la carpeta Data: carpetas a la izquierda y, en
+  el centro, los modelos con su imagen y cuántas imágenes tiene su animación.
+  «Solo animados» (marcado) esconde los que no se mueven. Buscador para todo Data.
+- A la derecha lo ves animado, con todas sus imágenes en una tira y cuántas son.
+  Si el modelo tiene varias animaciones, eliges cuál. Luego «Generar .BAM».
+- Sin la carpeta Data te deja cargarla, o soltar un .mdl16 suelto como antes.
+
+v29 (conversor de criaturas con el sistema de Test Your Mettle!):
+- «Instalación: Mod WeiDU» (por defecto): sale la carpeta de la criatura con las 13
+  BAM y un 7xxx.ini, la librería lib/a7#anim_slots.tph de Argent77 y un .tpa. Al
+  instalar tu mod busca una ranura de animación libre, copia el INI con ese número,
+  añade el símbolo a ANIMATE.IDS y deja el número en slot_<carpeta> para tus .CRE.
+- «Override directo»: como antes, con un ID fijo para probar ya.
+- Acciones corregidas como en el juego: G1 = en guardia (combate), G12 = quieto.
+  G14 lleva también el muerto tumbado (45-53), como en Test Your Mettle!
+- Ciclos sin usar vacíos y BAM comprimidas (BAMC), como en Test Your Mettle!
+- Recurso de hasta 5 letras (p. ej. A7#CH), carpeta, símbolo y sonidos del INI.
+
+v28 (escala BG y conversor de criaturas):
+- Modo 🏰, mapas nuevos: «📏 Escala BG». Lionheart es más grande que BG, así que
+  el mapa se exporta a una escala (10-150 %), como cambiar el tamaño de una imagen.
+  El panel dice el tamaño que tendrá en BG.
+- «Mostrar personaje de referencia»: tu personaje de BG1 (Escala.png) aparece en el
+  mapa al tamaño que tendrá al exportar. Arrástralo (🖐 o Alt+arrastrar) junto a un
+  personaje o una puerta de Lionheart y mueve la escala hasta que coincidan.
+  «Cambiar imagen…» pone otro personaje.
+- Al exportar todo va a esa escala: imagen, muros, salidas, entradas y mapas de
+  búsqueda, altura y luz. La cuadrícula ya enseña las celdas reales de BG.
+- Botón 🐉 «Criatura → BAM (BG)»: carga el modelo de la criatura (.mdl16) o sus
+  imágenes (.png) y crea las 13 animaciones de tu tabla G (G1, G11-G15, G2, G21-G26),
+  el .INI (tipo 7000, monster, split_bams) y las líneas de WeiDU para ANIMATE.IDS.
+  Elige qué animación va en cada acción, qué rotación mira al sur y hacia dónde
+  gira; la vista previa la enseña al lado de tu personaje de BG.
+
+v27 (fase 4: guardar el área):
+- Botón «💾 Guardar el área» (pestaña ⚙ Área o botón 📦). Eliges una carpeta y
+  se guardan ahí los archivos sueltos, como van en override. Tú decides luego
+  qué meter en tu mod. (Navegadores sin elegir carpeta: se descarga un ZIP.)
+- Solo salen marcados los archivos que has cambiado: ARE siempre; WED si tocaste
+  tiles, muros o puertas; los BMP si los pintaste; TIS + PVRZ nuevos si hay tiles
+  nuevos; el minimapa (MOS) si cambió el dibujo.
+- Se conserva todo lo que no se ve en el editor.
+- Los textos nuevos van en <ÁREA>_textos_nuevos.tpa para WeiDU (cámbiale la ruta).
+- Para probarlo: copia los archivos a la carpeta override del juego.
+
+v26 (fase 3: tiles, puertas del WED y mapas):
+- Herramienta 🧩 Tiles (tecla G): clic en un tile o arrastra para elegir varios.
+  Puedes cambiar su tile por otro del tileset (📚 con miniaturas o 💧 copiándolo
+  de otra celda), poner agua o lava debajo y quitar los tiles alternativos.
+- Importar una imagen como tiles nuevos (se corta en trozos de 64×64).
+- Puertas nuevas: elige sus tiles → «Crear una puerta con estos tiles».
+  Después «Importar el dibujo de la otra posición…» para la puerta cerrada/abierta.
+  Ya se pueden borrar puertas.
+- En el panel de cada puerta: sus tiles, sus muros del WED y las celdas por las
+  que no se pasa (rojo = cerrada, verde = abierta), que se marcan en el mapa o se
+  calculan del contorno.
+- 🌙 Mapa de luz de noche (en áreas que lo tienen).
+- Agua y lava del WED en la pestaña ⚙ Área.
+
+v25 (fase 2: editar todo el ARE):
+- Se puede cambiar todo: criaturas, activadores, puntos de información, salidas,
+  entradas, contenedores y sus objetos, puertas, animaciones, sonidos, puntos
+  de aparición, notas, trampas, descanso, música, áreas vecinas, reglas y variables.
+- En el mapa (herramienta 🖐): clic elige, arrastrar mueve. Los puntos blancos
+  de un contorno se arrastran; Mayús+clic en un borde añade un punto y Alt+clic
+  lo quita. 🎯 al lado de una posición la elige en el mapa.
+- Flechas mueven 1 px (Mayús = 10) · Ctrl+D duplica · Ctrl+C / Ctrl+V copia y
+  pega donde está el ratón · Supr borra · Ctrl+Z deshace.
+- Añadir: botones «➕» (pestaña 🔍 o 📚). Criaturas, sonidos, notas… con un clic;
+  activadores, puntos de información y contenedores clicando sus esquinas
+  (doble clic o Intro termina). Puertas nuevas: fase 3.
+- Panel nuevo, más grande y claro, en 4 pestañas: 🔍 Objeto · 📚 Lista · 👁 Ver · ⚙ Área.
+- El panel de la derecha se puede ensanchar arrastrando su borde izquierdo
+  (doble clic = ancho normal).
+
+v24 (fase 1 del editor de áreas tipo DLTCEP: abrir y ver):
+- Botón 🏯 (o «Abrir un área de BG / IWD…» en la portada): elige la carpeta del
+  juego (la que tiene chitin.key) o una carpeta exportada (como BG-Database).
+  Sale la lista de áreas con su nombre; haz clic en una para abrirla.
+- El área se ve con sus propios tiles, el agua y las puertas abiertas o
+  cerradas como en el juego. Botón 🌙 para verla de noche.
+- En el modo 🏰 ya se pueden tocar: mapa de búsqueda, alturas, luz, muros,
+  salidas, entradas, clima, script y música.
+- Todo lo demás del ARE se ve encima del mapa y se puede consultar con un clic:
+  criaturas, activadores, puntos de información, contenedores y sus objetos,
+  puertas, animaciones, sonidos, puntos de aparición, notas, trampas,
+  descanso, música y variables. Cada tipo se puede ocultar.
+- Las áreas del juego aún no se exportan (fase 4), para no estropear el original.
+- Arreglado: desde la v23 no se veían los muros/salidas/entradas del modo 🏰,
+  el círculo del pincel ni el rectángulo de selección.
+
+v23:
+- Adiós a las "capas" antiguas: «,» y «.» ya no enseñan trozos sueltos del
+  archivo; ahora cambian el ESTADO del objeto (Idle, Abierto, Cerrado, Roto…).
+  «S» (shift) desaparece. «D» enseña las secuencias del modelo en la consola (F12).
+- Cada modelo trae su propio punto de orden: ahora se lee y se usa. Las casas
+  ya no quedan cortadas por la muralla del Gate District y el heno no flota.
+- Mapas guardados con una "capa" elegida: se abren con el modelo completo.
+
+v22 (probado con los archivos reales del juego: 200 mapas):
+- Los edificios salen enteros: cada modelo encadena varias partes (fachada,
+  partes del medio, barandillas, sombra...). Antes solo salía la primera:
+  faltaban casas y sus sombras se veían como agujeros negros.
+- Torres y muros se ordenan bien (líneas de corte de cada sprite).
+- Ya no salen árboles duplicados donde el mapa pone solo su sombra.
+
+v21:
+- Corrige la v20: los dibujos de las calles (pattern1-3) y el humo (smoke 4)
+  salían como manchas oscuras. Ahora se dibujan como en el juego y los dibujos
+  de las calles van en la capa del suelo, debajo de todo.
+
+v20 (mapas .zax: mezclas especiales e informe):
+- Brillos (Blend Amplify Light): aclaran lo que hay debajo, como el juego.
+- Un error al dibujar ya no congela el editor ni deja el mapa en negro: el objeto
+  que falla se salta y el resto se dibuja.
+- Informe de importación: 📜 › 🩺 Informe del último mapa › 📋 Copiar informe.
+  Dice qué archivos faltan, qué modelos fallan y qué secuencias no se encuentran.
+  Se abre solo si el mapa tuvo errores.
+
+v19 (importación de mapas .zax completa):
+- Cada objeto muestra solo su secuencia (Cur Sequence: Idle, Closed, Open…) y su
+  sombra. Antes se juntaban todos los estados y fotogramas del modelo en un sitio.
+- Rendering Height: antorchas, vasijas sobre cajas, carteles, humo… se dibujan
+  elevados como en el juego.
+- Orden del juego: lo que va "en el suelo" (alfombras, trampas) y todas las
+  sombras van debajo; el resto por Y + desplazamiento de la secuencia.
+- Mapas grandes: cada modelo se decodifica una sola vez (antes cientos de veces
+  mientras cargaba). Polígonos de suelo de todos los tipos (Trans Red/Blue/Green,
+  texturas animadas): ya no rompen el suelo de las criptas, Alamut, cloacas…
+- Probado importando los 109 mapas de LionheartFixt sin errores.

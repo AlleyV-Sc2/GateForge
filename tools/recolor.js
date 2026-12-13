@@ -41,7 +41,7 @@ function rcLoad(file){
   _recolor.name=file.name.replace(/\.(mdl16|jpg|jpeg|webp)$/i,'.png');
   if(/\.mdl16$/i.test(file.name)){
     const rd=new FileReader();
-    rd.onload=e=>{ const d=new Uint8Array(e.target.result); const frames=MDL.decodeAll(d).filter(f=>f.opaque>0); let cv=null; if(frames.length){ frames.sort((a,b)=>b.opaque-a.opaque); cv=cropCanvas(MDL.toCanvas(frames[0].rows,frames[0].width,0,false)); } const im=new Image(); im.onload=()=>rcReady(im); im.src=cv?cv.toDataURL():''; };
+    rd.onload=e=>{ const d=new Uint8Array(e.target.result); const C=mdlComposeBytes(d,null,{shadows:true}); const cv=C&&C.frames.length? cropCanvas(C.frames[0].canvas) : null; const im=new Image(); im.onload=()=>rcReady(im); im.src=cv?cv.toDataURL():''; };   // the model as the game shows it
     rd.readAsArrayBuffer(file);
   } else {
     const rd=new FileReader();

@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================ MOUSE */
-let dragMode=null, panStart=null, objStart=null, spaceDown=false, resizeData=null, shiftAdjust=false, marquee=null, alignMode=false;
+let dragMode=null, panStart=null, objStart=null, spaceDown=false, resizeData=null, marquee=null, alignMode=false;
 cv.addEventListener('wheel', e=>{
   e.preventDefault();
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
@@ -12,6 +12,7 @@ cv.addEventListener('wheel', e=>{
 // Detects whether screen (mx,my) lands on a corner handle of the selected object
 function resizeHandleAt(mx,my){
   const o=obj(state.selObj); if(!o) return null;
+  if(typeof POR2!=='undefined' && (POR2.isPiece(o) || POR2.isObj(o))) return null;   // drawn in 3D: they can't be stretched
   const x=w2sX(o.x), y=w2sY(o.y), ww=o.w*cam.zoom, hh=o.h*cam.zoom, R=9;
   const corners=[['nw',x,y],['ne',x+ww,y],['sw',x,y+hh],['se',x+ww,y+hh]];
   for(const [name,cx,cy] of corners){ if(Math.abs(mx-cx)<=R && Math.abs(my-cy)<=R) return name; }
@@ -37,11 +38,11 @@ cv.addEventListener('mousedown', e=>{
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   const wx=s2wX(mx), wy=s2wY(my);
   if(e.button===1 || spaceDown){ dragMode='pan'; panStart={mx,my,cx:cam.x,cy:cam.y}; stage.dataset.mode='pan'; return; }
-  if(state.mode==='paint' && e.button===0){ const L=activeTerrLayer(); if(!L){ toast(t('t_needLayer'),true); return; } dragMode='paint'; pushTerrUndo(L); lastPaint=null; brushStroke(wx,wy); return; }
+  if((state.mode==='paint'||state.mode==='area') && e.button===0) return;   // pointer events in terrain/brush_engine.js / map/area.js
   if(e.button===0){
     // corner of the selected object? → resize
     const hnd=resizeHandleAt(mx,my);
-    if(hnd){ const o=obj(state.selObj); dragMode='resize'; resizeData={corner:hnd,ox:o.x,oy:o.y,ow:o.w,oh:o.h,mx,my}; pushUndo(); e.preventDefault(); return; }
+    if(hnd && !(typeof POR2!=='undefined' && POR2.isPiece(obj(state.selObj)))){ const o=obj(state.selObj); dragMode='resize'; resizeData={corner:hnd,ox:o.x,oy:o.y,ow:o.w,oh:o.h,mx,my}; pushUndo(); e.preventDefault(); return; }
     const hit=hitObject(wx,wy);
     if(alignMode){                                   // align mode: this click picks the TARGET
       setAlignMode(false);
@@ -65,10 +66,10 @@ window.addEventListener('mousemove', e=>{
   if(!dragMode) return;
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   if(dragMode==='pan'){ cam.x=panStart.cx-(mx-panStart.mx)/cam.zoom; cam.y=panStart.cy-(my-panStart.my)/cam.zoom; markDirty(); renderMinimap(); }
-  else if(dragMode==='paint'){ brushStroke(s2wX(mx),s2wY(my)); }
   else if(dragMode==='resize'){ const o=obj(state.selObj); if(o){ applyResize(o,resizeData,mx,my,e.shiftKey); markDirty(); updateStatus(); renderMinimap(); } }
   else if(dragMode==='obj'){ const dx=(mx-objStart.mx)/cam.zoom, dy=(my-objStart.my)/cam.zoom;
     for(const it of objStart.items){ it.o.x=Math.round(it.ox+dx); it.o.y=Math.round(it.oy+dy); }
+    if(typeof POR2!=='undefined') POR2.dragSnap(objStart.items);           // Pool of Radiance rooms jump from cell to cell
     markDirty(); updateStatus(); renderMinimap(); }
   else if(dragMode==='marquee'){ marquee.x1=s2wX(mx); marquee.y1=s2wY(my); markDirty(); }
 });
@@ -80,9 +81,10 @@ window.addEventListener('mouseup', ()=>{
     selectMany(ids, marquee.add);
     marquee=null; markDirty();
   }
-  if(dragMode==='paint'||dragMode==='obj'||dragMode==='resize') renderMinimap(); if(dragMode==='paint') lastPaint=null; dragMode=null; stage.dataset.mode=state.mode; });
+  if(dragMode==='obj' && objStart && typeof POR2!=='undefined') POR2.dragEnd(objStart.items);   // into the folder of the room it now stands in
+  if(dragMode==='obj'||dragMode==='resize') renderMinimap(); dragMode=null; stage.dataset.mode=state.mode; });
 cv.addEventListener('mousemove', e=>{ const r=cv.getBoundingClientRect(); const mx=e.clientX-r.left, my=e.clientY-r.top; const wx=s2wX(mx), wy=s2wY(my); updateStatus(wx,wy);
-  if(state.mode==='paint'){ brushWX=wx; brushWY=wy; markDirty(); }
+  if(state.mode==='paint'){ if(!PAINT.isBusy()){ brushWX=wx; brushWY=wy; } markDirty(); }
   else if(!dragMode){ const hnd=resizeHandleAt(mx,my); cv.style.cursor = hnd ? ((hnd==='nw'||hnd==='se')?'nwse-resize':'nesw-resize') : ''; }
 });
 cv.addEventListener('mouseleave', ()=>{ if(brushWX!=null){ brushWX=brushWY=null; markDirty(); } cv.style.cursor=''; });

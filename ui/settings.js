@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================ INFO PANEL: language · themes · shortcuts
    Themes are CSS custom properties on :root. Presets + a user-editable custom theme,
-   both persisted in localStorage (lhme_theme). Language choice persists too (lhme_lang). */
+   both persisted in localStorage (gf.theme). Language choice persists too (gf.lang). */
 const THEME_VARS=['--bg','--panel','--panel2','--line','--ink','--muted','--gold','--orange'];
 const THEME_PRESETS={
   dark:      {label:{es:'Oscuro',   en:'Dark'},      vars:{'--bg':'#14171c','--panel':'#1c2026','--panel2':'#23282f','--line':'#333b45','--ink':'#e6e9ee','--muted':'#8b95a3','--gold':'#e8b54b','--orange':'#e07b39'}},
@@ -12,16 +12,21 @@ const THEME_PRESETS={
 };
 function applyThemeVars(vars){ for(const k of THEME_VARS){ if(vars[k]) document.documentElement.style.setProperty(k,vars[k]); } }
 function currentThemeVars(){ const cs=getComputedStyle(document.documentElement); const o={}; for(const k of THEME_VARS) o[k]=cs.getPropertyValue(k).trim(); return o; }
-function saveTheme(name,vars){ try{ localStorage.setItem('lhme_theme', JSON.stringify({name,vars})); }catch(_e){} }
+function saveTheme(name,vars){ try{ localStorage.setItem('gf.theme', JSON.stringify({name,vars})); }catch(_e){} }
 function loadSavedTheme(){
-  try{ const raw=localStorage.getItem('lhme_theme'); if(!raw) return;
+  try{ const raw=localStorage.getItem('gf.theme'); if(!raw) return;
     const t=JSON.parse(raw);
     if(t.name!=='custom' && THEME_PRESETS[t.name]) applyThemeVars(THEME_PRESETS[t.name].vars);
     else if(t.vars) applyThemeVars(t.vars);
   }catch(_e){}
 }
-function loadSavedLang(){ try{ const l=localStorage.getItem('lhme_lang'); if(l==='es'||l==='en') state.lang=l; }catch(_e){} }
+function loadSavedLang(){ try{ const l=localStorage.getItem('gf.lang'); if(l==='es'||l==='en') state.lang=l; }catch(_e){} }
 loadSavedTheme(); loadSavedLang();
+// language switch on the start screen (the same setLang as the Information window)
+function bindCoverLang(){
+  document.querySelectorAll('#empty [data-setlang]').forEach(b=>{ b.dataset.active= b.dataset.setlang===state.lang?'1':'0'; b.onclick=()=>setLang(b.dataset.setlang); });
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindCoverLang); else bindCoverLang();
 
 const VAR_LABELS={'--bg':{es:'Fondo',en:'Background'},'--panel':{es:'Panel',en:'Panel'},'--panel2':{es:'Panel 2',en:'Panel 2'},
   '--line':{es:'Líneas',en:'Lines'},'--ink':{es:'Texto',en:'Text'},'--muted':{es:'Texto tenue',en:'Muted text'},

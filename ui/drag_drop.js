@@ -7,10 +7,10 @@ stage.addEventListener('drop', e=>{
   const r=cv.getBoundingClientRect(), wx=s2wX(e.clientX-r.left), wy=s2wY(e.clientY-r.top);
   const info=state.files.get(key); if(!info) return;
   if(info.kind==='tex'){
-    let L=state.map.terrainLayers.find(x=>x.texKey===key);
-    if(!L){ L=addTerrLayer(key); } else { state.map.activeTerr=L.id; renderTerrList(); }
-    if(L){ pushTerrUndo(L); lastPaint=null; brushStamp(wx,wy); terrDirty=true; markDirty(); renderMinimap();
-      if(state.mode!=='paint') setMode('paint'); }
+    // dropping a texture = new texture layer (the first one of a map fills it as the base)
+    state.paintTexture=key; const L=addTerrLayer(key);
+    if(L && state.mode!=='paint') setMode('paint');
+    if(L && !L.mask.isFull()) toast(t('t_newLayerHint'));
     return;
   }
   placeObject(key, wx, wy);
@@ -19,12 +19,19 @@ function placeObject(key, wx, wy){
   const info=state.files.get(key); if(!info) return; pushUndo();
   if(isMdlKey(key)){
     ensureMdl(key).then(e=>{
-      if(!e || !e.frames.length){ toast('Ese MDL16 no tiene capas de imagen',true); return; }
-      const li=0; const cv=mdlPixCanvas(key,li,e.frames[li].shift);
-      const iw=cv?cv.width:e.frames[li].width, ih=cv?cv.height:e.frames[li].height;   // logical box = main frame
-      const o={id:state.map.nextId++,path:key,x:Math.round(wx-iw/2),y:Math.round(wy-ih/2),w:iw,h:ih,visible:true,groupId:null,layer:null,shift:e.frames[li].shift};
+      const mc=e && mdlMergedCanvas(key,null);
+      if(!mc){ toast('Ese MDL16 no tiene capas de imagen',true); return; }
+      const iw=mc._mw, ih=mc._mh;                                   // logical box = main frame of the default sequence
+      const o={id:state.map.nextId++,path:key,x:Math.round(wx-iw/2),y:Math.round(wy-ih/2),w:iw,h:ih,visible:true,groupId:null};
       state.map.objects.push(o); selectObject(o.id); renderObjList(); markDirty(); renderMinimap();
     });
+    return;
+  }
+  if(info.p2m && typeof POR2!=='undefined'){ POR2.dropModel(key,wx,wy); return; }   // Pool of Radiance object: stands where it is dropped
+  if(info.mcz && typeof POR2!=='undefined'){                 // Pool of Radiance room: always on the grid of rooms
+    const o={id:state.map.nextId++,path:key,x:Math.round(wx-POR2.PW/2),y:Math.round(wy-POR2.PH/2),w:POR2.PW,h:POR2.PH,visible:true,groupId:null,sortY:-1e9};
+    POR2.snapObj(o); getImage(key); state.map.objects.push(o); selectObject(o.id); renderObjList(); markDirty(); renderMinimap();
+    if(POR2.objectsOn()) POR2.addObjects([o]);                         // its pillars, arches, bookcases… come with it
     return;
   }
   const img=getImage(key);
