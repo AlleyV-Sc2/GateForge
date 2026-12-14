@@ -1,5 +1,12 @@
 # Changelog — GateForge
 
+## v4 — ToEE water, loose scenery and the model list
+- **Water**: rivers, ponds, moats, the swamp of Nulb and lava now show. ToEE draws them as loose 3D meshes on top of the map picture (`maps/<map>/gmesh.gmf` + `gmesh.gmi`: water planes with a see-through texture); they are drawn **into the ground squares** of the map, blended with the texture's own transparency and hidden under what the clipping meshes put in front (bridges, docks, walkways), as in the game. They are part of the ground: exported with the picture, nothing to move by hand.
+- **Loose scenery**: the rest of those meshes (the signs of Hommlet…) come in with the other objects of the map.
+- **🏛 ToEE list**: with the ToEE folder loaded, Objects → **🏛 ToEE** lists the game's loose models by kind — trees and plants, chests and barrels, doors, secret doors, misc (233). Click one to see it drawn with the game's camera; drag it onto **any** map (ToEE, Lionheart, new): its foot stands where it is dropped.
+- ToEE objects now work on any map: drawn, moved, saved and exported like the others (on non-ToEE maps without clipping meshes); **R / Shift+R** turn them 45° about their foot; on non-ToEE maps the Automatic search map blocks the floor under them (their shape at knee height).
+- Loading the Lionheart Data folder afterwards keeps the ToEE list.
+
 ## v3 — The Temple of Elemental Evil objects: trees, furniture, doors, chests
 - ToEE draws its trees, furniture, doors, chests, the mill wheel, crops… live in 3D on top of the map picture (the picture only has their shadows). Now they come in with the map: opening a part of a ToEE map puts **every object the game draws there** as an editor object, in a layers folder «🌳 Objetos de ToEE». Each one is drawn with the game's camera, turn and size where it stands, and the walls of the map in front of it cover it as in the game.
 - They read like the game: the static objects at the end of each sector and the mobile ones (`.mob`), with their prototype (`rules/protos.tab`) and model (`art/meshes/*.skm` + `.mdf` + `.tga`). What the game does not draw is left out: destroyed, off, «don't draw» or invisible objects and the exit markers (only a highlight). See-through textures (leaves, grilles) blend.

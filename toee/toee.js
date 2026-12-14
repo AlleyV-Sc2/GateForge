@@ -41,7 +41,7 @@ const TOEE=(()=>{
         const ng=gm.get(P.art+1000);
         maps.push({...e, name:(names.get(e.id)||'').trim()||e.folder, art:P.art, gname:g.toLowerCase(), tiles, x0,y0,x1,y1, night:ng&&ground.has(ng.toLowerCase())? ng.toLowerCase() : null}); }
       maps.sort((a,b)=>a.id-b.id);
-      objReset(); ready=true;
+      objReset(); ready=true; library();
     }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return; }
     toast(T(`🏛 ToEE: ${maps.length} mapas listos`,`🏛 ToEE: ${maps.length} maps ready`));
     for(const Ly of (state.map.terrainLayers||[])) if(Ly.kind==='toeeground' && !Ly._ready){ Ly._warned=false; TOEE_ensure(Ly); }
@@ -76,7 +76,29 @@ const TOEE=(()=>{
     for(let y=L.ty0;y<L.ty0+L.th;y++) for(let x=L.tx0;x<L.tx0+L.tw;x++){ const key=tiles.get(x+','+y); if(key) list.push([x,y,key]); }
     let n=0; await pool(list,8,async([x,y,key])=>{ const bm=await tileBitmap(key).catch(()=>null); if(bm) img.set(x+','+y,bm);
       if(++n%40===0) toast(T(`🏛 Cargando el dibujo… ${Math.round(n/list.length*100)} %`,`🏛 Loading the picture… ${Math.round(n/list.length*100)} %`)); });
+    try{ await bakeWater(L,mp,img); }catch(e){ console.error('ToEE water', e); }
     L._img=img; L._ready=true; return list.length-img.size;
+  }
+  /* the map's water (its flat loose meshes: rivers, ponds, moats, lava) drawn into the ground squares, see-through
+     like in the game (the alpha of its texture) and hidden under what the clipping meshes put in front (bridges, docks) */
+  const isWaterName=n=>/\/water\//i.test(n||'');
+  async function bakeWater(L,mp,img){
+    const list=(await mapObjects(mp.folder)).filter(e=>e.type==='gmesh' && isWaterName(e.name)); if(!list.length) return 0;
+    const S={map:mp.folder, gx0:L.tx0*TS, gy0:L.ty0*TS}, W=L.tw*TS, H=L.th*TS, cd=await clipDepthFor(S,W,H), ws=[];
+    for(const e of list){ const me=await metaOf(objPath(e)); if(!me || !me.flat) continue;
+      ws.push({me, pl:{X:e.X,Z:e.Z,h:e.h,rot:e.rot,scale:e.scale}, mats:me.M.mats.map(m=>({...m, alpha:true}))}); }
+    if(!ws.length) return 0;
+    let n=0;
+    for(const [k,bm] of [...img]){ const [tx,ty]=k.split(',').map(Number), ox=(tx-L.tx0)*TS, oy=(ty-L.ty0)*TS;
+      let cv=null, g=null, D=null;
+      for(const w of ws){ const r=TOEEM.render(w.me.M.S, w.pl, {gx0:S.gx0+ox, gy0:S.gy0+oy}, w.mats, p=>w.me.M.tex[p]||null, (x,y)=>cd(ox+x,oy+y), null, [0,0,TS-1,TS-1]);
+        if(!r || !r.cov) continue;
+        if(!cv){ cv=document.createElement('canvas'); cv.width=cv.height=TS; g=cv.getContext('2d',{willReadFrequently:true}); g.drawImage(bm,0,0); D=g.getImageData(0,0,TS,TS); }
+        const d=D.data, s=r.rgba;
+        for(let y=0;y<r.h;y++) for(let x=0;x<r.w;x++){ const q=(y*r.w+x)*4, A=s[q+3]/255; if(!A) continue; const o=((r.y+y)*TS+r.x+x)*4;
+          d[o]=s[q]*A+d[o]*(1-A); d[o+1]=s[q+1]*A+d[o+1]*(1-A); d[o+2]=s[q+2]*A+d[o+2]*(1-A); } }
+      if(cv){ g.putImageData(D,0,0); if(bm.close) bm.close(); img.set(k,cv); n++; } }
+    return n;
   }
   function toCanvas(L,x0,y0,ow,oh,k){
     const out=document.createElement('canvas'); out.width=ow; out.height=oh; const c=out.getContext('2d'); c.imageSmoothingEnabled=true;
@@ -170,13 +192,15 @@ const TOEE=(()=>{
   /* ---------- objects: what the game draws in 3D on top (trees, furniture, doors, chests…), toee/toee_models.js
      An object is an editor object with path «ToEEobj\<turn>_<size %>_<height>\<model n>\<name>»; it stands on
      its foot (the floor point under it) and is drawn for where it stands: the clipping meshes of the map
-     in front of it cover it, as in the game. */
-  const OBJ={protos:null, meshes:null, models:new Map(), tex:new Map(), list:new Map(), meta:new Map(), metaP:new Map(), img:new Map(), last:new Map(), pend:new Set(), clipD:new Map()};
-  function objReset(){ OBJ.protos=null; OBJ.meshes=null; for(const k of ['models','tex','list','meta','metaP','img','last','clipD']) OBJ[k].clear(); OBJ.pend.clear(); }
+     in front of it cover it, as in the game. Model 0 = a model given by its file («…\0\art/meshes/…»):
+     the loose scenery of the maps (gmesh: water, signs) and the models of the 🏛 ToEE list.
+     They can stand on any map (Lionheart, new…): there they are drawn without clipping meshes. */
+  const OBJ={protos:null, meshes:null, models:new Map(), tex:new Map(), list:new Map(), meta:new Map(), metaP:new Map(), img:new Map(), last:new Map(), pend:new Set(), clipD:new Map(), prev:new Map()};
+  function objReset(){ OBJ.protos=null; OBJ.meshes=null; for(const k of ['models','tex','list','meta','metaP','img','last','clipD','prev']) OBJ[k].clear(); OBJ.pend.clear(); }
   const objOn=()=>{ try{ return localStorage.getItem('gf.toeeobj')!=='0'; }catch(_e){ return true; } };
   const isObjPath=p=>/^ToEEobj\\/.test(p||''), isObj=o=>!!(o && isObjPath(o.path));
   // «_n» at the end of the numbers: an object people walk through (grass, cabbages…: OF_NO_BLOCK)
-  const objPath=e=>`ToEEobj\\${(+e.rot).toFixed(4)}_${Math.round(e.scale*100)}_${Math.round(e.h)}${(e.flags&TOEEM.PFLAG.OF_NO_BLOCK)?'_n':''}\\${e.mesh}\\${String(e.name||'').split(/[\\/]/).pop()}`;
+  const objPath=e=>`ToEEobj\\${(+e.rot).toFixed(4)}_${Math.round(e.scale*100)}_${Math.round(e.h)}${(e.flags&TOEEM.PFLAG.OF_NO_BLOCK)?'_n':''}\\${e.mesh||0}\\${e.mesh? String(e.name||'').split(/[\\/]/).pop() : String(e.name||'').replace(/\\/g,'/')}`;
   const parsePath=p=>{ const m=String(p||'').match(/^ToEEobj\\(-?[\d.]+)_(\d+)_(-?\d+)(_n)?\\(\d+)\\(.*)$/); return m? {rot:+m[1], scale:+m[2]/100, h:+m[3], nb:!!m[4], mesh:+m[5], name:m[6]} : null; };
   async function protoTables(){ if(!OBJ.protos){ OBJ.protos=TOEEM.protos(await txt('rules/protos.tab')); OBJ.meshes=TOEEF.mes(await txt('art/meshes/meshes.mes')); } }
   // the objects of a game map that it draws (static ones of the sectors + mobile ones): scenery, doors, chests
@@ -188,12 +212,26 @@ const TOEE=(()=>{
     for(const o of raw){ if(!['scenery','portal','container'].includes(o.type)) continue; const P=OBJ.protos.get(o.proto);
       if(!TOEEM.drawn(o,P)) continue; const pl=TOEEM.place(o,P); if(!pl||!pl.mesh||!OBJ.meshes.has(pl.mesh)) continue;
       out.push({...pl, name:OBJ.meshes.get(pl.mesh).replace(/\\/g,'/'), type:o.type, flags:TOEEM.flagsOf(o,P)}); }
+    out.push(...await gmeshObjects(k0));
     OBJ.list.set(k0,out); return out;
   }
+  // the loose 3D scenery of a map (gmesh): water of the rivers and ponds, signs… People walk through it.
+  async function gmeshObjects(k0){
+    const out=[]; try{
+      const gf=await rd(`maps/${k0}/gmesh.gmf`), gi=await rd(`maps/${k0}/gmesh.gmi`); if(!gf || !gi) return out;
+      const names=TOEEF.gmf(gf);
+      for(const it of TOEEF.gmi(gi)){ const nm=names[it.mesh]; if(!nm) continue; const base=nm.replace(/\.sk[am]$/i,'');
+        if(!DB.idx.has(base.toLowerCase()+'.skm')) continue;                   // floor_clipping: nothing to draw
+        out.push({X:it.px+GM_OFF, Z:it.pz+GM_OFF, h:it.py, rot:it.rot, scale:it.sx||1, mesh:0, name:base, type:'gmesh', flags:TOEEM.PFLAG.OF_NO_BLOCK}); }
+    }catch(e){ console.warn('ToEE gmesh', k0, e); }
+    return out;
+  }
+  const GM_OFF=0;                                             // gmesh positions are world inches already
   async function texLoad(p){ const k=String(p||'').toLowerCase(); if(!k) return null; if(!OBJ.tex.has(k)) OBJ.tex.set(k,(async()=>{ const b=await rd(k); return b? TOEEM.tga(b) : null; })()); return OBJ.tex.get(k); }
-  function modelOf(id){
-    if(!OBJ.models.has(id)) OBJ.models.set(id,(async()=>{ await protoTables(); const nm=OBJ.meshes.get(id); if(!nm) return null;
-      const b=await rd('art/meshes/'+nm.replace(/\\/g,'/')+'.skm'); if(!b) return null;
+  function modelOf(P){
+    const id=P.mesh>0? P.mesh : 'n:'+String(P.name).toLowerCase();
+    if(!OBJ.models.has(id)) OBJ.models.set(id,(async()=>{ await protoTables(); const nm=P.mesh>0? OBJ.meshes.get(P.mesh) : P.name; if(!nm) return null;
+      const b=await rd(P.mesh>0? 'art/meshes/'+nm.replace(/\\/g,'/')+'.skm' : nm+'.skm'); if(!b) return null;
       const S=TOEEM.skm(b), mats=[], tex={};
       for(const mp of S.mats){ const t=await rd(mp); const md=t? TOEEM.mdf(TOEEF.latin(t)) : {tex:null}; mats.push(md); if(md.tex) tex[md.tex]=await texLoad(md.tex); }
       return {S, mats, tex, name:nm}; })());
@@ -202,18 +240,20 @@ const TOEE=(()=>{
   // what a path needs: the model, its box from the foot (map px) and its height in px
   function metaOf(path){
     if(OBJ.meta.has(path)) return Promise.resolve(OBJ.meta.get(path));
-    if(!OBJ.metaP.has(path)) OBJ.metaP.set(path,(async()=>{ const P=parsePath(path), M=P&&await modelOf(P.mesh); if(!M){ OBJ.meta.set(path,null); return null; }
+    if(!OBJ.metaP.has(path)) OBJ.metaP.set(path,(async()=>{ const P=parsePath(path), M=P&&await modelOf(P); if(!M){ OBJ.meta.set(path,null); return null; }
       const R={gx0:TOEEF.gX(0,0), gy0:TOEEF.gY(0,0,0)}, Ly=TOEEM.layout(M.S,{X:0,Z:0,h:P.h,rot:P.rot,scale:P.scale},R);
       let lo=Infinity,hi=-Infinity; for(let i=1;i<Ly.P.length;i+=4){ if(Ly.P[i]<lo) lo=Ly.P[i]; if(Ly.P[i]>hi) hi=Ly.P[i]; }
-      const r={P, M, box:Ly.box, hpx:hi-lo, flat:hi-lo<14, noBlock:P.nb, empty:!M.mats.some(t=>!t.add && !t.overlay)};   // empty: only highlights (exit markers)
+      let ylo=Infinity,yhi=-Infinity; for(let i=1;i<M.S.V.length;i+=3){ const y=M.S.V[i]; if(y<ylo) ylo=y; if(y>yhi) yhi=y; }
+      const r={P, M, box:Ly.box, hpx:hi-lo, flat:hi-lo<14 || (yhi-ylo)*P.scale<4, noBlock:P.nb, empty:!M.mats.some(t=>!t.add && !t.overlay)};   // empty: only highlights (exit markers)
       OBJ.meta.set(path,r); return r; })());
     return OBJ.metaP.get(path);
   }
   const footOf=o=>{ const me=OBJ.meta.get(o.path); if(!me) return [o.x+o.w/2, o.y+o.h]; return [o.x-me.box[0], o.y-me.box[1]]; };
   // nearest clipping mesh per 2 px of the map (a depth), for objects standing behind walls
-  async function clipDepth(m){
-    const S=m.source, key=S.map.toLowerCase()+'@'+S.gx0+','+S.gy0+'#'+mapPxW(m)+'x'+mapPxH(m); if(OBJ.clipD.has(key)) return OBJ.clipD.get(key);
-    const p=(async()=>{ const CL=await clips(S.map), W=mapPxW(m), H=mapPxH(m), gw=Math.ceil(W/2), gh=Math.ceil(H/2), D=new Float32Array(gw*gh).fill(NaN), w3=[0,0,0];
+  const clipDepth=m=>clipDepthFor(m.source, mapPxW(m), mapPxH(m));
+  async function clipDepthFor(S,W,H){
+    const key=S.map.toLowerCase()+'@'+S.gx0+','+S.gy0+'#'+W+'x'+H; if(OBJ.clipD.has(key)) return OBJ.clipD.get(key);
+    const p=(async()=>{ const CL=await clips(S.map), gw=Math.ceil(W/2), gh=Math.ceil(H/2), D=new Float32Array(gw*gh).fill(NaN), w3=[0,0,0];
       for(const C of CL){ const {V,I}=C.mesh, n=V.length/3, Q=new Float32Array(n*3);
         for(let i=0;i<n;i++){ TOEEF.clipWorld(V[i*3],V[i*3+1],V[i*3+2],C.inst,w3); Q[i*3]=(TOEEF.gX(w3[0],w3[2])-S.gx0)/2; Q[i*3+1]=(TOEEF.gY(w3[0],w3[2],w3[1])-S.gy0)/2; Q[i*3+2]=TOEEM.DZ(w3[0],w3[2],w3[1]); }
         for(let t=0;t<I.length;t+=3){ const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3, den=(Q[b+1]-Q[c+1])*(Q[a]-Q[c])+(Q[c]-Q[b])*(Q[a+1]-Q[c+1]); if(Math.abs(den)<1e-9) continue;
@@ -224,9 +264,9 @@ const TOEE=(()=>{
     OBJ.clipD.set(key,p); return p;
   }
   async function renderObj(o){
-    const m=state.map, me=await metaOf(o.path); if(!me || !has(m)) return null;
-    const [fU,fV]=footOf(o), S=m.source, w=[0,0]; TOEEF.fromGround(S.gx0+fU, S.gy0+fV, w);
-    const cd=await clipDepth(m), r=TOEEM.render(me.M.S,{X:w[0],Z:w[1],h:me.P.h,rot:me.P.rot,scale:me.P.scale},S,me.M.mats,p=>me.M.tex[p]||null,cd);
+    const m=state.map, me=await metaOf(o.path); if(!me) return null;
+    const [fU,fV]=footOf(o), S=has(m)? m.source : {gx0:0, gy0:0}, w=[0,0]; TOEEF.fromGround(S.gx0+fU, S.gy0+fV, w);
+    const cd=has(m)? await clipDepth(m) : null, r=TOEEM.render(me.M.S,{X:w[0],Z:w[1],h:me.P.h,rot:me.P.rot,scale:me.P.scale},S,me.M.mats,p=>me.M.tex[p]||null,cd);
     const cv=document.createElement('canvas');
     if(!r || !r.cov){ cv.width=cv.height=1; cv._cov=0; return cv; }                // hidden behind the walls: nothing to draw
     cv.width=o.w; cv.height=o.h; const g=cv.getContext('2d'), t=document.createElement('canvas'); t.width=r.w; t.height=r.h;
@@ -242,7 +282,7 @@ const TOEE=(()=>{
     return OBJ.last.get(o.id)||null;
   }
   async function prepareObjects(m){
-    m=m||state.map; if(!has(m) || !ready) return;
+    m=m||state.map; if(!ready || !m.objects.some(isObj)) return;
     for(const o of m.objects){ if(!effVisible(o) || !isObj(o)) continue; await metaOf(o.path); const key=imgKey(o);
       if(!OBJ.img.has(key) || OBJ.pend.has(key)){ OBJ.pend.add(key); try{ OBJ.img.set(key, await renderObj(o)); }catch(e){ console.error(e); OBJ.img.set(key,null); } OBJ.pend.delete(key); } }
   }
@@ -253,7 +293,8 @@ const TOEE=(()=>{
   async function addObjects(m){
     m=m||state.map; if(!has(m) || !ready) return 0; const S=m.source, W=mapPxW(m), H=mapPxH(m), list=await mapObjects(S.map), add=[];
     let n=0;
-    for(const e of list){ const fU=TOEEF.gX(e.X,e.Z)-S.gx0, fV=TOEEF.gY(e.X,e.Z,0)-S.gy0; if(fU<-800||fV<-200||fU>W+800||fV>H+1200) continue;
+    for(const e of list){ if(e.type==='gmesh' && isWaterName(e.name)) continue;            // the water is drawn in the ground
+      const fU=TOEEF.gX(e.X,e.Z)-S.gx0, fV=TOEEF.gY(e.X,e.Z,0)-S.gy0; if(fU<-800||fV<-200||fU>W+800||fV>H+1200) continue;
       const path=objPath(e), me=await metaOf(path); if(!me || me.empty) continue;
       // only what shows on this map: at least a quarter of its picture inside
       const bx0=fU+me.box[0], by0=fV+me.box[1], bx1=fU+me.box[2], by1=fV+me.box[3], ov=Math.max(0,Math.min(W,bx1)-Math.max(0,bx0))*Math.max(0,Math.min(H,by1)-Math.max(0,by0));
@@ -290,7 +331,56 @@ const TOEE=(()=>{
     for(let i=pts.length-1;i>=0;i--){ const q=pts[i]; while(up.length>=2 && cr(up[up.length-2],up[up.length-1],q)<=0) up.pop(); up.push(q); }
     return lo.slice(0,-1).concat(up.slice(0,-1));
   }
-  const label=o=>{ const P=parsePath(o&&o.path); return P? `${P.name} · ToEE` : null; };
+  const label=o=>{ const P=parsePath(o&&o.path); return P? `${P.name.split('/').pop()} · ToEE`+(Math.abs(P.rot-DEF_ROT)>0.01? ` · ${T('giro','turn')} ${Math.round(((P.rot-DEF_ROT)*180/Math.PI%360+360)%360)}°` : '') : null; };
+
+  /* ---------- 🏛 ToEE list: the game's loose models (trees, chests, barrels, doors…) to drag onto any map */
+  const DEF_ROT=0.7854;                                       // turned like most of the game's objects
+  const LIB={foliage:['Árboles y plantas','Trees and plants'], containers:['Cofres y barriles','Chests and barrels'], portals:['Puertas','Doors'],
+    secret_doors:['Puertas secretas','Secret doors'], misc:['Varios','Misc'], platinum_pillar:['Varios','Misc'], water:['Agua','Water']};
+  function library(){
+    for(const [k,v] of [...state.files]) if(v.tem){ state.files.delete(k); state.imgCache.delete(k); }
+    const seen=new Set(); let n=0;
+    const add=(file,cat)=>{ const base=file.replace(/\.skm$/i,''), low=base.toLowerCase(); if(seen.has(low)) return; seen.add(low);
+      const name=base.split('/').pop(), lab=LIB[cat]||LIB.misc, folder=state.lang==='en'? lab[1] : lab[0];
+      const key=`Cache\\🏛 ToEE\\${folder}\\${name}`;
+      state.files.set(key,{kind:'obj', name, rel:key, tem:true, toeeModel:base, treePath:key}); n++; };
+    for(const [k,r] of DB.idx){ const m=k.match(/^art\/meshes\/scenery\/(.+)\.skm$/); if(!m) continue;
+      const parts=m[1].split('/'); if(parts.includes('main menu') || parts[0]==='water') continue;   // the water goes in the ground of its map
+      add(r.e.path.replace(/\\/g,'/'), parts.length>1? parts[parts.length-2] : 'misc'); }
+    if(typeof buildTree==='function'){ buildTree(); if(typeof renderTree==='function') renderTree($('search')&&$('search').value); }
+    return n;
+  }
+  const libPath=info=>objPath({rot:DEF_ROT, scale:1, h:0, mesh:0, name:info.toeeModel, flags:/\/water\//i.test(info.toeeModel)? TOEEM.PFLAG.OF_NO_BLOCK : 0});
+  // the picture of a model in the list
+  function libPreview(key){
+    const info=state.files.get(key); if(!info || !info.tem) return Promise.resolve(null);
+    if(!OBJ.prev.has(key)) OBJ.prev.set(key,(async()=>{ const me=await metaOf(libPath(info)); if(!me) return null;
+      const r=TOEEM.render(me.M.S,{X:0,Z:0,h:me.P.h,rot:me.P.rot,scale:me.P.scale},{gx0:TOEEF.gX(0,0)-400, gy0:TOEEF.gY(0,0,0)-400},me.M.mats,p=>me.M.tex[p]||null,null);
+      if(!r || !r.cov) return null; const cv=document.createElement('canvas'); cv.width=r.w; cv.height=r.h; cv.getContext('2d').putImageData(new ImageData(r.rgba,r.w,r.h),0,0); return cv; })());
+    return OBJ.prev.get(key);
+  }
+  // a model dragged from the list: its foot is where it is dropped
+  async function dropModel(key,wx,wy){
+    const info=state.files.get(key); if(!info || !info.tem) return null;
+    if(!ready){ toast(T('🏛 Carga antes la carpeta de ToEE (botón del templo)','🏛 Load the ToEE folder first (the temple button)'),true); return null; }
+    const m=state.map, path=libPath(info), me=await metaOf(path);
+    if(!me || me.empty){ toast(T(`⚠ No puedo dibujar ${info.name}`,`⚠ Can't draw ${info.name}`),true); return null; }
+    if(state.map!==m) return null;
+    const fU=Math.round(wx), fV=Math.round(wy);
+    const o={id:m.nextId++, path, x:fU+me.box[0], y:fV+me.box[1], w:me.box[2]-me.box[0]+1, h:me.box[3]-me.box[1]+1, visible:true, groupId:null, sortY:(me.flat? -1e8 : 0)+fV};
+    m.objects.push(o); selectObject(o.id); renderObjList(); markDirty(); renderMinimap(); updateStatus();
+    return o;
+  }
+  // turn (R / Shift+R) the selected ToEE objects about their foot
+  async function rotateSel(sel,deg){
+    let last=null;
+    for(const o of sel||[]){ if(!isObj(o)) continue; const P=parsePath(o.path); await metaOf(o.path); const [fU,fV]=footOf(o);
+      let r=P.rot+deg*Math.PI/180; r=((r%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+      const np=objPath({rot:r, scale:P.scale, h:P.h, mesh:P.mesh, name:P.name, flags:P.nb? TOEEM.PFLAG.OF_NO_BLOCK : 0}), me=await metaOf(np); if(!me) continue;
+      o.path=np; o.x=Math.round(fU)+me.box[0]; o.y=Math.round(fV)+me.box[1]; o.w=me.box[2]-me.box[0]+1; o.h=me.box[3]-me.box[1]+1; settle(o); last=r; }
+    if(last!=null){ toast(T(`↻ Giro: ${Math.round(((last-DEF_ROT)*180/Math.PI%360+360)%360)}°  (R / Shift+R)`,`↻ Turn: ${Math.round(((last-DEF_ROT)*180/Math.PI%360+360)%360)}°  (R / Shift+R)`)); markDirty(); updateStatus(); }
+    return last;
+  }
 
   /* ---------- the dialog */
   function dialog(){
@@ -342,6 +432,7 @@ const TOEE=(()=>{
   }
   return { load, dialog, ensure, toCanvas, serialize, deserialize, openRegion, has, auto, preview, sectors, clips,
     isObj, isObjPath, objImage, prepareObjects, addObjects, objWalls, footprint, label, dragSnap, objsMoved, parsePath, metaOf, footOf, OBJ, objectsOn:objOn,
+    mapObjects, library, libPreview, dropModel, rotateSel, isModelKey:k=>{ const i=state.files.get(k); return !!(i && i.tem); },
     get ready(){ return ready; }, get maps(){ return maps; }, mapOf, SCALE, TS };
 })();
 // load the squares of a ToEE ground once, then refresh everything that shows it

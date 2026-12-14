@@ -123,8 +123,11 @@ const TOEEM=(()=>{
     return {P, box:[Math.floor(x0)-1,Math.floor(y0)-1,Math.ceil(x1)+1,Math.ceil(y1)+1]};
   }
   // → {x, y, w, h, rgba, cov}; clipDepth(x, y) = depth of the nearest clipping mesh at that map px (NaN none)
-  function render(M,pl,R,mats,texOf,clipDepth,shade){
-    const Ly=layout(M,pl,R), [bx0,by0,bx1,by1]=Ly.box, w=bx1-bx0+1, h=by1-by0+1;
+  // view = [x0, y0, x1, y1]: draw only that part (big water planes are drawn square by square)
+  function render(M,pl,R,mats,texOf,clipDepth,shade,view){
+    const Ly=layout(M,pl,R); let [bx0,by0,bx1,by1]=Ly.box;
+    if(view){ bx0=Math.max(bx0,view[0]); by0=Math.max(by0,view[1]); bx1=Math.min(bx1,view[2]); by1=Math.min(by1,view[3]); }
+    const w=bx1-bx0+1, h=by1-by0+1;
     if(w<=0||h<=0||w*h>9e6) return null;
     const rgba=new Uint8ClampedArray(w*h*4), zb=new Float32Array(w*h).fill(Infinity), P=Ly.P, F=M.F, UV=M.UV; let cov=0;
     const amb=shade&&shade.amb!=null? shade.amb : 0.55, dif=shade&&shade.dif!=null? shade.dif : 0.55;

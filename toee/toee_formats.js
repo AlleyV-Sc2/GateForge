@@ -10,6 +10,9 @@
    · maps/<map>/clipping.cgf (i32 count, 260-byte names of .dag meshes) + clipping.cif (i32 count,
      per instance i32 mesh, f32 pos x y z, scale x y z, rotation): invisible 3D shapes of what stands
      in front (walls, pillars…), the game hides characters behind them;
+   · maps/<map>/gmesh.gmf (i32 count, per model a 260-byte .ska name and a 260-byte .skm name) +
+     gmesh.gmi (i32 count, per instance i32 model, f32 pos x y z, scale x y z, rotation): loose 3D
+     scenery of the map drawn by the game on top of the picture: water of rivers and ponds, signs…;
    · .dag: vec3, f32, i32 objects, i32 data start; there i32 vertices, i32 triangles, i32 vertex start,
      i32 index start; float3 vertices (x, y, z = up), u16 indices.
    Camera (OpenTemple's WorldCamera): world inches X (tile x), Z (tile y), height h; a tile is √800 in;
@@ -46,6 +49,9 @@ const TOEEF=(()=>{
   function cif(u8){ const v=new DataView(u8.buffer,u8.byteOffset,u8.byteLength), n=v.getInt32(0,true), out=[];
     for(let i=0;i<n;i++){ const p=4+i*32; out.push({mesh:v.getInt32(p,true), px:v.getFloat32(p+4,true), py:v.getFloat32(p+8,true), pz:v.getFloat32(p+12,true),
       sx:v.getFloat32(p+16,true), sy:v.getFloat32(p+20,true), sz:v.getFloat32(p+24,true), rot:v.getFloat32(p+28,true)}); } return out; }
+  function gmf(u8){ const n=new DataView(u8.buffer,u8.byteOffset,4).getInt32(0,true), out=[];
+    for(let i=0;i<n;i++){ const s=latin(u8.subarray(4+i*520+260,4+(i+1)*520)); out.push(s.split('\0')[0].replace(/\\/g,'/')); } return out; }
+  const gmi=cif;
   function dag(u8){ const v=new DataView(u8.buffer,u8.byteOffset,u8.byteLength), st=v.getInt32(20,true);
     const nv=v.getInt32(st,true), nt=v.getInt32(st+4,true), vs=v.getInt32(st+8,true), is=v.getInt32(st+12,true);
     const V=new Float32Array(nv*3), I=new Uint16Array(nt*3);
@@ -60,7 +66,7 @@ const TOEEF=(()=>{
   const gX=(X,Z)=>GW/2-20+KX*((Z-CZ)-(X-CX));
   const gY=(X,Z,h)=>GH/2+KY*((X-CX)+(Z-CZ))-KH*(h||0);
   function fromGround(gx,gy,out){ const a=(gx-GW/2+20)/KX, b=(gy-GH/2)/KY; out[0]=CX+(b-a)/2; out[1]=CZ+(a+b)/2; return out; }
-  return { T, SUB, SIDE, GW, GH, KX, KY, KH, mes, mapList, prp, sector, secName, secXY, cgf, cif, dag, clipWorld, gX, gY, fromGround, latin };
+  return { T, SUB, SIDE, GW, GH, KX, KY, KH, mes, mapList, prp, sector, secName, secXY, cgf, cif, gmf, gmi, dag, clipWorld, gX, gY, fromGround, latin };
 })();
 if(typeof window!=='undefined') window.TOEEF=TOEEF;
 if(typeof module!=='undefined') module.exports=TOEEF;

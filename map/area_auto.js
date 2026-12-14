@@ -59,6 +59,10 @@ const AREAAUTO=(()=>{
   function blockers(m, s){
     const out=[];
     for(const o of m.objects){
+      if(typeof TOEE!=='undefined' && TOEE.isObj(o)){                 // ToEE model on another map: its shape at knee height
+        const P=TOEE.parsePath(o.path), pts=effVisible(o) && P && !P.nb && TOEE.footprint(o);
+        if(pts && pts.length>=3) out.push({pts:pts.flat(), mat: o.h*s>=100? OBST : OBST_SEE, kind:'obj', o});
+        continue; }
       if(!effVisible(o) || o.edOnly || o.ground || o.cat==='ed' || o.cat==='fx' || !isMdlKey(o.path)) continue;
       if(o.coll===false) continue;                                   // the map says it doesn't collide
       if(typeof ARDOOR!=='undefined' && ARDOOR.isDoorObj(m.area, o)) continue;   // BG doors block their cells themselves (only while closed)

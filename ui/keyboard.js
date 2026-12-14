@@ -48,13 +48,15 @@ window.addEventListener('keydown', e=>{
     const P2=typeof POR2!=='undefined'? POR2 : null, sx=s=>P2&&P2.isPiece(s)? P2.PW : step, sy=s=>P2&&P2.isPiece(s)? P2.PH : step;   // rooms move a whole room
     const was=new Map(P2? sel.filter(s=>P2.isPiece(s)).map(s=>[s,[s.x,s.y]]) : []), selSet=new Set(sel);
     const snap=()=>{ if(P2){ for(const s of sel) if(P2.isPiece(s)){ P2.snapObj(s); const [fx,fy]=was.get(s); P2.pieceMoved(s,fx,fy,selSet); } P2.objsMoved(sel); } };
-    const p2=s=>P2 && (P2.isPiece(s) || P2.isObj(s));                // drawn in 3D: not mirrored
+    const p2=s=>(P2 && (P2.isPiece(s) || P2.isObj(s))) || (typeof TOEE!=='undefined' && TOEE.isObj(s));   // drawn in 3D: not mirrored
     if(e.key==='ArrowUp'){ for(const s of sel) s.y-=sy(s); snap(); mv=true; } else if(e.key==='ArrowDown'){ for(const s of sel) s.y+=sy(s); snap(); mv=true; }
     else if(e.key==='ArrowLeft'){ for(const s of sel) s.x-=sx(s); snap(); mv=true; } else if(e.key==='ArrowRight'){ for(const s of sel) s.x+=sx(s); snap(); mv=true; }
     else if((e.key==='h'||e.key==='H') && !e.ctrlKey && !e.metaKey){ pushUndo(); for(const s of sel) if(!p2(s)) s.flipH=!s.flipH; mv=true; }
     else if((e.key==='v'||e.key==='V') && !e.ctrlKey && !e.metaKey){ pushUndo(); for(const s of sel) if(!p2(s)) s.flipV=!s.flipV; mv=true; }
     else if((e.key==='r'||e.key==='R') && !e.ctrlKey && !e.metaKey && !e.altKey && P2 && sel.some(s=>P2.isObj(s))){   // turn Pool of Radiance objects
       if(!e.repeat) pushUndo(); P2.rotateSel(sel, e.shiftKey? 15 : -15); e.preventDefault(); return; }
+    else if((e.key==='r'||e.key==='R') && !e.ctrlKey && !e.metaKey && !e.altKey && typeof TOEE!=='undefined' && sel.some(s=>TOEE.isObj(s))){   // turn ToEE objects
+      if(!e.repeat) pushUndo(); TOEE.rotateSel(sel, e.shiftKey? 45 : -45); e.preventDefault(); return; }
     else if((e.key==='PageUp'||e.key==='PageDown') && P2 && sel.some(s=>P2.isObj(s))){            // raise / lower them (on a table, on a wall…)
       if(!e.repeat) pushUndo(); P2.raiseSel(sel, (e.key==='PageUp'? 1 : -1)*(e.shiftKey? 1 : 10)); e.preventDefault(); return; }
     else if((e.key==='a'||e.key==='A') && !e.ctrlKey && !e.metaKey){ $('btnAlign').onclick(); e.preventDefault(); return; }

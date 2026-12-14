@@ -31,6 +31,8 @@ const KEY_SECTIONS=[
     ['Arrows|Drag','Salas de Pool of Radiance: saltan una sala entera (siempre en su rejilla) y se llevan sus objetos','Pool of Radiance rooms: jump a whole room (always on their grid) and take their objects along'],
     ['Del','Borrar una sala de Pool of Radiance borra también sus objetos','Deleting a Pool of Radiance room deletes its objects too'],
     ['R|Shift+R','Girar un objeto de Pool of Radiance (15° cada vez; se queda de pie en el mismo sitio)','Turn a Pool of Radiance object (15° each time; it stays standing on the same spot)',1],
+    ['R|Shift+R','Girar un objeto de ToEE (45° cada vez, sobre su pie)','Turn a ToEE object (45° each time, about its foot)',4],
+    ['Drag','Objetos → 🏛 ToEE: arrastra un árbol, cofre, barril, puerta… a cualquier mapa','Objects → 🏛 ToEE: drag a tree, chest, barrel, door… onto any map',4],
     ['PgUp|PgDn','Subir / bajar un objeto de Pool of Radiance (10 unidades; con Shift, 1): para ponerlo en una mesa o en una pared','Raise / lower a Pool of Radiance object (10 units; with Shift, 1): to put it on a table or on a wall',1],
     ['Drag','Objeto de Pool of Radiance: se mueve libre y pasa a la carpeta de la sala donde lo dejas','Pool of Radiance object: moves freely and goes into the folder of the room you leave it in',1],
     ['H','Voltear en horizontal','Flip horizontally'],

@@ -22,7 +22,7 @@ function renderTree(filter){
 // Which files each mode shows: Terrain → Textures folder · Objects → Models/Environments folder
 function modeShows(fl){
   const p='/'+(fl.key||'').replace(/\\/g,'/').toLowerCase();
-  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m) return true; }      // Pool of Radiance rooms and objects
+  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m || i.tem) return true; }      // Pool of Radiance rooms and objects, ToEE models
   return state.mode==='paint' ? p.includes('/textures/') : p.includes('/environments/');
 }
 function renderNode(node, depth, filter, isRoot){
@@ -76,6 +76,12 @@ function showPreview(key){
   const info=state.files.get(key); if(!info) return;
   const box=$('preview'); box.innerHTML='';
   $('previewName').textContent = info.kind==='tex' ? t('prev_tex',{n:info.name}) : t('prev_obj',{n:info.name});
+  if(info.tem && typeof TOEE!=='undefined'){                     // ToEE model: drawn with the game's camera
+    box.textContent='…'; TOEE.libPreview(key).then(cv=>{ if(state.selectedPath!==key) return; box.innerHTML='';
+      if(!cv){ box.textContent=TOEE.ready? (state.lang==='en'? 'Nothing to see' : 'No se ve nada') : (state.lang==='en'? 'Load the ToEE folder' : 'Carga la carpeta de ToEE'); return; }
+      cv.style.maxWidth='100%'; cv.style.maxHeight='100%'; box.appendChild(cv); $('previewName').textContent=`${info.name} · ${cv.width}×${cv.height} · ToEE`; }).catch(()=>{ box.textContent='⚠'; });
+    return;
+  }
   if(info.p2m && typeof POR2!=='undefined'){                    // Pool of Radiance object: drawn with the game's camera
     box.textContent='…'; POR2.preview(key).then(cv=>{ if(state.selectedPath!==key) return; box.innerHTML='';
       if(!cv){ box.textContent=state.lang==='en'? 'Nothing to see' : 'No se ve nada'; return; }
