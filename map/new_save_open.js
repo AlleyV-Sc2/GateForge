@@ -16,7 +16,7 @@ function serializeMap(){
   return { format:'lionheart-map', version:9, tileSize:TILE, gridW:m.gridW, gridH:m.gridH,
     pxW:m.pxW||null, pxH:m.pxH||null, source:m.source||null, bgColor:m.bgColor||'#000000', develop:m.develop||null,
     maskScale:maskScaleFor(m),
-    terrainLayers:m.terrainLayers.map(L=> L.kind==='lhground' ? LHG.serialize(L) : L.kind==='ietiles' ? IETILES.serialize(L) : L.kind==='toeeground' ? TOEE.serialize(L)
+    terrainLayers:m.terrainLayers.map(L=> L.type==='curb' ? CURB.serialize(L) : L.kind==='lhground' ? LHG.serialize(L) : L.kind==='ietiles' ? IETILES.serialize(L) : L.kind==='toeeground' ? TOEE.serialize(L)
       : ({ id:L.id, type:L.type||'texture', name:L.name, visible:L.visible!==false, locked:!!L.locked, opacity:(L.opacity==null?1:L.opacity), blend:L.blend||'source-over',
            texKey:L.texKey||null, tex:L.tex||null, adj:L.adj||null, color:L.color||null, mask:L.mask?L.mask.serialize():'full' })),
     activeTerr:m.activeTerr, nextTerrId:m.nextTerrId,
@@ -71,6 +71,7 @@ function loadMap(d){
     let pending=d.terrainLayers.length;
     const done=()=>{ if(--pending<=0 && state.map===m){ compositeTerrain(); markDirty(); renderMinimap(); renderTerrList(); } };
     for(const sl of d.terrainLayers){
+      if(sl.type==='curb'){ m.terrainLayers.push(CURB.deserialize(sl)); done(); continue; }
       if(sl.kind==='lhground'){ const G=LHG.deserialize(sl, resolve); m.terrainLayers.push(G); LHG_ensure(G).then(done); continue; }
       if(sl.kind==='ietiles'){ const G=IETILES.deserialize(sl); m.terrainLayers.push(G); done(); continue; }
       if(sl.kind==='toeeground'){ const G=TOEE.deserialize(sl); m.terrainLayers.push(G); done(); continue; }       // squares come from the ToEE folder (TOEE_ensure on first draw)        // tiles come from the game folder (IET_ensure on first draw)

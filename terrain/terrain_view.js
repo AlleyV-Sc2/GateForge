@@ -69,6 +69,10 @@ const TV = (()=>{
         if(L.adj && L.adj.tintAmt>0){ c.globalCompositeOperation='color'; c.globalAlpha=op*L.adj.tintAmt; c.fillStyle=L.adj.tint; c.fillRect(0,0,ow,oh); }
         c.filter='none'; c.globalAlpha=1; c.globalCompositeOperation='source-over'; continue;
       }
+      if(L.type==='curb'){                                         // curbs: drawn in 3D by terrain/curbs.js
+        const g=CURB.render(L,x0,y0,ow,oh,k); if(!g) continue;
+        c.globalAlpha=op; c.globalCompositeOperation=blend; c.drawImage(g,0,0); c.globalAlpha=1; c.globalCompositeOperation='source-over'; continue;
+      }
       // coverage of this region
       const mk=L.mask; let state_='full';
       if(mk){ state_=mk.rectState(Math.floor(x0*mk.s), Math.floor(y0*mk.s), Math.ceil((x0+ow*k)*mk.s), Math.ceil((y0+oh*k)*mk.s)); if(state_==='empty') continue; }

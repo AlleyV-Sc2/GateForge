@@ -12,6 +12,8 @@ window.addEventListener('keydown', e=>{
   if(ctrl&&e.key.toLowerCase()==='x'){ e.preventDefault(); $('btnCut').click(); return; }
   if(ctrl&&e.key.toLowerCase()==='v'){ e.preventDefault(); $('btnPaste').click(); return; }
   if(ctrl&&e.key.toLowerCase()==='s'){ e.preventDefault(); $('btnSave').click(); return; }
+  // K: curb brush from any mode (Shift+K: a new curb layer)
+  if(!ctrl && !e.altKey && (e.key==='k'||e.key==='K') && typeof CURB!=='undefined'){ e.preventDefault(); CURB.shortcut(e.shiftKey); return; }
   if(state.mode==='paint'){ if(PAINT.key(e)){ e.preventDefault(); return; } }
   if(state.mode==='area'){ if(AREA.key(e)) e.preventDefault(); return; }       // objects are not edited in area mode
   const o=obj(state.selObj);

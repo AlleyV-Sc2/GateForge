@@ -27,7 +27,7 @@ const zaxShort=k=>String(k||'').replace(/^Cache\\Models\\/i,'').replace(/\.mdl16
 function zaxReportText(){
   const r=ZAXREP.cur; if(!r) return t('zr_none');
   const m=state.map, L=[];
-  L.push('GateForge v4 — '+t('zr_title').replace(/^\S+\s/,''));
+  L.push('GateForge v5 — '+t('zr_title').replace(/^\S+\s/,''));
   L.push(`Mapa: ${r.name} · ${r.w}×${r.h} px`);
   L.push(`Navegador: ${navigator.userAgent}`);
   const imp=m.objects.filter(o=>o.ax!=null), keys=[...new Set(imp.map(o=>o.path))];

@@ -45,7 +45,9 @@ function insertTerrLayer(L){
   state.map.activeTerr=L.id; compositeTerrain(); renderTerrList(); markDirty(); renderMinimap();
 }
 function duplicateTerrLayer(){
-  const L=activeTerrLayer(); if(!L || !L.mask) return;
+  const L=activeTerrLayer();
+  if(L && L.type==='curb'){ terrUndoPush({kind:'lorder', before:state.map.terrainLayers.slice(), active:state.map.activeTerr}); insertTerrLayer(CURB.clone(L)); return; }
+  if(!L || !L.mask) return;
   terrUndoPush({kind:'lorder', before:state.map.terrainLayers.slice(), active:state.map.activeTerr});
   const D={...L, id:state.map.nextTerrId++, name:L.name+' ©', tex:{...L.tex}, adj:{...L.adj}, mask:Object.assign(Object.create(TiledMask.prototype), L.mask, {t:L.mask.t.map(a=>a instanceof Uint8Array?a.slice():a)})};
   delete D._texCv; insertTerrLayer(D);
@@ -121,14 +123,14 @@ function terrUndoApply(e){
   if(e.kind==='lorder'){ const inv={kind:'lorder', before:m.terrainLayers.slice(), active:m.activeTerr};
     m.terrainLayers=e.before.slice(); m.activeTerr=e.active; compositeTerrain(); renderTerrList(); markDirty(); renderMinimap(); return inv; }
   if(e.kind==='lprops'){ const L=m.terrainLayers.find(x=>x.id===e.layerId); if(!L) return null;
-    const inv={kind:'lprops', layerId:e.layerId, props:snapProps(L)}; Object.assign(L, JSON.parse(JSON.stringify(e.props))); delete L._texCv;
+    const inv={kind:'lprops', layerId:e.layerId, props:snapProps(L)}; Object.assign(L, JSON.parse(JSON.stringify(e.props))); delete L._texCv; delete L._geo;
     compositeTerrain(); renderTerrList(); markDirty(); renderMinimap(); return inv; }
   if(e.kind==='area') return AREA.undoApply(e);
   if(e.kind==='iearea') return (typeof IEAREA!=='undefined') ? IEAREA.undoApply(e) : null;
   if(e.kind==='terr') return null;                                // pre-v18 entries: obsolete
   return null;
 }
-const PROPKEYS=['name','visible','locked','opacity','blend','texKey','tex','adj','color'];
+const PROPKEYS=['name','visible','locked','opacity','blend','texKey','tex','adj','color','curb','curbs'];
 function snapProps(L){ const o={}; for(const k of PROPKEYS) if(L[k]!==undefined) o[k]=JSON.parse(JSON.stringify(L[k])); return o; }
 // coalesce slider drags into one undo step per layer/property burst
 let _propUndoT=0, _propUndoId=null;
@@ -176,6 +178,7 @@ function drawLayerThumb(c, L, maskThumb){
     const im=x.createImageData(c.width,c.height); for(let i=0;i<a.length;i++){ im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=a[i]; im.data[i*4+3]=255; } x.putImageData(im,0,0); return; }
   if(L.kind==='lhground'||L.kind==='ietiles'||L.kind==='toeeground'){ if(terrainCanvas.width) x.drawImage(terrainCanvas,0,0,c.width,c.height); return; }
   if(L.type==='color'){ x.fillStyle=L.color; x.fillRect(0,0,c.width,c.height); return; }
+  if(L.type==='curb'){ CURB.thumb(x,L); return; }
   const tc=layerTexCanvas(L); if(tc){ x.imageSmoothingEnabled=true; x.drawImage(tc,0,0,c.width,c.height); } else { x.fillStyle='#39414f'; x.fillRect(0,0,c.width,c.height); }
 }
 let _dragTerrId=null;
@@ -197,7 +200,7 @@ function makeTerrRow(L, idx){
   lock.onclick=e=>{ e.stopPropagation(); L.locked=!L.locked; renderTerrList(); };
   const th=document.createElement('canvas'); th.className='tl-thumb'; th.width=30; th.height=30; th.dataset.id=L.id; drawLayerThumb(th,L,false);
   const mt=document.createElement('canvas'); mt.className='tl-mthumb'; mt.width=30; mt.height=30; mt.dataset.id=L.id; if(L.mask) drawLayerThumb(mt,L,true); else mt.style.visibility='hidden';
-  const nm=document.createElement('div'); nm.className='tl-name'; nm.textContent=(isLh?'🗺 ':L.type==='color'?'🎨 ':'')+L.name;
+  const nm=document.createElement('div'); nm.className='tl-name'; nm.textContent=(isLh?'🗺 ':L.type==='color'?'🎨 ':L.type==='curb'?'🧱 ':'')+L.name;
   nm.title= L.kind==='toeeground' ? `ToEE · ${L.map} · ${L.tw}×${L.th} × 256 px` : L.kind==='ietiles' ? `${L.res} · ${L.w}×${L.h} tiles · ${L.tis}.TIS${L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}` : isLh ? t('z_groundTip',{n:L.texKeys.length,b:L.blending,m:L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}) : L.name;
   nm.ondblclick=e=>{ e.stopPropagation(); nm.contentEditable='true'; nm.textContent=L.name; nm.focus(); document.getSelection().selectAllChildren(nm);
     const done=()=>{ nm.contentEditable='false'; const v=nm.textContent.trim(); if(v && v!==L.name){ terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); L.name=v; } renderTerrList(); };
@@ -234,7 +237,8 @@ function renderTerrProps(){
         ${sl('tpOy',t('tp_oy'),0,512,1,L.tex.oy,v=>v+' px')}</details>`;
     }
     if(L.type==='color') h+=`<details class="tp" open><summary>${t('tp_colorlayer')}</summary><label class="tp-row"><span>${t('tp_color')}</span><input type="color" id="tpColor" value="${L.color}"></label></details>`;
-    if(L.type!=='color'){
+    if(L.type==='curb') h+=CURB.propsHtml(L);
+    if(L.type!=='color' && L.type!=='curb'){
       const a=L.adj||ADJ0;
       h+=`<details class="tp" ${a.bri||a.con||a.sat||a.hue||a.tintAmt?'open':''}><summary>${t('tp_adj')}</summary>
         ${sl('tpBri',t('tp_bri'),-100,100,1,Math.round(a.bri*100))}${sl('tpCon',t('tp_con'),-100,100,1,Math.round(a.con*100))}
@@ -264,7 +268,8 @@ function renderTerrProps(){
       on('tpUseTex','onclick',()=>{ if(!state.paintTexture){ toast(t('t_needTex'),true); return; } terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); L.texKey=state.paintTexture; L.name=texLabel(L.texKey); delete L._texCv; getImage(L.texKey); compositeTerrain(); markDirty(); renderTerrList(); });
     }
     if(L.type==='color') on('tpColor','oninput',e=>{ propUndo(L); L.color=e.target.value; requestComposite(); renderTerrListRowsOnly(); });
-    if(L.type!=='color'){
+    if(L.type==='curb') CURB.wireProps(L);
+    if(L.type!=='color' && L.type!=='curb'){
       if(!L.adj) L.adj={...ADJ0};
       live('tpBri',v=>L.adj.bri=v/100); live('tpCon',v=>L.adj.con=v/100); live('tpSat',v=>L.adj.sat=v/100); live('tpHue',v=>L.adj.hue=v,v=>v+'°');
       on('tpTint','oninput',e=>{ propUndo(L); L.adj.tint=e.target.value; delete L._texCv; requestComposite(); });
@@ -281,6 +286,8 @@ function renderTerrProps(){
   }
   on('tpBg','oninput',e=>{ state.map.bgColor=e.target.value; requestComposite(); });
   DEV.wire();
+  if(typeof setModeHint==='function') setModeHint();
+  const bb=$('brushBar'); if(bb) bb.classList.toggle('cb-dim', !!(L && L.type==='curb'));   // the brush settings don't apply to curbs
 }
 function renderTerrListRowsOnly(){ clearTimeout(renderTerrListRowsOnly._t); renderTerrListRowsOnly._t=setTimeout(()=>{ const box=$('terrList'); if(!box) return; const layers=state.map.terrainLayers; box.innerHTML=''; for(let i=layers.length-1;i>=0;i--) box.appendChild(makeTerrRow(layers[i],i)); },120); }
 

@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================ MODES */
-function setModeHint(){ const el=$('modeHint'); if(el) el.textContent = state.mode==='paint' ? t('hint_paint') : state.mode==='area' ? t('hint_area') : t('hint_place'); }
+function setModeHint(){ const el=$('modeHint'); if(el) el.textContent = state.mode==='paint' ? ((typeof CURB!=='undefined' && CURB.modeHint()) || t('hint_paint')) : state.mode==='area' ? t('hint_area') : t('hint_place'); }
 function setMode(m){
   state.mode=m; stage.dataset.mode=m;
   $('btnModePaint').dataset.active = m==='paint'?'1':'0';
@@ -29,6 +29,7 @@ $('btnIeOpen2').onclick=()=>IEAREA.openDialog();
 // ---- terrain layer toolbar (the brush bar itself is wired by PAINT.wireUI) ----
 $('btnAddTerr').onclick=()=>addTerrLayer(state.paintTexture);
 $('btnAddColor').onclick=()=>addColorLayer();
+$('btnAddCurb').onclick=()=>addCurbLayer();
 $('btnDupTerr').onclick=()=>duplicateTerrLayer();
 $('btnDelTerr').onclick=()=>{ const L=activeTerrLayer(); if(L) delTerr(L.id); };
 function flipSel(axis){ const o=obj(state.selObj); if(!o) return; pushUndo(); if(axis==='h') o.flipH=!o.flipH; else o.flipV=!o.flipV; markDirty(); renderMinimap(); }

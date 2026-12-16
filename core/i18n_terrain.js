@@ -23,6 +23,15 @@ Object.assign(T.es,{
   dv_auto:"Auto", dv_auto_t:"Ajusta negros y blancos al contenido del mapa", dv_stats:"Luminosidad: mediana {m} · media {a}",
   t_exportCover:"Aviso: el {p}% del mapa no tiene terreno pintado y saldrá con el color de fondo",
   t_exportStep:"Exportando… {p}%",
+  tl_addcurb:"Bordillo", t_addcurb:"Nueva capa de bordillo: bordillos en 3D dibujados con clics (K)",
+  hint_curb:"Modo: Terreno — bordillo: clic añade punto · Mayús+clic esquina viva · doble clic o Intro termina · clic en el primer punto cierra · F cambia el lado de la calzada · Retroceso quita el último punto",
+  cb_layer:"Bordillo", cb_new:"Capa de bordillo: haz clic punto a punto por donde va el bordillo", cb_ready:"Pincel de bordillo: clic punto a punto · doble clic o Intro termina",
+  cb_title:"Bordillo", cb_tone:"Tono", cb_colour:"Color", cb_width:"Ancho", cb_height:"Alto", cb_block:"Largo de cada piedra", cb_vary:"Variación entre piedras",
+  cb_grain:"Grano", cb_shadow:"Sombra", cb_soft:"Sombra suave", cb_ramp:"Rebaje en los extremos",
+  cb_sel:"Bordillo elegido", cb_points:"{n} puntos", cb_closedTag:"forma cerrada", cb_drawing:"dibujando", cb_none:"Ninguno elegido · {n} en esta capa",
+  cb_flip:"Lado de la calzada", cb_close:"Cerrar", cb_open:"Abrir", cb_del:"Borrar", cb_need3:"Hacen falta 3 puntos para cerrar la forma",
+  cb_sideNext:"Los próximos bordillos tendrán la calzada al otro lado", cb_how:"Cómo se dibuja",
+  cb_help:"<ul><li><b>Clic</b>: añade un punto · <b>Mayús+clic</b>: punto con esquina viva.</li><li><b>Doble clic</b> o <b>Intro</b>: termina · <b>clic en el primer punto</b> (verde): cierra la forma.</li><li><b>Retroceso</b>: quita el último punto · <b>Esc</b>: termina.</li><li><b>F</b>: cambia el lado de la calzada. Las flechas señalan hacia dónde baja el escalón y cae la sombra; el otro lado queda al nivel de la acera.</li><li><b>C</b>: cierra / abre la forma (cerrada: la calzada queda por fuera).</li><li>Arrastra un punto para moverlo, o la línea para mover todo el bordillo · <b>Mayús+clic</b> en un punto: esquina viva ↔ curva · <b>Supr</b>: borra el bordillo.</li><li><b>Ctrl+clic</b>: empieza otro aunque haya uno debajo.</li><li>Un tono por capa: para otro color de piedra, otra capa (<b>Mayús+K</b>).</li></ul>",
 });
 Object.assign(T.en,{
   hint_paint:"Mode: Terrain — paint the active layer's mask · Alt+click picks a layer · Shift+click straight line",
@@ -47,6 +56,15 @@ Object.assign(T.en,{
   dv_auto:"Auto", dv_auto_t:"Fit blacks and whites to the map's content", dv_stats:"Luminance: median {m} · mean {a}",
   t_exportCover:"Note: {p}% of the map has no painted terrain and will use the background colour",
   t_exportStep:"Exporting… {p}%",
+  tl_addcurb:"Curb", t_addcurb:"New curb layer: 3D curbs drawn by clicking (K)",
+  hint_curb:"Mode: Terrain — curb: click adds a point · Shift+click sharp corner · double-click or Enter finishes · click the first point to close · F flips the road side · Backspace removes the last point",
+  cb_layer:"Curb", cb_new:"Curb layer: click point by point along the curb", cb_ready:"Curb brush: click point by point · double-click or Enter finishes",
+  cb_title:"Curb", cb_tone:"Tone", cb_colour:"Colour", cb_width:"Width", cb_height:"Height", cb_block:"Length of each stone", cb_vary:"Variation between stones",
+  cb_grain:"Grain", cb_shadow:"Shadow", cb_soft:"Soft shadow", cb_ramp:"Lowered ends",
+  cb_sel:"Selected curb", cb_points:"{n} points", cb_closedTag:"closed shape", cb_drawing:"drawing", cb_none:"None selected · {n} in this layer",
+  cb_flip:"Road side", cb_close:"Close", cb_open:"Open", cb_del:"Delete", cb_need3:"Closing the shape needs 3 points",
+  cb_sideNext:"The next curbs will have the road on the other side", cb_how:"How to draw",
+  cb_help:"<ul><li><b>Click</b>: adds a point · <b>Shift+click</b>: sharp-corner point.</li><li><b>Double-click</b> or <b>Enter</b>: finishes · <b>click the first point</b> (green): closes the shape.</li><li><b>Backspace</b>: removes the last point · <b>Esc</b>: finishes.</li><li><b>F</b>: flips the road side. The arrows show where the step drops and the shadow falls; the other side is level with the pavement.</li><li><b>C</b>: closes / opens the shape (closed: the road is outside).</li><li>Drag a point to move it, or the line to move the whole curb · <b>Shift+click</b> on a point: sharp ↔ curved · <b>Delete</b>: deletes the curb.</li><li><b>Ctrl+click</b>: starts another one even over an existing curb.</li><li>One tone per layer: for another stone colour, another layer (<b>Shift+K</b>).</li></ul>",
 });
 Object.assign(T.es,{
   b_area:"Área IE: mapa de búsqueda, alturas, luz, muros, entradas y salidas", b_exportArea:"Exportar área IE (ZIP para WeiDU: ARE, WED, TIS, MOS, SR, HT, LM)", h_area:"Área Infinity Engine",

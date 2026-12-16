@@ -6,7 +6,7 @@
 function terrainCoverage(){
   const m=state.map, W=mapPxW(m), H=mapPxH(m), k=Math.max(W,H)/256, ow=Math.max(1,Math.round(W/k)), oh=Math.max(1,Math.round(H/k));
   const acc=new Uint8Array(ow*oh), a=new Uint8Array(ow*oh);
-  for(const L of m.terrainLayers){ if(L.visible===false || (L.opacity??1)<0.02) continue;
+  for(const L of m.terrainLayers){ if(L.visible===false || (L.opacity??1)<0.02 || L.type==='curb') continue;
     if(L.kind==='lhground' || !L.mask){ return 1; }
     L.mask.sampleAlpha(0,0,ow,oh,k,a); for(let i=0;i<a.length;i++) if(a[i]>acc[i]) acc[i]=a[i]; }
   let s=0; for(let i=0;i<acc.length;i++) s+=acc[i]; return s/(255*acc.length);

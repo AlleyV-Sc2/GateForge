@@ -4,8 +4,8 @@
    first) and the version that brought it (✨ = new in the last versions). Opens with F1 or «?»,
    the ⌨ toolbar button or ℹ️ Information → Keyboard shortcuts. Printable.
    Keys: alternatives split by «|», combinations by «+»; key names are translated (Shift → Mayús…). */
-const KEY_NAMES={ es:{Shift:'Mayús', Space:'Espacio', Del:'Supr', Enter:'Intro', Backspace:'Retroceso', Click:'Clic', DblClick:'Doble clic', Drag:'Arrastrar', Wheel:'Rueda', Arrows:'Flechas', Hold:'mantener', Corner:'esquina', Door:'puerta', Vertex:'vértice', Edge:'borde', PgUp:'Re Pág', PgDn:'Av Pág', Tile:'tile', Empty:'en un hueco', MidRight:'botón central o derecho', Title:'título' },
-  en:{Shift:'Shift', Space:'Space', Del:'Delete', Enter:'Enter', Backspace:'Backspace', Click:'Click', DblClick:'Double-click', Drag:'Drag', Wheel:'Wheel', Arrows:'Arrow keys', Hold:'hold', Corner:'corner', Door:'door', Vertex:'vertex', Edge:'edge', PgUp:'Page Up', PgDn:'Page Down', Tile:'tile', Empty:'on empty space', MidRight:'middle or right button', Title:'title' } };
+const KEY_NAMES={ es:{Shift:'Mayús', Space:'Espacio', Del:'Supr', Enter:'Intro', Backspace:'Retroceso', Click:'Clic', DblClick:'Doble clic', Drag:'Arrastrar', Wheel:'Rueda', Arrows:'Flechas', Hold:'mantener', Corner:'esquina', Door:'puerta', Vertex:'vértice', Point:'punto', FirstPoint:'primer punto', Curb:'bordillo', Edge:'borde', PgUp:'Re Pág', PgDn:'Av Pág', Tile:'tile', Empty:'en un hueco', MidRight:'botón central o derecho', Title:'título' },
+  en:{Shift:'Shift', Space:'Space', Del:'Delete', Enter:'Enter', Backspace:'Backspace', Click:'Click', DblClick:'Double-click', Drag:'Drag', Wheel:'Wheel', Arrows:'Arrow keys', Hold:'hold', Corner:'corner', Door:'door', Vertex:'vertex', Point:'point', FirstPoint:'first point', Curb:'curb', Edge:'edge', PgUp:'Page Up', PgDn:'Page Down', Tile:'tile', Empty:'on empty space', MidRight:'middle or right button', Title:'title' } };
 const KEYS_NEW_FROM=1;   // GateForge version from which a shortcut gets the ✨ badge (the old Lionheart Map Editor tags were dropped)                                 // ✨ badge for shortcuts that arrived from this version on
 // [id, icon, es, en, [[keys, es, en, version?], …]]
 const KEY_SECTIONS=[
@@ -17,6 +17,7 @@ const KEY_SECTIONS=[
     ['Ctrl+Y','Rehacer','Redo'],
     ['Ctrl+C|Ctrl+X|Ctrl+V','Copiar / Cortar / Pegar','Copy / Cut / Paste'],
     ['Ctrl+S','Guardar el mapa','Save the map'],
+    ['K|Shift+K','🧱 Pincel de bordillo (pasa a Terreno) / nueva capa de bordillo','🧱 Curb brush (goes to Terrain) / new curb layer',5],
     ['Esc','Cerrar esta ventana','Close this window'],
   ]],
   ['obj','🧩','Objetos','Objects',[
@@ -60,6 +61,21 @@ const KEY_SECTIONS=[
     ['Shift+Click','Línea recta desde el último trazo','Straight line from the last stroke'],
     ['Alt+Click','Elegir la capa que se ve bajo el cursor','Pick the layer seen under the cursor'],
     ['Ctrl+Drag','Con el degradado: degradado que borra','With the gradient: erasing gradient'],
+    ['K','🧱 Pincel de bordillo: elige la capa de bordillo (o crea una) desde cualquier modo','🧱 Curb brush: picks the curb layer (or makes one) from any mode',5],
+    ['Shift+K','🧱 Nueva capa de bordillo (otro tono de piedra)','🧱 New curb layer (another stone tone)',5],
+    ['Click','🧱 Bordillo: añadir un punto (si no estás dibujando, empieza uno nuevo)','🧱 Curb: add a point (starts a new one when not drawing)',5],
+    ['Shift+Click','🧱 Bordillo: punto con esquina viva','🧱 Curb: sharp-corner point',5],
+    ['Enter|DblClick','🧱 Bordillo: terminar','🧱 Curb: finish',5],
+    ['Click(FirstPoint)','🧱 Bordillo: cerrar la forma','🧱 Curb: close the shape',5],
+    ['Backspace','🧱 Bordillo: quitar el último punto (o el punto elegido)','🧱 Curb: remove the last point (or the selected one)',5],
+    ['Esc','🧱 Bordillo: terminar / quitar la selección','🧱 Curb: finish / clear the selection',5],
+    ['F','🧱 Bordillo: cambiar el lado de la calzada (donde baja el escalón y cae la sombra)','🧱 Curb: flip the road side (where the step drops and the shadow falls)',5],
+    ['C','🧱 Bordillo: cerrar / abrir la forma','🧱 Curb: close / open the shape',5],
+    ['Drag(Point)','🧱 Bordillo: mover un punto','🧱 Curb: move a point',5],
+    ['Drag(Curb)','🧱 Bordillo: mover el bordillo entero','🧱 Curb: move the whole curb',5],
+    ['Shift+Click(Point)','🧱 Bordillo: esquina viva ↔ curva','🧱 Curb: sharp corner ↔ curve',5],
+    ['Del','🧱 Bordillo: borrar el bordillo elegido','🧱 Curb: delete the selected curb',5],
+    ['Ctrl+Click','🧱 Bordillo: empezar otro encima de uno existente','🧱 Curb: start another one over an existing curb',5],
   ]],
   ['area','🏰','Área nueva','New area',[
     ['V','🖐 Seleccionar y mover','🖐 Select and move'],

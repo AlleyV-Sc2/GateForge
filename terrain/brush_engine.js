@@ -126,6 +126,7 @@ const PAINT = (()=>{
   function pickLayerAt(wx,wy){
     const a=state.map.terrainLayers;
     for(let i=a.length-1;i>=0;i--){ const L=a[i]; if(L.visible===false) continue;
+      if(L.type==='curb'){ if(CURB.hitAny(L,wx,wy)){ state.map.activeTerr=L.id; renderTerrList(); toast('💉 '+L.name); return L; } continue; }
       if(L.kind==='lhground' || !L.mask || L.mask.get(Math.floor(wx*L.mask.s),Math.floor(wy*L.mask.s))>12){ state.map.activeTerr=L.id; renderTerrList(); toast('💉 '+L.name); return L; } }
     return null;
   }
@@ -134,6 +135,7 @@ const PAINT = (()=>{
   function evPoint(e){ const r=cv.getBoundingClientRect(); return {x:s2wX(e.clientX-r.left), y:s2wY(e.clientY-r.top), p:(e.pointerType==='pen'&&e.pressure>0)?e.pressure:1}; }
   function down(e){
     if(state.mode!=='paint' || e.button!==0 || spaceDown) return false;
+    if(typeof CURB!=='undefined' && CURB.down(e)) return true;      // curb layer: points, not paint
     const P=evPoint(e);
     if(BR.tool==='picker' || e.altKey){ pickLayerAt(P.x,P.y); return true; }
     const L=canPaint(); if(!L) return true;
@@ -146,6 +148,7 @@ const PAINT = (()=>{
   }
   function move(e){
     const P=evPoint(e); brushWX=P.x; brushWY=P.y; lastPressure=P.p;
+    if(typeof CURB!=='undefined' && CURB.move(P)) return;
     if(grad){ grad.B={x:P.x,y:P.y}; markDirty(); return; }
     if(!stroke){ markDirty(); return; }
     const evs=(e.getCoalescedEvents&&e.getCoalescedEvents())||[e];
@@ -157,6 +160,7 @@ const PAINT = (()=>{
     stroke.flush(); markDirty();
   }
   function up(e){
+    if(typeof CURB!=='undefined' && CURB.up(e)) return;
     if(grad){ const g=grad; grad=null; applyGradient(g.L,g.A,g.B); return; }
     if(!stroke) return;
     const L=stroke.L; stroke.end(); lastEnd={id:L.id,x:stroke.last?stroke.last.x:ptr.x,y:stroke.last?stroke.last.y:ptr.y}; stroke=null;
@@ -173,6 +177,7 @@ const PAINT = (()=>{
     c=document.createElement('canvas'); c.width=m.w; c.height=m.h; const x=c.getContext('2d'), im=x.createImageData(m.w,m.h);
     for(let i=0;i<m.d.length;i++){ im.data[i*4]=255; im.data[i*4+1]=240; im.data[i*4+2]=200; im.data[i*4+3]=m.d[i]*0.55; } x.putImageData(im,0,0); tipCv.set(T.id,c); return c; }
   function drawCursor(c){
+    if(typeof CURB!=='undefined' && CURB.drawOverlay(c)) return;
     if(grad){ const a={x:w2sX(grad.A.x),y:w2sY(grad.A.y)}, b={x:w2sX(grad.B.x),y:w2sY(grad.B.y)};
       c.save(); c.lineWidth=2; c.strokeStyle='rgba(0,0,0,.6)'; c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke();
       c.strokeStyle='#e3c64b'; c.lineWidth=1; c.setLineDash([6,4]); c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke(); c.setLineDash([]);
@@ -268,6 +273,7 @@ const PAINT = (()=>{
   function key(e){
     const k=e.key, low=k.toLowerCase(), set=tool=>{ BR.tool=tool; save(); syncUI(); markDirty(); };
     if(e.ctrlKey||e.metaKey) return false;
+    if(typeof CURB!=='undefined' && CURB.key(e)) return true;
     if(low==='b'){ set('brush'); return true; } if(low==='e'){ set('eraser'); return true; } if(low==='r'){ set('smooth'); return true; }
     if(low==='g'){ set('gradient'); return true; } if(low==='i'){ set('picker'); return true; }
     if(low==='x'){ set(BR.tool==='eraser'?'brush':'eraser'); return true; }
@@ -279,5 +285,5 @@ const PAINT = (()=>{
     if(e.code && /^Digit[0-9]$/.test(e.code) && e.shiftKey){ const d=+e.code.slice(5), v=d===0?1:d/10; BR.flow=v; save(); syncUI(); toast(t('bb_flow')+' '+Math.round(v*100)+'%'); return true; }
     return false;
   }
-  return { BR, drawCursor, wireUI, syncUI, key, applyPreset, pickLayerAt, isBusy:()=>!!(stroke||grad), _Stroke:Stroke, _applyGradient:applyGradient };
+  return { BR, drawCursor, wireUI, syncUI, key, applyPreset, pickLayerAt, isBusy:()=>!!(stroke||grad||(typeof CURB!=='undefined'&&CURB.isBusy())), _Stroke:Stroke, _applyGradient:applyGradient };
 })();

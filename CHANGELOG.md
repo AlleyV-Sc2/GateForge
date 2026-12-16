@@ -1,5 +1,13 @@
 # Changelog — GateForge
 
+## v5 — Curb brush
+- New kind of terrain layer: **🧱 Curb** (➕ Curb in the terrain layers, or **K** from any mode; **Shift+K** makes another curb layer). Curbs are drawn point by point and look 3D: each one is a **step** — the pavement side is level with the stone (only a fine joint), the road side drops: its bevel and face show and it casts the shadow. Nothing on the pavement side, so it never looks like a wall.
+- Drawn with the camera and light of the NWN2 renders (orthographic, 48.6°, 40 px per metre, sun 45° high from the upper left, cold fill light), so it sits with those buildings. Stones of a set length with joints between them, a little tone change from stone to stone and a grain; the ends of an open curb are lowered to the ground.
+- Drawing: **click** adds a point, **Shift+click** a sharp corner (curved otherwise), **double-click** or **Enter** finishes, **click the first point** (green) closes the shape, **Backspace** removes the last point, **Esc** finishes. **F** flips the road side (amber arrows show it; a closed shape has the road outside), **C** closes / opens. Drag a point to move it, drag the line to move the whole curb; **Shift+click** on a point switches sharp ↔ curved; **Delete** removes the curb; **Ctrl+click** starts a new one over an existing curb. Every step can be undone.
+- **11 stone tones**: grey stone, pale limestone, marble, sandstone, ochre, reddish stone, brick (short stones), dark granite, basalt, bluish slate, mossy stone — or any colour. Sliders: width, height, length of each stone, variation between stones, grain, shadow, soft shadow, lowered ends. One tone per layer: another stone, another layer.
+- Part of the terrain: drawn under the objects, with its layer's opacity and blend mode, in the minimap, the PNG / area export and the low-res view; saved with the map (older versions open the layer empty). Alt+click picks a curb layer only on a curb.
+- Shortcuts window: K and the curb keys in Terrain (and K in General), Spanish and English.
+
 ## v4 — ToEE water, loose scenery and the model list
 - **Water**: rivers, ponds, moats, the swamp of Nulb and lava now show. ToEE draws them as loose 3D meshes on top of the map picture (`maps/<map>/gmesh.gmf` + `gmesh.gmi`: water planes with a see-through texture); they are drawn **into the ground squares** of the map, blended with the texture's own transparency and hidden under what the clipping meshes put in front (bridges, docks, walkways), as in the game. They are part of the ground: exported with the picture, nothing to move by hand.
 - **Loose scenery**: the rest of those meshes (the signs of Hommlet…) come in with the other objects of the map.
