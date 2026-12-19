@@ -6,65 +6,70 @@
 <title>GateForge · Editor de mapas para Baldur's Gate</title>
 <link rel="stylesheet" href="styles/editor.css">
 <link rel="stylesheet" href="styles/start.css">
+<link rel="stylesheet" href="styles/menus.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 <body>
 <div id="app">
 
-  <!-- ===== TOOLBAR ===== -->
-  <div id="toolbar">
-    <!-- Cargar Cache (primer icono) -->
-    <div class="tb-group">
-      <button class="tb-btn icon" id="btnFolder" data-i18n-title="b_folder" title="Cargar carpeta Data"><img class="bgi" src="assets/icons/folder.png" alt="🗂️" draggable="false"></button>
-    </div>
-    <!-- Archivo -->
-    <div class="tb-group">
-      <button class="tb-btn icon" id="btnNew" data-i18n-title="b_new" title="Nuevo mapa"><img class="bgi" src="assets/icons/new.png" alt="🗺️" draggable="false"></button>
-      <button class="tb-btn icon" id="btnOpen" data-i18n-title="b_open" title="Abrir"><img class="bgi" src="assets/icons/open.png" alt="📂" draggable="false"></button>
-      <button class="tb-btn icon" id="btnZax" data-i18n-title="z_btn_title" title="Importar .zax"><img class="bgi" src="assets/icons/zax.png" alt="📜" draggable="false"></button>
-      <button class="tb-btn icon" id="btnPor2" data-i18n-title="b_por2" title="Pool of Radiance: montar mapas con sus salas"><img class="bgi" src="assets/icons/por2.png" alt="🏰" draggable="false"></button>
-      <button class="tb-btn icon" id="btnToee" data-i18n-title="b_toee" title="The Temple of Elemental Evil: áreas con sus mapas"><img class="bgi" src="assets/icons/toee.png" alt="🏛" draggable="false"></button>
-      <button class="tb-btn icon" id="btnPst" data-i18n-title="b_pst" title="Planescape: Torment: abrir sus áreas a escala BG"><img class="bgi" src="assets/icons/pst.png" alt="🌀" draggable="false"></button>
-      <button class="tb-btn icon" id="btnSave" data-i18n-title="b_save" title="Guardar"><img class="bgi" src="assets/icons/save.png" alt="💾" draggable="false"></button>
-      <button class="tb-btn icon" id="btnExport" data-i18n-title="b_export" title="Exportar PNG"><img class="bgi" src="assets/icons/export.png" alt="🖼️" draggable="false"></button>
-      <button class="tb-btn icon" id="btnExportArea" data-i18n-title="b_exportArea" title="Exportar área IE"><img class="bgi" src="assets/icons/exportArea.png" alt="📦" draggable="false"></button>
-      <button class="tb-btn icon" id="btnIeOpen" data-i18n-title="b_ieOpen" title="Abrir un área del juego"><img class="bgi" src="assets/icons/ieOpen.png" alt="🏯" draggable="false"></button>
-    </div>
-    <!-- Edición -->
-    <div class="tb-group">
-      <button class="tb-btn icon" id="btnUndo" data-i18n-title="t_undo" title="Deshacer (Ctrl+Z)"><img class="bgi" src="assets/icons/undo.png" alt="↶" draggable="false"></button>
-      <button class="tb-btn icon" id="btnRedo" data-i18n-title="t_redo" title="Rehacer (Ctrl+Y)"><img class="bgi" src="assets/icons/redo.png" alt="↷" draggable="false"></button>
-      <button class="tb-btn icon" id="btnCut" data-i18n-title="t_cut" title="Cortar (Ctrl+X)"><img class="bgi" src="assets/icons/cut.png" alt="✂️" draggable="false"></button>
-      <button class="tb-btn icon" id="btnCopy" data-i18n-title="t_copy" title="Copiar (Ctrl+C)"><img class="bgi" src="assets/icons/copy.png" alt="⧉" draggable="false"></button>
-      <button class="tb-btn icon" id="btnPaste" data-i18n-title="t_paste" title="Pegar (Ctrl+V)"><img class="bgi" src="assets/icons/paste.png" alt="📋" draggable="false"></button>
-    </div>
-    <!-- Transformación: Tamaño, Mover, Voltear H, Fondo -->
-    <div class="tb-group">
-      <button class="tb-btn icon" id="btnResize" title="Cambiar tamaño"><img class="bgi" src="assets/icons/resize.png" alt="📐" draggable="false"></button>
-      <button class="tb-btn icon" id="btnMove" title="Mover"><img class="bgi" src="assets/icons/move.png" alt="✋" draggable="false"></button>
-      <button class="tb-btn icon" id="btnFlipH" data-i18n-title="t_flipH" title="Voltear horizontal"><img class="bgi" src="assets/icons/flipH.png" alt="⇄" draggable="false"></button>
-      <button class="tb-btn icon" id="btnAlign" data-i18n-title="t_align" title="Align to target (A)"><img class="bgi" src="assets/icons/align.png" alt="⌖" draggable="false"></button>
-      <button class="tb-btn icon" id="btnBg" data-i18n-title="t_bg" title="Fondo"><img class="bgi" src="assets/icons/bg.png" alt="◐" draggable="false"></button>
-    </div>
-    <!-- Modo -->
-    <div class="tb-group">
-      <button class="tb-btn icon mode-btn mode-paint" id="btnModePaint" data-i18n-title="b_terrain" title="Terreno"><img class="bgi" src="assets/icons/modePaint.png" alt="🖌️" draggable="false"></button>
-      <button class="tb-btn icon mode-btn mode-place" id="btnModePlace" data-active="1" data-i18n-title="b_objects" title="Objetos"><img class="bgi" src="assets/icons/modePlace.png" alt="🧩" draggable="false"></button>
-      <button class="tb-btn icon mode-btn mode-area" id="btnModeArea" data-i18n-title="b_area" title="Área IE"><img class="bgi" src="assets/icons/modeArea.png" alt="🏰" draggable="false"></button>
-      <button class="tb-btn icon" id="btnViewer" data-i18n-title="b_viewer" title="Visualizador — ver todo el contenido"><img class="bgi" src="assets/icons/viewer.png" alt="🔭" draggable="false"></button>
-    </div>
-    <!-- Herramientas MDL16 -->
-    <div class="tb-group">
-<button class="tb-btn icon" id="btnBamTool" data-i18n-title="b_bam" title="MDL16 → BAM (Infinity Engine)"><img class="bgi" src="assets/icons/bam.png" alt="🎞️" draggable="false"></button>
-<button class="tb-btn icon" id="btnCreBam" data-i18n-title="b_crebam" title="Criatura → BAM (BG)"><img class="bgi" src="assets/icons/crebam.png" alt="🐉" draggable="false"></button>
-<button class="tb-btn icon" id="btnWorldmap" data-i18n-title="b_wmap" title="Mapamundi (worldmap)"><img class="bgi" src="assets/icons/worldmap.png" alt="🗺️" draggable="false"></button>
-      <button class="tb-btn icon" id="btnRecolorTool" title="Recolorear imágenes y guardar"><img class="bgi" src="assets/icons/recolor.png" alt="🎨" draggable="false"></button>
-    </div>
+  <!-- ===== MENU BAR (ui/menubar.js fills the menus) ===== -->
+  <nav id="menubar" aria-label="Menú">
+    <button class="mb-logo" id="mbLogo" type="button">GateForge</button>
+    <div class="mb-menus" id="mbMenus" role="menubar"></div>
+    <div class="mb-doc" id="mbDoc"><i class="mb-dot"></i><span class="mb-name" id="mbName"></span><span class="mb-src" id="mbSrc"></span></div>
     <div class="spacer"></div>
-    <div class="tb-group" style="border-right:none;border-left:1px solid var(--line);margin-left:4px">
-      <button class="tb-btn icon" id="btnKeys" data-i18n-title="b_keys" title="Keyboard shortcuts (F1)"><img class="bgi" src="assets/icons/keys.png" alt="⌨️" draggable="false"></button>
-      <button class="tb-btn icon" id="btnInfo" data-i18n-title="b_info" title="Information"><img class="bgi" src="assets/icons/info.png" alt="ℹ️" draggable="false"></button>
-    </div>
+    <button class="mb-target" id="mbTarget" type="button"></button>
+  </nav>
+
+  <!-- ===== TOOLBAR: file · edit · object · mode · games · tools · help ===== -->
+  <div id="toolbar">
+    <div class="tb-sec" data-sec="file"><div class="tb-group">
+      <button class="tb-btn icon" id="btnNew"><img class="bgi" src="assets/icons/new.png" alt="🗺️" draggable="false"></button>
+      <button class="tb-btn icon" id="btnOpen"><img class="bgi" src="assets/icons/open.png" alt="📂" draggable="false"></button>
+      <button class="tb-btn icon" id="btnSave"><img class="bgi" src="assets/icons/save.png" alt="💾" draggable="false"></button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn icon" id="btnExport"><img class="bgi" src="assets/icons/export.png" alt="🖼️" draggable="false"></button>
+      <button class="tb-btn icon" id="btnExportArea"><img class="bgi" src="assets/icons/exportArea.png" alt="📦" draggable="false"></button>
+    </div><div class="tb-cap" data-cap="file"></div></div>
+    <div class="tb-sec" data-sec="edit"><div class="tb-group">
+      <button class="tb-btn icon" id="btnUndo"><img class="bgi" src="assets/icons/undo.png" alt="↶" draggable="false"></button>
+      <button class="tb-btn icon" id="btnRedo"><img class="bgi" src="assets/icons/redo.png" alt="↷" draggable="false"></button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn icon" id="btnCut"><img class="bgi" src="assets/icons/cut.png" alt="✂️" draggable="false"></button>
+      <button class="tb-btn icon" id="btnCopy"><img class="bgi" src="assets/icons/copy.png" alt="⧉" draggable="false"></button>
+      <button class="tb-btn icon" id="btnPaste"><img class="bgi" src="assets/icons/paste.png" alt="📋" draggable="false"></button>
+    </div><div class="tb-cap" data-cap="edit"></div></div>
+    <div class="tb-sec" data-sec="obj"><div class="tb-group">
+      <button class="tb-btn icon" id="btnResize"><img class="bgi" src="assets/icons/resize.png" alt="📐" draggable="false"></button>
+      <button class="tb-btn icon" id="btnMove"><img class="bgi" src="assets/icons/move.png" alt="✋" draggable="false"></button>
+      <button class="tb-btn icon" id="btnFlipH"><img class="bgi" src="assets/icons/flipH.png" alt="⇄" draggable="false"></button>
+      <button class="tb-btn icon" id="btnAlign"><img class="bgi" src="assets/icons/align.png" alt="⌖" draggable="false"></button>
+    </div><div class="tb-cap" data-cap="obj"></div></div>
+    <div class="tb-sec" data-sec="mode"><div class="tb-group tb-modes">
+      <button class="tb-btn icon mode-btn mode-paint" id="btnModePaint"><img class="bgi" src="assets/icons/modePaint.png" alt="🖌️" draggable="false"><span class="tb-lab" data-lab="paint"></span></button>
+      <button class="tb-btn icon mode-btn mode-place" id="btnModePlace" data-active="1"><img class="bgi" src="assets/icons/modePlace.png" alt="🧩" draggable="false"><span class="tb-lab" data-lab="place"></span></button>
+      <button class="tb-btn icon mode-btn mode-area" id="btnModeArea"><img class="bgi" src="assets/icons/modeArea.png" alt="🏰" draggable="false"><span class="tb-lab" data-lab="area"></span></button>
+    </div><div class="tb-cap" data-cap="mode"></div></div>
+    <div class="tb-sec" data-sec="games"><div class="tb-group tb-games">
+      <div class="tb-game" data-game="ie"><button class="tb-btn icon gm" id="btnIeOpen"><img class="gmi" src="assets/start/dep_ie.png" alt="" draggable="false"><i class="gdot"></i></button><button class="tb-caret" data-gmenu="ie" aria-haspopup="menu" aria-label="▾"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5L5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="tb-game" data-game="lh"><button class="tb-btn icon gm" id="btnFolder"><img class="gmi" src="assets/start/dep_lh.png" alt="" draggable="false"><i class="gdot"></i></button><button class="tb-caret" data-gmenu="lh" aria-haspopup="menu" aria-label="▾"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5L5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="tb-game" data-game="p2"><button class="tb-btn icon gm" id="btnPor2"><img class="gmi" src="assets/start/dep_p2.png" alt="" draggable="false"><i class="gdot"></i></button><button class="tb-caret" data-gmenu="p2" aria-haspopup="menu" aria-label="▾"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5L5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="tb-game" data-game="te"><button class="tb-btn icon gm" id="btnToee"><img class="gmi" src="assets/start/dep_te.png" alt="" draggable="false"><i class="gdot"></i></button><button class="tb-caret" data-gmenu="te" aria-haspopup="menu" aria-label="▾"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5L5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="tb-game" data-game="pst"><button class="tb-btn icon gm" id="btnPst"><img class="gmi" src="assets/start/dep_pst.png" alt="" draggable="false"><i class="gdot"></i></button><button class="tb-caret" data-gmenu="pst" aria-haspopup="menu" aria-label="▾"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5L5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    </div><div class="tb-cap" data-cap="games"></div></div>
+    <div class="tb-sec" data-sec="tools"><div class="tb-group">
+      <button class="tb-btn icon" id="btnViewer"><img class="bgi" src="assets/icons/viewer.png" alt="🔭" draggable="false"></button>
+      <button class="tb-btn icon" id="btnBamTool"><img class="bgi" src="assets/icons/bam.png" alt="🎞️" draggable="false"></button>
+      <button class="tb-btn icon" id="btnCreBam"><img class="bgi" src="assets/icons/crebam.png" alt="🐉" draggable="false"></button>
+      <button class="tb-btn icon" id="btnWorldmap"><img class="bgi" src="assets/icons/worldmap.png" alt="🗺️" draggable="false"></button>
+      <button class="tb-btn icon" id="btnRecolorTool"><img class="bgi" src="assets/icons/recolor.png" alt="🎨" draggable="false"></button>
+    </div><div class="tb-cap" data-cap="tools"></div></div>
+    <div class="spacer"></div>
+    <div class="tb-sec" data-sec="help"><div class="tb-group">
+      <button class="tb-btn icon" id="btnKeys"><img class="bgi" src="assets/icons/keys.png" alt="⌨️" draggable="false"></button>
+      <button class="tb-btn icon" id="btnInfo"><img class="bgi" src="assets/icons/info.png" alt="ℹ️" draggable="false"></button>
+    </div><div class="tb-cap" data-cap="help"></div></div>
+    <button id="btnZax" hidden></button>
   </div>
 
   <!-- ===== BRUSH BAR (solo modo Terreno) ===== -->
@@ -121,7 +126,6 @@
     <!-- ===== STAGE ===== -->
     <div id="stage" data-mode="place">
       <canvas id="canvas"></canvas>
-      <div id="status">—</div>
       <div id="empty">
         <div class="cover">
           <div class="coverInner">
@@ -171,6 +175,23 @@
       <div id="objList"></div>
     </div>
   </div>
+
+  <!-- ===== STATUS BAR (ui/view.js) ===== -->
+  <footer id="statusbar">
+    <div id="status">—</div>
+    <div id="modeHint"></div>
+    <div class="spacer"></div>
+    <div class="vc" id="viewCtl">
+      <button class="vc-b" id="vcGrid" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5.5h13M1.5 10.5h13M5.5 1.5v13M10.5 1.5v13" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="1.5" y="1.5" width="13" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button class="vc-b" id="btnBg" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg></button>
+      <button class="vc-b" id="vcPanels" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 2.5v11M10.5 2.5v11" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <span class="vc-sep"></span>
+      <button class="vc-b" id="vcFit" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="vc-b" id="vcOut" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+      <button class="vc-z" id="vcZoom" type="button">100%</button>
+      <button class="vc-b" id="vcIn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+    </div>
+  </footer>
 </div>
 
 <!-- ===== Content viewer modal ===== -->
@@ -392,5 +413,9 @@
 <script src="toee/toee.js"></script>
 <script src="pst/pst.js"></script>
 <script src="ui/start_screen.js"></script>
+<script src="ui/view.js"></script>
+<script src="ui/document.js"></script>
+<script src="ui/new_map.js"></script>
+<script src="ui/menubar.js"></script>
 </body>
 </html>

@@ -48,6 +48,7 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
 - Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
 - **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
+- **Interface (v8)**: menu bar (Archivo · Editar · Ver · Juegos · Herramientas · Ayuda) with every command and its shortcut; toolbar in named sections, with the five games shown by the icon of their .exe (green dot = loaded, ▾ = its options); Guardar / Guardar como / Abrir / Recientes with the browser's file dialog; autosave and recovery; new map window with ready sizes; zoom up to 400 %, grid, side panels (Tab); status bar; right-click menu on the map; Ctrl+D.
 - **Start screen and dependencies (v7)**: full-screen start screen (BG backgrounds, languages, new map / open map / open a game area) and the **Dependencias** panel: the five games GateForge reads (Infinity Engine game, Lionheart, Pool of Radiance, ToEE, Planescape: Torment) with their folders remembered and loaded on start (Chrome / Edge), a search that finds them inside a folder of games, and the target game (EET recommended; BG2 EE, BG2, BGT, Tutu with a warning).
 - **Menu music**: only under the start screen, low, no controls — your own copy in `assets/music/menu.ogg` (or `.mp3` / `.wav`, or `menu1.wav`, `menu2.wav`…); see `assets/music/LEEME.txt`. No game music is shipped.
 - **Planescape: Torment (v6)**: 🌀 loads PST:EE (game folder or NearInfinity export) apart from the BG game; its areas open as new maps (PST tiles, kept by reference) and export at BG size with «Escala BG» 0.67: TIS, WED, ARE, MOS, SR/HT/LM, doors (tiles, polygons, outlines, blocked cells), walls, exits (destination cleared), entrances, info points with PST's texts, containers, notes, sounds and area animations (their BAMs scaled); creatures, items and scripts only if asked.
@@ -127,6 +128,10 @@ terrain/          masks.js (tiled masks) · terrain.js (layers, panel) ·
 ui/               minimap, mouse, drag-drop, layers panel, modes, panel resize,
                   modals, viewer, keyboard, settings, init · start_screen.js (start
                   screen, dependencies) · menu_music.js (music under the start screen)
+                  · menubar.js (menu bar, toolbar sections, game buttons, right-click
+                  menu, new shortcuts) · document.js (save / save as / open / recent /
+                  autosave) · new_map.js (new map window) · view.js (zoom, grid,
+                  panels, status bar)
 assets/           icons · start/ (start-screen backgrounds, game icons) · fonts/
                   (Cinzel, SIL OFL) · music/ (your own menu music, not committed)
 map/              undo, new/save/open, .zax parser + import + report, PNG export,

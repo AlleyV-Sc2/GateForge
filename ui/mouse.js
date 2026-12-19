@@ -83,6 +83,8 @@ window.addEventListener('mouseup', ()=>{
     selectMany(ids, marquee.add);
     marquee=null; markDirty();
   }
+  if(dragMode==='obj' && objStart && objStart.items.every(it=>it.o.x===it.ox && it.o.y===it.oy)) cancelUndoStep();
+  else if(dragMode==='resize' && resizeData){ const o=obj(state.selObj); if(o && o.x===resizeData.ox && o.y===resizeData.oy && o.w===resizeData.ow && o.h===resizeData.oh) cancelUndoStep(); }
   if(dragMode==='obj' && objStart && typeof POR2!=='undefined') POR2.dragEnd(objStart.items);   // into the folder of the room it now stands in
   if(dragMode==='obj'||dragMode==='resize') renderMinimap(); dragMode=null; stage.dataset.mode=state.mode; });
 cv.addEventListener('mousemove', e=>{ const r=cv.getBoundingClientRect(); const mx=e.clientX-r.left, my=e.clientY-r.top; const wx=s2wX(mx), wy=s2wY(my); updateStatus(wx,wy);
@@ -91,6 +93,8 @@ cv.addEventListener('mousemove', e=>{ const r=cv.getBoundingClientRect(); const 
 });
 cv.addEventListener('mouseleave', ()=>{ if(brushWX!=null){ brushWX=brushWY=null; markDirty(); } cv.style.cursor=''; });
 
+// a step pushed on mouse down that changed nothing: take it back
+function cancelUndoStep(){ if(!state.undo.length) return; state.undo.pop(); if(typeof GFDOC!=='undefined') GFDOC.untouch(); }
 function paintAt(wx,wy){
   const m=state.map, c=Math.floor(wx/TILE), r=Math.floor(wy/TILE);
   if(c<0||r<0||c>=m.gridW||r>=m.gridH) return;

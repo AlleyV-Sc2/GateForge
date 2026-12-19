@@ -110,7 +110,7 @@ const AREAWIN=(()=>{
       <button class="iex-btn" id="awSongs">🎶 ${T('Canciones y ambiente…','Songs and ambience…')}</button>
       <button class="iex-btn" id="awRest">🛏 ${T('Interrupciones del descanso…','Rest interruptions…')}</button>
       <button class="iex-btn" id="awView">👁 ${T('Qué se ve…','What is shown…')}</button></div>`;
-    h+=parts.general;
+    h+=`<div class="iex-card plain legacy">${parts.general}</div>`;
     h+=IEAREA.cards('header',A_,'header');
     if(!game) h+=parts.scale;
     if(!game) h+=parts.exp;                       // a game area saves with the button at the top

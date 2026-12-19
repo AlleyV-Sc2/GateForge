@@ -3,7 +3,6 @@
 function updateStatus(wx,wy){
   const m=state.map, parts=[];
   parts.push(m.pxW ? `<b>${m.pxW}×${m.pxH}</b> px` : `<b>${m.gridW}×${m.gridH}</b> ${t('u_tiles')}`);
-  parts.push(`${t('u_zoom')} <b>${(cam.zoom*100|0)}%</b>`);
   if(wx!=null){ const c=Math.floor(wx/TILE), r=Math.floor(wy/TILE); parts.push(`${t('u_cell')} <b>${c},${r}</b>`); }
   const o=obj(state.selObj);
   if(o){ const info=state.files.get(o.path), nm= info? info.name : (typeof POR2!=='undefined' && POR2.label(o)) || (typeof TOEE!=='undefined' && TOEE.label(o)) || '?'; parts.push(`${t('u_sel')} <b>${esc(nm)}</b> @ ${o.x},${o.y}`); }

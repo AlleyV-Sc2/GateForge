@@ -31,7 +31,7 @@ window.addEventListener('keydown', e=>{
         e.preventDefault(); return;
       }
       const st=mdlStates(md);
-      if(st.length<2){ toast('Este modelo solo tiene un estado'); e.preventDefault(); return; }
+      if(st.length<2){ toast(state.lang==='en'? 'This model has only one state' : 'Este modelo solo tiene un estado'); e.preventDefault(); return; }
       const cur=MDLSEQ.pick(md.seqs, o.seq); let k=st.indexOf(cur); if(k<0) k=0;
       k=(k+(e.key==='.'?1:-1)+st.length)%st.length;
       if(!e.repeat) pushUndo();

@@ -6,6 +6,7 @@
    Keys: alternatives split by «|», combinations by «+»; key names are translated (Shift → Mayús…). */
 const KEY_NAMES={ es:{Shift:'Mayús', Space:'Espacio', Del:'Supr', Enter:'Intro', Backspace:'Retroceso', Click:'Clic', DblClick:'Doble clic', Drag:'Arrastrar', Wheel:'Rueda', Arrows:'Flechas', Hold:'mantener', Corner:'esquina', Door:'puerta', Vertex:'vértice', Point:'punto', FirstPoint:'primer punto', Curb:'bordillo', Edge:'borde', PgUp:'Re Pág', PgDn:'Av Pág', Tile:'tile', Empty:'en un hueco', MidRight:'botón central o derecho', Title:'título' },
   en:{Shift:'Shift', Space:'Space', Del:'Delete', Enter:'Enter', Backspace:'Backspace', Click:'Click', DblClick:'Double-click', Drag:'Drag', Wheel:'Wheel', Arrows:'Arrow keys', Hold:'hold', Corner:'corner', Door:'door', Vertex:'vertex', Point:'point', FirstPoint:'first point', Curb:'curb', Edge:'edge', PgUp:'Page Up', PgDn:'Page Down', Tile:'tile', Empty:'on empty space', MidRight:'middle or right button', Title:'title' } };
+KEY_NAMES.es.Plus=KEY_NAMES.en.Plus='+'; KEY_NAMES.es.Minus=KEY_NAMES.en.Minus='−'; KEY_NAMES.es.Menu='menú'; KEY_NAMES.en.Menu='menu'; KEY_NAMES.es.RightClick='Clic derecho'; KEY_NAMES.en.RightClick='Right-click';
 const KEYS_NEW_FROM=1;   // GateForge version from which a shortcut gets the ✨ badge (the old Lionheart Map Editor tags were dropped)                                 // ✨ badge for shortcuts that arrived from this version on
 // [id, icon, es, en, [[keys, es, en, version?], …]]
 const KEY_SECTIONS=[
@@ -16,7 +17,16 @@ const KEY_SECTIONS=[
     ['Ctrl+Z','Deshacer','Undo'],
     ['Ctrl+Y','Rehacer','Redo'],
     ['Ctrl+C|Ctrl+X|Ctrl+V','Copiar / Cortar / Pegar','Copy / Cut / Paste'],
-    ['Ctrl+S','Guardar el mapa','Save the map'],
+    ['Ctrl+S','Guardar el mapa (en su archivo; la primera vez pregunta dónde)','Save the map (to its file; the first time it asks where)'],
+    ['Ctrl+Shift+S','Guardar como… (siempre pregunta dónde)','Save as… (always asks where)',8],
+    ['Ctrl+O','Abrir un mapa','Open a map',8],
+    ['Ctrl+Alt+N','Nuevo mapa','New map',8],
+    ['Ctrl+Plus|Ctrl+Minus','Acercar / alejar (de 5 % a 400 %)','Zoom in / out (5 % to 400 %)',8],
+    ['Ctrl+1','Tamaño real (100 %)','Actual size (100 %)',8],
+    ['Ctrl+0','Ajustar el mapa a la ventana','Fit the map to the window',8],
+    ["Ctrl+'",'Mostrar / ocultar la cuadrícula','Show / hide the grid',8],
+    ['Tab','Mostrar / ocultar los paneles laterales','Show / hide the side panels',8],
+    ['Arrows|Enter','En un menú: moverse / elegir (← → cambian de menú)','In a menu: move / choose (← → switch menus)',8],
     ['K|Shift+K','🧱 Pincel de bordillo (pasa a Terreno) / nueva capa de bordillo','🧱 Curb brush (goes to Terrain) / new curb layer',5],
     ['Esc','Cerrar esta ventana','Close this window'],
   ]],
@@ -25,6 +35,8 @@ const KEY_SECTIONS=[
     ['Ctrl+Click','Añadir / quitar de la selección','Add to / remove from the selection'],
     ['Shift+Drag','Elegir con un recuadro (con Ctrl, se añade)','Box select (with Ctrl, adds)'],
     ['Ctrl+A','Elegir todos los objetos visibles (con uno elegido)','Select every visible object (with one selected)'],
+    ['Ctrl+D','Duplicar lo elegido (no toca el portapapeles)','Duplicate the selection (leaves the clipboard alone)',8],
+    ['RightClick','Menú: cortar, copiar, pegar aquí, duplicar, borrar, voltear, alinear, zoom','Menu: cut, copy, paste here, duplicate, delete, flip, align, zoom',8],
     ['Drag','Mover lo elegido','Move the selection'],
     ['Drag(Empty)','Desplazar el lienzo y quitar la selección','Pan the canvas and clear the selection'],
     ['Arrows','Mover 8 px','Move 8 px'],

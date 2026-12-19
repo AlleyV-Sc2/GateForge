@@ -14,7 +14,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v7';
+  const VERSION='v8';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -218,14 +218,25 @@ const GFSTART=(()=>{
           <button class="gfs-sec" data-a="open">${ICON.folder}${t.openMap}</button>
           <button class="gfs-sec" data-a="area">${ICON.map}${t.openArea}</button>
           ${ieOk? '' : `<div class="gfs-need">${t.needIe} <button data-a="deps">${t.deps}</button>.</div>`}
-        </div></div></main>
+        </div><div id="gfsExtra"></div></div></main>
       <footer class="gfs-foot">
         <div><div class="gfs-games-h"><b>${t.games}</b><span>${t.loaded(n,GAMES.length)} · ${t.dest}: <span style="color:${S.target==='eet'?'#d6d0c3':'#ecc877'}">${SHORT[S.target]||'EET'}</span></span></div>
           <div class="gfs-chips">${GAMES.map(chip).join('')}<button class="gfs-depsbtn" data-a="deps">${ICON.sliders}${t.deps}</button></div></div>
         <div class="gfs-right"><div class="n">${t.footNote}</div><div class="v">${t.version}</div></div>
       </footer>
       ${S.open? deps() : ''}`;
+    if(typeof GFDOC!=='undefined') GFDOC.renderStart(S.el.querySelector('#gfsExtra'));
+    if(S.host && !S.host.hidden) S.host.innerHTML=deps();
   }
+  // the same drawer over the editor (Juegos ▸ Dependencias…, the ▾ of a game, the target in the menu bar)
+  function openDeps(){
+    if(visible()){ S.open=true; draw(); return; }
+    if(!S.host){ const h=document.createElement('div'); h.id='gfDepsHost'; h.hidden=true; document.body.appendChild(h); S.host=h;
+      h.addEventListener('click', onClick); h.addEventListener('change', onChange);
+      h.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeDeps(); e.stopPropagation(); } }); }
+    S.host.hidden=false; draw(); const x=S.host.querySelector('.gfs-x'); if(x) x.focus();
+  }
+  function closeDeps(){ if(S.host){ S.host.hidden=true; S.host.innerHTML=''; } if(typeof GFMENU!=='undefined') GFMENU.tick(); }
   function stText(g,s){ const t=T(); return s==='ok'? t.ok+g.detail() : s==='loading'? t.loading : s==='perm'? t.perm : s==='saved'? t.saved : t.none; }
   function deps(){
     const t=T(), F=S.scan&&S.scan.found;
@@ -255,13 +266,15 @@ const GFSTART=(()=>{
       </aside>`;
   }
   function onClick(e){
-    const b=e.target.closest('[data-a]'); if(!b || !S.el.contains(b)) return;
+    const b=e.target.closest('[data-a]'); if(!b || !(S.el.contains(b) || (S.host && S.host.contains(b)))) return;
     const a=b.dataset.a, id=b.dataset.g;
+    if(a==='close' && S.host && S.host.contains(b)){ closeDeps(); return; }
     if(a==='lang'){ setLang(b.dataset.l); return; }
     if(a==='deps'){ S.open=true; draw(); return; }
     if(a==='close'){ S.open=false; draw(); return; }
-    if(a==='new'){ hide(); const before=state.map; setTimeout(()=>{ $('btnNew').onclick(); if(state.map!==before) $('empty').style.display='none'; },30); return; }
-    if(a==='open'){ hide(); $('mapInput').click(); return; }
+    if(a==='new'){ if(typeof NEWMAP!=='undefined') NEWMAP.open(); else { hide(); $('btnNew').onclick(); } return; }   // the dialog shows over this screen; it goes when the map is made
+    if(a==='open'){ if(typeof GFDOC==='undefined'){ hide(); $('mapInput').click(); return; }
+      GFDOC.open().then(r=>{ if(r) hide(); }); return; }
     if(a==='area'){ if(!G('ie').loaded()){ S.open=true; draw(); const c=S.el.querySelector('[data-card="ie"]'); if(c) c.scrollIntoView({block:'center'}); return; } hide(); IEAREA.openDialog(); return; }
     if(a==='choose') return void choose(id);
     if(a==='permit') return void permit(id);
@@ -310,6 +323,6 @@ const GFSTART=(()=>{
     if(typeof MENUMUSIC!=='undefined') MENUMUSIC.sync();
   }
   function lang(){ draw(); backText(); }
-  return { start, show, hide, draw, lang, scan, sniff, filesOf, loadHandle, useFound, get visible(){ return visible(); }, get state(){ return S; }, GAMES, VERSION };
+  return { start, show, hide, draw, lang, choose, openDeps, closeDeps, scan, sniff, filesOf, loadHandle, useFound, get visible(){ return visible(); }, get state(){ return S; }, GAMES, VERSION };
 })();
 if(typeof document!=='undefined'){ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>GFSTART.start()); else GFSTART.start(); }

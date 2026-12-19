@@ -1,0 +1,162 @@
+/* ============================================================ GateForge v8: menu bar, grouped toolbar, game buttons, status bar, dialogs
+   (ui/menubar.js · ui/document.js · ui/view.js · ui/new_map.js) */
+
+/* ---------- menu bar ---------- */
+#menubar{display:flex;align-items:center;gap:2px;height:30px;padding:0 6px 0 4px;background:var(--bg);border-bottom:1px solid var(--line);flex:none;position:relative;z-index:60}
+.mb-logo{background:none;border:0;padding:0 10px 0 8px;height:30px;font:700 14px Cinzel,Georgia,serif;letter-spacing:.4px;color:var(--gold)}
+.mb-logo:hover{color:#fff3cf}
+.mb-menus{display:flex;align-items:center}
+.mb-m{background:none;border:0;border-radius:4px;height:24px;padding:0 9px;font-size:12.5px;color:var(--ink)}
+.mb-m:hover,.mb-m[aria-expanded="true"]{background:var(--panel2)}
+.mb-m[aria-expanded="true"]{color:var(--gold)}
+.mb-doc{display:flex;align-items:center;gap:7px;margin-left:12px;padding-left:12px;border-left:1px solid var(--line);min-width:0;font-size:12px;color:var(--muted);white-space:nowrap}
+.mb-name{color:var(--ink);overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+.mb-src{color:var(--muted)}
+.mb-dot{width:7px;height:7px;border-radius:50%;background:transparent;flex:none}
+.mb-doc.mod .mb-dot{background:var(--gold);box-shadow:0 0 0 2px rgba(232,181,75,.18)}
+.mb-target{background:none;border:1px solid var(--line);border-radius:999px;height:22px;padding:0 10px;font-size:11.5px;color:var(--muted)}
+.mb-target b{color:var(--ink);font-weight:600}
+.mb-target.warn b{color:var(--gold)}
+.mb-target:hover{border-color:var(--gold);color:var(--ink)}
+
+/* ---------- drop-down menus (menu bar and game buttons) ---------- */
+.gf-menu{position:fixed;z-index:9800;min-width:230px;max-width:360px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  box-shadow:0 14px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3);font-size:12.5px;color:var(--ink)}
+.gf-menu .mi{display:flex;align-items:center;gap:9px;width:100%;min-height:28px;padding:4px 10px 4px 8px;border:0;border-radius:5px;background:none;text-align:left;font-size:12.5px;color:var(--ink)}
+.gf-menu .mi:hover,.gf-menu .mi.kb{background:var(--panel2)}
+.gf-menu .mi:hover .k,.gf-menu .mi.kb .k{color:var(--ink)}
+.gf-menu .mi[disabled]{opacity:.42;cursor:default;background:none}
+.gf-menu .mi .ic{width:18px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.gf-menu .mi .ic img{width:18px;height:18px;object-fit:contain}
+.gf-menu .mi .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gf-menu .mi .k{margin-left:18px;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.gf-menu .mi .sub{color:var(--muted);font-size:11px;margin-left:6px}
+.gf-menu .mi .chk{width:14px;flex:none;color:var(--gold);text-align:center}
+.gf-menu .mi .arr{margin-left:auto;color:var(--muted)}
+.gf-menu .sep{height:1px;margin:5px 6px;background:var(--line)}
+.gf-menu .hd{display:flex;align-items:center;gap:10px;padding:7px 9px 8px;margin-bottom:3px;border-bottom:1px solid var(--line)}
+.gf-menu .hd img{width:30px;height:30px;flex:none}
+.gf-menu .hd .t{font-weight:600;font-size:13px}
+.gf-menu .hd .s{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:2px}
+.gf-menu .hd .s i{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--muted);flex:none}
+.gf-menu .hd .s.ok{color:var(--green)}
+.gf-menu .hd .s.ok i{background:var(--green);border-color:var(--green)}
+.gf-menu .grp{padding:6px 10px 3px;font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.gf-menu .none{padding:6px 10px;color:var(--muted);font-style:italic}
+
+/* ---------- toolbar: sections with a caption under each ---------- */
+#toolbar{gap:2px;padding:4px 6px 2px;row-gap:4px}
+.tb-sec{display:flex;flex-direction:column;align-items:center;border-right:1px solid var(--line);padding:0 5px}
+.tb-sec[data-sec="help"]{border-right:none;border-left:1px solid var(--line)}
+.tb-sec .tb-group{border-right:none;padding:0}
+.tb-cap{font-size:9.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);line-height:1;padding:3px 0 1px;white-space:nowrap;opacity:.85}
+.tb-sep{width:1px;height:22px;background:var(--line);margin:0 3px;opacity:.7}
+/* modes: a segmented control with labels (labels hide on narrow windows) */
+.tb-modes{gap:0!important}
+.tb-modes .mode-btn{border-width:1px;border-radius:0;margin-left:-1px;gap:6px}
+.tb-modes .mode-btn:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.tb-modes .mode-btn:last-child{border-radius:0 6px 6px 0}
+.tb-modes .mode-btn[data-active="1"]{position:relative;z-index:1}
+.mode-area[data-active="1"]{background:#3a2a44;border-color:var(--purple);box-shadow:0 0 0 1px var(--purple) inset}
+.tb-lab{font-size:12px;padding-right:4px}
+@media (max-width:1500px){ .tb-lab{display:none} }
+/* games: the game's own icon, a dot when it is loaded, and a ▾ with its options */
+.tb-games{gap:4px!important}
+.tb-game{display:flex;align-items:stretch}
+.tb-game .gm{position:relative;border-radius:5px 0 0 5px;padding:3px 4px!important;min-width:36px}
+.tb-game .gmi{width:26px;height:26px;display:block;object-fit:contain;filter:saturate(.75) brightness(.9);transition:filter .12s}
+.tb-game .gm:hover .gmi,.tb-game.on .gmi{filter:none}
+.tb-game .gdot{position:absolute;right:2px;bottom:2px;width:8px;height:8px;border-radius:50%;background:#55606d;border:1.5px solid var(--panel2)}
+.tb-game.on .gdot{background:var(--green)}
+.tb-game.busy .gdot{background:var(--gold);animation:gdot 1s ease-in-out infinite}
+@keyframes gdot{50%{opacity:.35}}
+.tb-caret{width:15px;border:1px solid var(--line);border-left:0;border-radius:0 5px 5px 0;background:var(--panel2);color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0}
+.tb-caret:hover,.tb-caret[aria-expanded="true"]{background:#2c333c;color:var(--ink)}
+
+/* ---------- status bar ---------- */
+#statusbar{display:flex;align-items:center;gap:14px;height:26px;padding:0 6px 0 10px;background:var(--panel);border-top:1px solid var(--line);flex:none;font-size:11.5px;color:var(--muted);min-width:0}
+#statusbar #status{position:static;background:none;border:0;padding:0;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;pointer-events:auto}
+#modeHint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:var(--muted);opacity:.85}
+.vc{display:flex;align-items:center;gap:2px;flex:none}
+.vc-b,.vc-z{height:20px;min-width:22px;padding:0 4px;border:1px solid transparent;border-radius:4px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.vc-b:hover,.vc-z:hover{background:var(--panel2);color:var(--ink);border-color:var(--line)}
+.vc-b[aria-pressed="true"]{color:var(--gold)}
+.vc-z{min-width:48px;font:600 11px ui-monospace,Consolas,monospace;color:var(--ink)}
+.vc-sep{width:1px;height:14px;background:var(--line);margin:0 4px}
+
+/* panels hidden (Tab) */
+#body.panels-off{grid-template-columns:0 1fr 0!important}
+#body.panels-off>#sidebar,#body.panels-off>#rightbar{visibility:hidden;overflow:hidden;border:0}
+
+/* ---------- dialogs: new map ---------- */
+.gf-dlg-bg{position:fixed;inset:0;z-index:10200;background:rgba(5,6,9,.55);display:flex;align-items:center;justify-content:center}
+.gf-dlg{width:min(520px,94vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 24px 70px rgba(0,0,0,.55);color:var(--ink);font-size:13px}
+.gf-dlg h2{font:700 19px Cinzel,Georgia,serif;color:var(--gold);margin:0;padding:18px 20px 4px}
+.gf-dlg .p{padding:0 20px;color:var(--muted);font-size:12.5px;line-height:1.5}
+.gf-dlg .body{padding:14px 20px 4px;display:flex;flex-direction:column;gap:14px}
+.gf-dlg label.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+.gf-dlg input[type=text],.gf-dlg input[type=number]{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:13px}
+.gf-dlg input:focus{outline:none;border-color:var(--gold)}
+.gf-dlg .row{display:flex;align-items:flex-end;gap:10px}
+.gf-dlg .row .x{padding-bottom:8px;color:var(--muted)}
+.gf-dlg .row input[type=number]{width:96px}
+.gf-dlg .chips{display:flex;flex-wrap:wrap;gap:6px}
+.gf-dlg .chip{height:28px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);font-size:12px;color:var(--ink)}
+.gf-dlg .chip small{color:var(--muted);margin-left:5px}
+.gf-dlg .chip:hover{border-color:var(--gold)}
+.gf-dlg .chip[aria-pressed="true"]{border-color:var(--gold);background:rgba(232,181,75,.12);color:var(--gold)}
+.gf-dlg .sz{font-size:12px;color:var(--muted)}
+.gf-dlg .sz b{color:var(--ink);font-weight:600}
+.gf-dlg .sz.warn b{color:var(--gold)}
+.gf-dlg .acts{display:flex;justify-content:flex-end;gap:8px;padding:16px 20px 18px}
+.gf-dlg .btn{height:34px;padding:0 16px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);font-size:13px;color:var(--ink)}
+.gf-dlg .btn:hover{border-color:#56606c}
+.gf-dlg .btn.pri{background:var(--gold);border-color:var(--gold);color:#1b1408;font-weight:600}
+.gf-dlg .btn.pri:hover{filter:brightness(1.08)}
+
+/* ---------- dependencies drawer opened from the editor ---------- */
+#gfDepsHost{position:fixed;inset:0;z-index:9900;color:#e6e1d6;font-family:Inter,'Segoe UI',system-ui,-apple-system,sans-serif}
+#gfDepsHost[hidden]{display:none}
+#gfDepsHost button{font-family:inherit}
+
+/* ---------- start screen: recent maps and recovery (ui/document.js) ---------- */
+.gfs-recent{margin-top:14px;display:flex;flex-direction:column;gap:2px;max-width:460px}
+.gfs-recent .h{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a39c8e;margin:0 0 4px 2px}
+.gfs-recent .r{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border:0;border-radius:6px;background:none;color:#e6e1d6;font-size:13px;text-align:left;cursor:pointer}
+.gfs-recent .r:hover{background:rgba(255,255,255,.06)}
+.gfs-recent .r .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gfs-recent .r .w{color:#8f897c;font-size:11.5px;white-space:nowrap}
+.gfs-recent .r svg{flex:none;color:#ecc877;opacity:.8}
+.gfs-recover{display:flex;align-items:center;gap:10px;margin-top:16px;padding:9px 12px;max-width:460px;border:1px solid rgba(236,200,119,.35);border-radius:8px;background:rgba(236,200,119,.08);font-size:13px;color:#ece6d9}
+.gfs-recover .t{flex:1;min-width:0}
+.gfs-recover .t small{display:block;color:#a39c8e;font-size:11.5px;margin-top:1px}
+.gfs-recover button{height:28px;padding:0 12px;border-radius:6px;border:1px solid rgba(236,200,119,.5);background:transparent;color:#ecc877;font-size:12.5px;cursor:pointer}
+.gfs-recover button.pri{background:#ecc877;color:#1b1408;border-color:#ecc877;font-weight:600}
+.gfs-recover button:hover{filter:brightness(1.1)}
+
+/* ---------- toasts: bottom centre, over the status bar (they covered the toolbar) ---------- */
+#toast{position:fixed;top:auto;bottom:36px;z-index:9850;box-shadow:0 8px 26px rgba(0,0,0,.4);max-width:min(720px,90vw);text-align:center}
+body.gfs-on #toast{z-index:10250}
+
+/* ---------- area window: the «Área» block looks like the cards under it ---------- */
+.aw-body .legacy details.tp{border:none;padding:0}
+.aw-body .legacy details.tp>summary{font-size:14px;font-weight:600;text-transform:none;letter-spacing:0;color:#dfe4ea;padding:0 0 6px}
+.aw-body .legacy .tp-row,.aw-body .iex-card .tp-row{font-size:13px;margin:9px 0;gap:10px}
+.aw-body .legacy .tp-row>span:first-child,.aw-body .iex-card .tp-row>span:first-child{width:130px;flex:none}
+.aw-body .legacy .ar-in,.aw-body .legacy .tp-row input[type=number],.aw-body .legacy .tp-row select{font-size:13.5px;padding:6px 9px;min-height:32px;border-radius:6px}
+.aw-body .legacy .ar-flags{gap:8px 14px;margin:10px 0}
+.aw-body .legacy .ar-chk{font-size:13px;gap:8px}
+.aw-body .legacy .tp-note{font-size:12px}
+
+/* ---------- plain text boxes in windows: one look (classes such as .iex-in still win) ---------- */
+:where(.modal,.gf-dlg) :where(input[type=text],input[type=search],input:not([type])){background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 10px;min-height:30px;font-size:13px}
+:where(.modal,.gf-dlg) :where(input[type=text],input[type=search],input:not([type])):focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,181,75,.18)}
+
+/* ---------- narrow windows: what is also in the menus leaves the toolbar first, so it stays one row ---------- */
+@media (max-width:1340px){ .tb-sec[data-sec="help"]{display:none} }
+@media (max-width:1160px){ .tb-sec[data-sec="obj"]{display:none} }
+@media (max-width:1020px){ .tb-cap{display:none} .tb-sec[data-sec="tools"]{display:none} }
+
+/* toolbar buttons that can't do anything right now (still clickable) */
+.tb-btn.off img.bgi{opacity:.32;filter:grayscale(1)}
+.tb-btn.off:hover img.bgi{filter:grayscale(1)}

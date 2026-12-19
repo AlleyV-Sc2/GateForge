@@ -20,7 +20,7 @@ function placeObject(key, wx, wy){
   if(isMdlKey(key)){
     ensureMdl(key).then(e=>{
       const mc=e && mdlMergedCanvas(key,null);
-      if(!mc){ toast('Ese MDL16 no tiene capas de imagen',true); return; }
+      if(!mc){ toast(state.lang==='en'? 'That MDL16 has no image layers' : 'Ese MDL16 no tiene capas de imagen',true); return; }
       const iw=mc._mw, ih=mc._mh;                                   // logical box = main frame of the default sequence
       const o={id:state.map.nextId++,path:key,x:Math.round(wx-iw/2),y:Math.round(wy-ih/2),w:iw,h:ih,visible:true,groupId:null};
       state.map.objects.push(o); selectObject(o.id); renderObjList(); markDirty(); renderMinimap();

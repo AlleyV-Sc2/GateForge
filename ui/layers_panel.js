@@ -91,10 +91,10 @@ function makeGroupRow(g, objs){
   eye.title='Mostrar / ocultar carpeta'; eye.onclick=ev=>{ ev.stopPropagation(); toggleGroupVis(g.id); };
   const ico=document.createElement('span'); ico.textContent='📁'; ico.style.flex='none';
   const name=document.createElement('span'); name.className='gname'; name.textContent=g.name;
-  name.title='Doble clic para renombrar'; name.ondblclick=ev=>{ ev.stopPropagation(); editGroupName(name,g); };
-  const del=document.createElement('button'); del.className='del'; del.textContent='🗑'; del.title='Quitar carpeta (conserva las imágenes)';
+  name.title= state.lang==='en'? 'Double-click to rename' : 'Doble clic para renombrar'; name.ondblclick=ev=>{ ev.stopPropagation(); editGroupName(name,g); };
+  const del=document.createElement('button'); del.className='del'; del.textContent='🗑'; del.title= state.lang==='en'? 'Remove the folder (keeps its objects)' : 'Quitar la carpeta (conserva sus objetos)';
   del.onclick=ev=>{ ev.stopPropagation(); deleteGroup(g.id); };
-  const nuke=document.createElement('button'); nuke.className='del'; nuke.textContent='❌'; nuke.title='Eliminar carpeta Y su contenido';
+  const nuke=document.createElement('button'); nuke.className='del'; nuke.textContent='❌'; nuke.title= state.lang==='en'? 'Delete the folder AND what is in it' : 'Eliminar la carpeta Y lo que tiene dentro';
   nuke.onclick=ev=>{ ev.stopPropagation();
     const n=state.map.objects.filter(o=>o.groupId===g.id).length;
     if(confirm(`¿Eliminar la carpeta «${g.name}» y sus ${n} imágenes?`)) deleteGroupWithContents(g.id); };
