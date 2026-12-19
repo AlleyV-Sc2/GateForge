@@ -1,5 +1,9 @@
 # Changelog — GateForge
 
+## v6.3 — Menu music
+- Music under the start screen, low (15 % by default, slider up to 40 %), fading in and out: **♪** at the bottom right picks your own copy of the theme (mp3, ogg, wav, flac — e.g. Icewind Dale's: its parts `themea`…`themed` from the game's `music/theme/`, exported to WAV with NearInfinity, or the soundtrack). Several files play one after another and loop. Kept in this browser; 🔊 / 🔇 mutes it (remembered); **…** changes it.
+- It plays only on the start screen and stops when a map opens. Browsers let sound start only after a click or a key, so it may wait for the first one. No game music is shipped with GateForge.
+
 ## v6.2 — PST creatures follow PoR2 Map Studio's BG table
 - Directions as AlleyV's PoR2 Map Studio («BAM set BG»): each in-between BG direction repeats the one before it — S S SW SW W W NW NW N (before: S SW SW W W W NW NW N).
 - Checked against the same tool: **G14 is the two-animation file** — «get hit» in cycles 27-35 and «die» in 36-44 — plus the lying pose in 45-53; G15 is the lying pose (one frame, the last of «die»); G13 «get hit».
