@@ -4,7 +4,10 @@
    (INI F000… with [monster_planescape]: stand=dstdhum… → DSTDHUMB.BAM …) become the same 13 BAMs
    of type 7000 «split_bams=1» (Test Your Mettle!'s system), at BG size («Escala BG», 0.67 as maps).
      · directions: PST draws 5 (S, SW, W, NW, N) for most actions and 9 for walk / run; BG wants 9
-       (S, SSW, SW, WSW, W, WNW, NW, NNW, N): the in-between ones take the closest PST one;
+       (S, SSW, SW, WSW, W, WNW, NW, NNW, N): each in-between one repeats the one before it
+       (S S SW SW W W NW NW N), as AlleyV's PoR2 Map Studio does (BG_CYCLE_DIRS);
+     · G14 = «get hit» (27-35) + «die» (36-44), the two-animation file, and the dead pose (last frame
+       of «die») in G15 / G14 45-53 — the same table as PoR2 Map Studio's «BAM set BG»;
      · PST's colour 0 = transparent; the shadow is the pure black colour of the palette: index 1 in the
        D… creatures (as in BG), another one in the pre-rendered C… ones (251 in the Abishai) → BG's 1;
      · PALETTE. PST's recolourable creatures («clown=1») keep 32-shade placeholder gradients at the
@@ -213,7 +216,7 @@ const PSTCRE=(()=>{
   }
 
   /* ---------------------------------------------------------------- frames for CREBAM */
-  const DIR5=[0,1,1,2,2,2,3,3,4];
+  const DIR5=[0,0,1,1,2,2,3,3,4];                              // = PoR2 Map Studio's BG_CYCLE_DIRS
   const cycFor=(B,d)=>{ const n=B.cycles.length; if(n>=9) return d; if(n===5) return DIR5[d]; if(n<=1) return 0; return Math.round(d*(n-1)/8); };
   // colour of PST index i of BAM B as the BG creature shows it (placeholders take their range's gradient)
   function colourOf(src, B, i){

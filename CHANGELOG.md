@@ -1,5 +1,9 @@
 # Changelog — GateForge
 
+## v6.2 — PST creatures follow PoR2 Map Studio's BG table
+- Directions as AlleyV's PoR2 Map Studio («BAM set BG»): each in-between BG direction repeats the one before it — S S SW SW W W NW NW N (before: S SW SW W W W NW NW N).
+- Checked against the same tool: **G14 is the two-animation file** — «get hit» in cycles 27-35 and «die» in 36-44 — plus the lying pose in 45-53; G15 is the lying pose (one frame, the last of «die»); G13 «get hit».
+
 ## v6.1 — PST creatures: shadow and position checked
 - The shadow of PST's pre-rendered creatures (C…: Abishai…) is a pure black colour of their palette, not index 1 as in the D… ones: it now becomes BG's see-through shadow (index 1) instead of a solid black stain.
 - Checked: the BAM centre (the cross, at the creature's feet) stays where PST has it, scaled — 3,888 frames of four creatures (townsman, Abishai, Nameless One), every action and direction: the body keeps its place around the cross within 1 px (up to 3 px on thin tips such as a raised weapon).
