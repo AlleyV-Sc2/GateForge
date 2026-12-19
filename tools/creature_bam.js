@@ -21,7 +21,10 @@
          override — loose files with a fixed <ID>.INI, to try it at once.
      · the INI carries the sounds (attack, damage, die, battle cry, selection, fall, steps).
    Frames are drawn like the game draws the model (sequence + chained parts), reduced to BG size
-   with the same «Escala BG» used for maps; a missing action borrows the closest one. */
+   with the same «Escala BG» used for maps; a missing action borrows the closest one.
+   Planescape: Torment creatures come in as sources too (tools/pst_creature.js): their 5 / 9 directions,
+   their INI values and sounds, and a BG2 EE palette — fixed colours, or BG's recolourable ranges
+   (false_color=1) with the CRE colours that look like PST's. */
 const CREBAM = (()=>{
   const en=()=>state.lang==='en', T=(es,e)=>en()? e : es;
   const ACTS=[
@@ -52,16 +55,22 @@ const CREBAM = (()=>{
   // ---------- state
   const S={ srcs:[], assign:{}, res:'LH#C1', id:'7FA0', scale:null, south:0, sense:1, shadow:true, translucent:false, ee:false,
     ellipse:16, space:3, move:9, blood:47, act:'stand', dir:0, play:true, tick:0, dirHandle:null,
-    mode:'mod', folder:'', symbol:'', title:'', bamc:true, snd:{fall:'fal_02b'} };
+    mode:'mod', folder:'', symbol:'', title:'', bamc:true, snd:{fall:'fal_02b'},
+    fc:false, palRev:0, walkStep:2, pstSel:'', pstList:null, moveSet:false };
   const folderOf=()=> S.folder || (S.srcs[0]? S.srcs[0].name : S.res).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,24) || 'criatura';
   const symbolOf=()=> S.symbol || ('LH_'+folderOf()).toUpperCase();
   const cache=new Map();                    // built BAM frames, by clip|rot|frame|settings
-  const keyOf=()=>[S.scale,S.shadow?1:0,S.ee?1:0].join('/');
+  const keyOf=()=>[S.scale,S.shadow?1:0,S.ee?1:0,fcOn()?'fc'+S.palRev:'rgb'+S.palRev,S.walkStep].join('/');
+  // Planescape sources: BG false colours only when every source is PST (their frames carry palette indices)
+  const pstSrc=()=>S.srcs.find(s=>s.kind==='pst')||null;
+  const fcOn=()=> !!(S.fc && S.srcs.length && S.srcs.every(s=>s.kind==='pst'));
+  function chooser(){ const src=pstSrc(); if(!src) return null; if(!src._ch || src._chRev!==S.palRev){ src._ch=PSTCRE.chooser(src); src._chRev=S.palRev; } return src._ch; }
 
   // ---------- sources → clips
   function clips(){
     const out=[];
     S.srcs.forEach((src,si)=>{
+      if(src.kind==='pst'){ out.push(...PSTCRE.clips(src, si, {walkStep:S.walkStep})); return; }
       if(src.kind==='img'){ out.push({key:si+':img', name:src.name, src, nRot:1, n:src.frames.length,
         frame:(rot,fi,which)=> which==='shadow'? null : src.frames[Math.min(fi,src.frames.length-1)]}); return; }
       src.seqs.forEach((q,qi)=>{ if(q.isShadow || q.editorOnly || !q.frames.length) return;
@@ -73,6 +82,8 @@ const CREBAM = (()=>{
   }
   const clipBy=k=>clips().find(c=>c.key===k)||null;
   function autoAssign(){
+    const ps=S.srcs.findIndex(s=>s.kind==='pst');
+    if(ps>=0){ S.assign=PSTCRE.autoAssign(S.srcs[ps], ps); return; }
     const L=clips(), used=new Set(), A={};
     for(const [k,re] of PAT){
       const hits=L.filter(c=>!used.has(c.key) && re.test(c.name.split(' · ').pop()));
@@ -92,7 +103,7 @@ const CREBAM = (()=>{
     return null;
   }
   // rotation of the model shown for IE direction d (0 = S … 8 = N, through the west)
-  function rotFor(c, d){ if(c.nRot<=1) return 0; const r=Math.round(S.south + S.sense*d*c.nRot/16); return ((r%c.nRot)+c.nRot)%c.nRot; }
+  function rotFor(c, d){ if(c.fixedDir) return d; if(c.nRot<=1) return 0; const r=Math.round(S.south + S.sense*d*c.nRot/16); return ((r%c.nRot)+c.nRot)%c.nRot; }
 
   // ---------- one BAM frame: object + shadow, reduced to BG size, cropped; cx/cy = the creature's feet
   function scaledDraw(ctx, src, dx, dy, dw, dh){
@@ -105,7 +116,8 @@ const CREBAM = (()=>{
   const BLANK={w:1,h:1,cx:0,cy:0,rgba:new Uint8ClampedArray(4),shadow:null,blank:true};
   function bamFrame(c, rot, fi){
     const s=scale(), ck=c.key+'|'+rot+'|'+fi+'|'+keyOf(); if(cache.has(ck)) return cache.get(ck);
-    const o=c.frame(rot,fi,'obj'), sh=S.shadow? c.frame(rot,fi,'shadow') : null;
+    const fc=fcOn() && c.src && c.src.kind==='pst';
+    const o=c.frame(rot,fi,'obj'), sh=S.shadow? c.frame(rot,fi,'shadow') : null, lb= fc && o ? c.frame(rot,fi,'label') : null;
     let F=BLANK;
     if(o || sh){
       const P=[o,sh].filter(Boolean); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -113,15 +125,26 @@ const CREBAM = (()=>{
       const X0=Math.floor(x0*s), Y0=Math.floor(y0*s), W=Math.max(1,Math.ceil(x1*s)-X0), H=Math.max(1,Math.ceil(y1*s)-Y0);
       const lay=p=>{ const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d',{willReadFrequently:true});
         if(p) scaledDraw(x, p.canvas, p.minX*s-X0, p.minY*s-Y0, p.canvas.width*s, p.canvas.height*s); return x.getImageData(0,0,W,H).data; };
-      const od=lay(o), sd=sh? lay(sh) : null, cut=S.ee? 1 : 128;
+      // the BG colour range of each pixel (nearest pixel of the PST frame: ranges must not blend)
+      const layN=p=>{ const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d',{willReadFrequently:true});
+        x.imageSmoothingEnabled=false; x.drawImage(p.canvas, p.minX*s-X0, p.minY*s-Y0, p.canvas.width*s, p.canvas.height*s); return x.getImageData(0,0,W,H).data; };
+      const od=lay(o), sd=sh? lay(sh) : null, ld=lb? layN(lb) : null, cut=(S.ee && !fc)? 1 : 128;
       let bx0=W,by0=H,bx1=-1,by1=-1; const mask=new Uint8Array(W*H);
       for(let j=0;j<W*H;j++){ const a=od[j*4+3]; const solid=a>=cut; if(!solid && sd && sd[j*4+3]>=64) mask[j]=1;
         if(solid||mask[j]){ const x=j%W, y=(j/W)|0; if(x<bx0)bx0=x; if(x>bx1)bx1=x; if(y<by0)by0=y; if(y>by1)by1=y; } }
       if(bx1>=0){
         const w=bx1-bx0+1, h=by1-by0+1, rgba=new Uint8ClampedArray(w*h*4), m=new Uint8Array(w*h);
         for(let y=0;y<h;y++){ rgba.set(od.subarray(((by0+y)*W+bx0)*4, ((by0+y)*W+bx0+w)*4), y*w*4); m.set(mask.subarray((by0+y)*W+bx0,(by0+y)*W+bx0+w), y*w); }
-        if(!S.ee) for(let j=0;j<w*h;j++){ if(rgba[j*4+3]<128) rgba[j*4+3]=0; else rgba[j*4+3]=255; }
+        if(!S.ee || fc) for(let j=0;j<w*h;j++){ if(rgba[j*4+3]<128) rgba[j*4+3]=0; else rgba[j*4+3]=255; }
         F={w, h, cx:-X0-bx0, cy:-Y0-by0, rgba, shadow:S.shadow? m : null};
+        if(fc){ // BG false colour: range + shade (or a mix at the edges); the preview shows the CRE's starting colours
+          const ch=chooser(), idx=new Uint8Array(w*h);
+          const lab=(x,y)=>{ for(let r=0;r<=2;r++) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){ const X=bx0+x+dx, Y=by0+y+dy; if(X<0||Y<0||X>=W||Y>=H) continue; const v=ld[(Y*W+X)*4]; if(v) return v-1; } return -1; };
+          for(let j=0;j<w*h;j++){
+            if(!rgba[j*4+3]){ idx[j]= m[j]&&S.shadow ? 1 : 0; continue; }
+            const x=j%w, y=(j/w)|0, i=ch.pick(lab(x,y), [rgba[j*4],rgba[j*4+1],rgba[j*4+2]]), c=ch.P[i];
+            idx[j]=i; rgba[j*4]=c[0]; rgba[j*4+1]=c[1]; rgba[j*4+2]=c[2]; }
+          F.idx=idx; }
       }
     }
     cache.set(ck,F); return F;
@@ -147,7 +170,8 @@ const CREBAM = (()=>{
       for(const a of ACTS) for(const [f,c0] of a.at){ if(f!==fn) continue;
         for(let d=0; d<9; d++){ const fr=actFrames(a.k,d); if(!fr.length) continue;
           cycles[c0+d]=fr.map(F=>{ if(!index.has(F)){ index.set(F,frames.length); frames.push(F); } return index.get(F); }); } }
-      const r=BAMIE.write(frames,{cycles, shadow:true, eeAlpha:S.ee});
+      const r= fcOn() ? BAMIE.write(frames,{cycles, palette:PSTCRE.paletteBytes(chooser().P)})
+        : BAMIE.write(frames,{cycles, shadow:true, eeAlpha:S.ee});
       out.push({name:RES+fn+'.BAM', data:r.bytes, frames:frames.length, colors:r.colors});
     }
     if(S.mode==='mod'){
@@ -169,10 +193,11 @@ const CREBAM = (()=>{
   const sndList=k=>String(S.snd[k]||'').split(/[\s,;]+/).map(x=>x.replace(/\.wav$/i,'').replace(/[^A-Za-z0-9_#\-]/g,'').slice(0,8)).filter(Boolean);
   function ini(){
     const walk=sndList('walk_sound')[0];
-    const lines=[`// ${S.res} ${S.title||folderOf()} — GateForge (criatura convertida desde Lionheart)`,'',
-      '[general]','animation_type=7000',`move_scale=${S.move}`,`ellipse=${S.ellipse}`,`color_blood=${S.blood}`,'color_chunks=255','sound_freq=9',`personal_space=${S.space}`,'cast_frame=4','light_source=0']
+    const ps=pstSrc();
+    const lines=[`// ${S.res} ${S.title||folderOf()} — GateForge (criatura convertida desde ${ps?'Planescape: Torment, '+ps.id:'Lionheart'})`,'',
+      '[general]','animation_type=7000',`move_scale=${S.move}`,`ellipse=${S.ellipse}`,`color_blood=${S.blood}`,'color_chunks=255','sound_freq=9',`personal_space=${S.space}`,`cast_frame=${ps? PSTCRE.general(ps,scale(),S.walkStep).cast : 4}`,'light_source=0']
       .concat(walk? ['walk_sound='+walk] : []).concat(['',
-      '[monster]','can_lie_down=1','detected_by_infravision=1','false_color=0','path_smooth=1',`resref=${S.res}`,'split_bams=1']).concat(S.translucent?['translucent=1']:[]).concat(['',
+      '[monster]','can_lie_down=1','detected_by_infravision=1',`false_color=${fcOn()?1:0}`,'path_smooth=1',`resref=${S.res}`,'split_bams=1']).concat(S.translucent?['translucent=1']:[]).concat(['',
       '[sounds]']);
     const atk=sndList('attack');
     for(const k of ['attack','awake','cast','conjure','damage','die','head_turn','ready','shoot','twitch','walk','attack_slash','attack_backslash','attack_jab','emerge','hide','sleep','battle_cry','selection','fall']){
@@ -215,8 +240,8 @@ const CREBAM = (()=>{
   function readmeMod(){
     const F=folderOf(), Y=symbolOf();
     return `${S.title||F} — criatura para BG2 EE y EET (tipo 7000 [monster], split_bams=1)
-Escala: ${Math.round(scale()*100)} % del tamaño de Lionheart. Recurso de las BAM: ${S.res}.
-
+Escala: ${Math.round(scale()*100)} % del tamaño de ${pstSrc()?'Planescape: Torment':'Lionheart'}. Recurso de las BAM: ${S.res}.
+${colourNote()}
 ARCHIVOS (colócalos en tu mod como en Test Your Mettle!)
 ${F}/                         → %MOD_FOLDER%/creatures/animations/${F}/
    ${S.res}G1.BAM … ${S.res}G26.BAM   las 13 animaciones (tabla G)
@@ -230,6 +255,18 @@ QUÉ HACE AL INSTALAR
 3. Copia 7xxx.ini como <ranura>.ini y añade «${Y}» a ANIMATE.IDS.
 4. Deja el número en slot_${F}: ponlo en tus .CRE con WRITE_LONG 0x28 slot_${F}.
 `.replace(/\n/g,'\r\n');
+  }
+  // the CRE colours of a false-colour creature (BG2: 0x2C metal … 0x32 hair), and where the PST files come from
+  function colourNote(){
+    const ps=pstSrc(); if(!ps) return '';
+    let t=`Origen: Planescape: Torment EE, animación ${ps.id} (${ps.name}). Sonidos: nombres de WAV de PST (cópialos a tu mod).\n`;
+    if(!fcOn()) return t+'Colores fijos (false_color=0): se ve como en PST; el CRE no cambia sus colores.\n';
+    const C=PSTCRE.creColours(ps);
+    t+='Colores elegibles (false_color=1): BG2 pinta la criatura con los 7 colores del CRE. Para que se vea como en PST:\n';
+    for(const c of C) t+=`  0x${c.cre.toString(16).toUpperCase()} ${c.es.padEnd(11)} = ${c.no!=null? c.no : '(elige)'}${c.used?'':'   (sin uso)'}\n`;
+    const w=C.filter(c=>c.no!=null).map(c=>`WRITE_BYTE 0x${c.cre.toString(16)} ${c.no}`).join(' ');
+    if(w) t+=`  WeiDU, en tu .CRE:  ${w}\n`;
+    return t;
   }
   function tpa(){
     return [`// ${S.res}: animación de criatura 0x${S.id} (GateForge)`,
@@ -249,8 +286,8 @@ QUÉ HACE AL INSTALAR
   }
   function readme(){
     return `${S.res} — criatura para BG1/BG2 EE y EET (animación 0x${S.id}, tipo 7000 [monster], split_bams=1)
-Escala: ${Math.round(scale()*100)} % del tamaño de Lionheart.
-
+Escala: ${Math.round(scale()*100)} % del tamaño de ${pstSrc()?'Planescape: Torment':'Lionheart'}.
+${colourNote()}
 ARCHIVOS
 ${S.res}G1.BAM … ${S.res}G15.BAM y ${S.res}G2.BAM … ${S.res}G26.BAM   las 13 animaciones (tabla G)
 ${S.id}.INI   datos de la animación (lo lee el juego EE)
@@ -291,9 +328,60 @@ PROBAR RÁPIDO
       document.body.appendChild(m);
       const close=()=>{ m.classList.remove('show'); clearInterval(timer); timer=null; };
       m.querySelector('#cbClose').onclick=close; m.addEventListener('click',e=>{ if(e.target===m) close(); }); }
-    box=m.querySelector('#cbBody'); m.classList.add('show'); S.scale=null; scale(); draw();
+    box=m.querySelector('#cbBody'); m.classList.add('show'); if(!pstSrc()) S.scale=null; scale(); draw(); pstRefresh();
     clearInterval(timer); timer=setInterval(()=>{ if(!S.play || !m.classList.contains('show')) return; S.tick++; paintView(); },1000/12);
   }
+  /* ---------- Planescape: Torment (tools/pst_creature.js) */
+  function pstRow(){
+    if(typeof PSTCRE==='undefined') return '';
+    const L=S.pstList||[];
+    return `<div class="cb-pst"><b>🌀 Planescape: Torment</b>
+      ${PSTRES.loaded ? (L.length? `<select class="iex-in" id="cbPstSel">${L.map(a=>`<option value="${a.id}" ${S.pstSel===a.id?'selected':''}>${esc(a.id)} · ${esc(a.name)}${a.clown?' 🎨':''}</option>`).join('')}</select>
+          <button class="iex-btn" id="cbPstAdd">${T('Usar esta criatura','Use this creature')}</button>` : `<span class="cb-note">${S.pstList? T('No hay animaciones de criaturas (INI F000…)','No creature animations (INI F000…)') : '⏳'}</span>`)
+        : `<button class="iex-btn" id="cbPstLoad">📁 ${T('Cargar PST (carpeta del juego o la exportada)…','Load PST (game folder or the exported one)…')}</button>`}
+      ${pstSrc()? `<label class="iex-check" title="${T('PST anda con 16 frames por paso; BG, con unos 8: así la velocidad del INI cuadra con los pies','PST walks with 16 frames per step, BG with about 8: this way the INI speed matches the feet')}"><input type="checkbox" id="cbPstStep" ${S.walkStep===2?'checked':''}> ${T('Andar / correr: 1 de cada 2 frames (ritmo de BG)','Walk / run: 1 frame in 2 (BG pace)')}</label>`:''}
+    </div>`;
+  }
+  const sw=c=>`<i class="cb-sw" style="background:rgb(${c[0]},${c[1]},${c[2]})"></i>`;
+  function palCard(){
+    const ps=pstSrc(); if(!ps) return '';
+    const R=PSTCRE.RANGES, nm=r=>en()? R[r].en : R[r].es;
+    const gName=g=> g.kind==='ph' ? T('Degradado de PST','PST gradient')+' «'+PSTCRE.PHNAME[g.mask][en()?1:0]+'»' : T('Colores fijos','Fixed colours')+' '+(ps.groups.filter(x=>x.kind==='fixed').indexOf(g)+1);
+    const used=[...new Set(ps.groups.map(g=>g.range))].sort((a,b)=>a-b);
+    return `<details class="iex-card plain cb-pal" open><summary>🎨 ${T('Paleta BG2 EE','BG2 EE palette')}</summary>
+      <div class="iex-row"><label>${T('Colores','Colours')}</label><div class="iex-val"><select class="iex-in" id="cbFc">
+        <option value="0" ${!S.fc?'selected':''}>${T('Fijos: como en PST (false_color=0)','Fixed: as in PST (false_color=0)')}</option>
+        <option value="1" ${S.fc?'selected':''}>${T('Elegibles: se cambian en el CRE (false_color=1)','Selectable: changed in the CRE (false_color=1)')}</option></select></div></div>
+      <table class="cb-grp"><thead><tr><th>${T('Colores de PST','PST colours')}</th><th>${T('Píxeles','Pixels')}</th><th>${T('Rango de BG','BG range')}</th></tr></thead><tbody>
+      ${ps.groups.map(g=>`<tr><td>${g.sw.map(sw).join('')} ${esc(gName(g))}</td><td class="mono">${g.n}</td>
+        <td><select class="iex-in" data-cbgrp="${g.id}">${R.map((x,r)=>`<option value="${r}" ${g.range===r?'selected':''}>${esc(nm(r))}</option>`).join('')}</select></td></tr>`).join('')}
+      </tbody></table>
+      <table class="cb-grp"><thead><tr><th>${T('Rango','Range')}</th><th>${T('Color con que empieza','Starting colour')}</th><th>${T('Nº en el CRE','CRE no.')}</th></tr></thead><tbody>
+      ${used.map(r=>`<tr><td>${esc(nm(r))} <span class="mono cb-note">0x${R[r].cre.toString(16).toUpperCase()}</span></td><td>${ps.grad[r].map(sw).join('')}</td>
+        <td>${ps.gradsBG? `<input class="iex-in num" type="number" min="0" max="255" data-cbgrad="${r}" value="${ps.gradNo[r]??''}">` : '<span class="cb-note">—</span>'}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="cb-note">${S.fc ? T('BG2 pinta toda la criatura con los 7 colores del CRE: cada grupo de colores de PST va a un rango. Los números son los colores del CRE que más se parecen a PST (van en el LEEME).','BG2 paints the whole creature with the 7 CRE colours: each group of PST colours goes to one range. The numbers are the CRE colours closest to PST (they go in the README).')
+        : T('Con colores fijos la criatura se ve como en PST; los degradados de PST se pintan con el color de su rango.','With fixed colours the creature looks as in PST; PST gradients are painted with their range colour.')}
+        ${ps.gradsBG? '' : ' '+T('Carga el juego BG (🏰) para elegir los colores por número (RANGES12.BMP).','Load the BG game (🏰) to pick the colours by number (RANGES12.BMP).')}</div>
+    </details>`;
+  }
+  async function pstRefresh(){ if(typeof PSTCRE==='undefined' || !PSTRES.loaded) return; S.pstList=await PSTCRE.list(); if(!S.pstSel && S.pstList[0]) S.pstSel=S.pstList[0].id; draw(); }
+  async function addPst(id){
+    try{
+      toast('🌀 '+T('Leyendo ','Reading ')+id+'…');
+      const src=await PSTCRE.load(id); if(await PSTCRE.fitGrads(src)) {}
+      S.srcs=[src];                                                  // a PST creature replaces what was loaded
+      const sc=(typeof PSTIMP!=='undefined'? +PSTIMP.opts().scale : 0.67)||0.67; S.scale=sc;
+      const g=PSTCRE.general(src, sc, S.walkStep); Object.assign(S,{ellipse:g.ellipse, space:g.space, blood:g.blood, move:g.move, moveSet:false});
+      S.title=src.name; S.folder=('pst_'+src.name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,24);
+      S.symbol=('PST_'+src.name).toUpperCase().normalize('NFD').replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,32);
+      S.res=('P'+src.id).toUpperCase().slice(0,5); S.fc=!!src.clown; S.palRev++; S.pstSel=src.id;
+      S.snd={...S.snd, ...PSTCRE.sounds(src)};
+      cache.clear(); autoAssign(); draw();
+      if(src.missing.length) toast('⚠ '+T('Faltan: ','Missing: ')+src.missing.join(', '),true);
+    }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); }
+  }
+  const moveAuto=()=>{ const ps=pstSrc(); if(ps && !S.moveSet) S.move=PSTCRE.general(ps, scale(), S.walkStep).move; };
   function draw(){
     if(!box) return;
     const L=clips(), c0=resolve(S.act), nRotMax=Math.max(1,...L.map(c=>c.nRot));
@@ -303,11 +391,13 @@ PROBAR RÁPIDO
     <div class="iex cb">
       <div class="cb-left">
         <div id="cbDrop" class="cb-drop">${T('Suelta aquí el modelo de la criatura (.mdl16) o sus imágenes (.png) — o haz clic','Drop the creature model (.mdl16) or its pictures (.png) here — or click')}<input type="file" id="cbFile" multiple accept=".mdl16,.frm16,.png,.bmp,.gif,.webp" style="display:none"></div>
-        ${S.srcs.length?`<div class="cb-srcs">${S.srcs.map((s,i)=>`<span class="cb-src">${s.kind==='img'?'🖼':'🧊'} ${esc(s.name)} <button class="iex-btn mini" data-cbdel="${i}" title="${T('Quitar','Remove')}">✕</button></span>`).join('')}</div>`:''}
-        <table class="cb-acts"><thead><tr><th>${T('Acción','Action')}</th><th>${T('Archivo · ciclos','File · cycles')}</th><th>${T('Animación de Lionheart','Lionheart animation')}</th></tr></thead><tbody>
+        ${S.srcs.length?`<div class="cb-srcs">${S.srcs.map((s,i)=>`<span class="cb-src">${s.kind==='img'?'🖼':s.kind==='pst'?'🌀':'🧊'} ${esc(s.name)} <button class="iex-btn mini" data-cbdel="${i}" title="${T('Quitar','Remove')}">✕</button></span>`).join('')}</div>`:''}
+        ${pstRow()}
+        <table class="cb-acts"><thead><tr><th>${T('Acción','Action')}</th><th>${T('Archivo · ciclos','File · cycles')}</th><th>${pstSrc()? T('Animación de PST','PST animation') : T('Animación de Lionheart','Lionheart animation')}</th></tr></thead><tbody>
         ${ACTS.map(a=>`<tr data-cbact="${a.k}" class="${S.act===a.k?'on':''}"><td><b>${en()?a.en:a.es}</b></td><td class="mono">${a.at.map(([f,c])=>`${f} ${c}-${c+8}`).join(' · ')}</td>
           <td><select class="iex-in" data-cbsel="${a.k}">${opt(a.k)}</select></td></tr>`).join('')}
         </tbody></table>
+        ${palCard()}
         <details class="iex-card plain cb-snd" ${S.sndOpen?'open':''}><summary>🔊 ${T('Sonidos del INI (WAV, sin .wav, separados por comas)','INI sounds (WAV names, no .wav, comma separated)')}</summary>
           <div class="cb-sndgrid">${SOUNDS.map(([k,es,e])=>`<label>${en()?e:es}</label><input class="iex-in mono" data-cbsnd="${k}" value="${esc(S.snd[k]||'')}" spellcheck="false">`).join('')}</div>
         </details>
@@ -319,7 +409,7 @@ PROBAR RÁPIDO
           <div class="cb-viewbar"><button class="iex-btn" id="cbPlay">${S.play?'⏸':'▶'}</button><span>${esc(en()?ACTS.find(a=>a.k===S.act).en:ACTS.find(a=>a.k===S.act).es)} · ${DIRS[S.dir][en()?1:0]}${c0? ` · ${T('rotación','rotation')} ${rotFor(c0.clip,S.dir)+1}/${c0.clip.nRot}`:''}</span><span class="cb-note">${T('al lado: tu personaje de BG','next to it: your BG character')}</span></div></div>
         <div class="cb-dirs">${DIRS.map((d,i)=>`<button class="cb-dir ${S.dir===i?'on':''}" data-cbdir="${i}"><canvas width="64" height="72" data-cbthumb="${i}"></canvas><span>${d[en()?1:0]}</span></button>`).join('')}</div>
         <div class="iex-card plain">
-          <div class="iex-row"><label>${T('Rotación que mira al sur','Rotation facing south')}</label><div class="iex-val iex-pt"><select class="iex-in" id="cbSouth">${[...Array(nRotMax).keys()].map(i=>`<option value="${i}" ${S.south===i?'selected':''}>${i+1}</option>`).join('')}</select>
+          <div class="iex-row" ${S.srcs.length&&S.srcs.every(x=>x.kind==='pst')?'style="display:none"':''}><label>${T('Rotación que mira al sur','Rotation facing south')}</label><div class="iex-val iex-pt"><select class="iex-in" id="cbSouth">${[...Array(nRotMax).keys()].map(i=>`<option value="${i}" ${S.south===i?'selected':''}>${i+1}</option>`).join('')}</select>
             <select class="iex-in" id="cbSense"><option value="1" ${S.sense===1?'selected':''}>${T('gira hacia el oeste','turns west')}</option><option value="-1" ${S.sense===-1?'selected':''}>${T('gira hacia el este','turns east')}</option></select></div></div>
           <div class="iex-row"><label>${T('Escala (como el mapa)','Scale (as the map)')}</label><div class="iex-val iex-pt"><input type="range" id="cbScale" min="10" max="150" value="${Math.round(scale()*100)}" style="flex:1"><input class="iex-in num" id="cbScaleN" type="number" min="5" max="200" value="${Math.round(scale()*100)}" style="max-width:80px"><span>%</span></div></div>
           <div class="iex-row"><label>${T('Instalación','Install')}</label><div class="iex-val"><select class="iex-in" id="cbMode">
@@ -330,7 +420,7 @@ PROBAR RÁPIDO
             : `<div class="iex-row"><label>${T('ID de la animación','Animation ID')}</label><div class="iex-val iex-pt"><span>0x</span><input class="iex-in mono" id="cbId" maxlength="4" value="${esc(S.id)}" spellcheck="false"><span class="cb-note">${T('7F00-7FFF suele estar libre','7F00-7FFF is usually free')}</span></div></div>`}
           <div class="iex-row"><label>${T('Nombre (comentario del INI)','Name (INI comment)')}</label><div class="iex-val"><input class="iex-in" id="cbTitle" value="${esc(S.title)}" placeholder="${T('p. ej. Ogro de Lionheart','e.g. Lionheart ogre')}"></div></div>
           <div class="iex-row"><label>${T('Elipse · espacio · velocidad · sangre','Ellipse · space · speed · blood')}</label><div class="iex-val iex-pt">
-            <input class="iex-in num" type="number" id="cbEll" min="4" max="96" value="${S.ellipse}" title="ellipse"><input class="iex-in num" type="number" id="cbSpace" min="1" max="20" value="${S.space}" title="personal_space"><input class="iex-in num" type="number" id="cbMove" min="1" max="30" value="${S.move}" title="move_scale"><input class="iex-in num" type="number" id="cbBlood" min="0" max="255" value="${S.blood}" title="color_blood"></div></div>
+            <input class="iex-in num" type="number" id="cbEll" min="4" max="96" value="${S.ellipse}" title="ellipse"><input class="iex-in num" type="number" id="cbSpace" min="1" max="20" value="${S.space}" title="personal_space"><input class="iex-in num" type="number" id="cbMove" min="1" max="30" step="0.1" value="${S.move}" title="move_scale"><input class="iex-in num" type="number" id="cbBlood" min="0" max="255" value="${S.blood}" title="color_blood"></div></div>
           <div class="iex-flags">
             <label class="iex-check"><input type="checkbox" id="cbShadow" ${S.shadow?'checked':''}> ${T('Sombra (color 1, como en BG)','Shadow (colour 1, as in BG)')}</label>
             <label class="iex-check"><input type="checkbox" id="cbTrans" ${S.translucent?'checked':''}> ${T('Translúcida (fantasmas)','Translucent (ghosts)')}</label>
@@ -351,7 +441,7 @@ PROBAR RÁPIDO
     box.querySelectorAll('[data-cbdir]').forEach(b=>b.onclick=()=>{ S.dir=+b.dataset.cbdir; S.tick=0; draw(); });
     on('#cbPlay','onclick',()=>{ S.play=!S.play; draw(); });
     on('#cbSouth','onchange',e=>{ S.south=+e.target.value; draw(); }); on('#cbSense','onchange',e=>{ S.sense=+e.target.value; draw(); });
-    const setScale=v=>{ S.scale=Math.max(5,Math.min(200,+v||100))/100; cache.clear(); };
+    const setScale=v=>{ S.scale=Math.max(5,Math.min(200,+v||100))/100; cache.clear(); moveAuto(); };
     on('#cbScale','oninput',e=>{ setScale(e.target.value); q('#cbScaleN').value=Math.round(S.scale*100); paintAll(); }); on('#cbScale','onchange',()=>draw());
     on('#cbScaleN','onchange',e=>{ setScale(e.target.value); draw(); });
     on('#cbRes','onchange',e=>{ const v=String(e.target.value).toUpperCase().replace(/[^A-Z0-9_#]/g,'').slice(0,5); if(v.length) S.res=v; draw(); });
@@ -364,11 +454,21 @@ PROBAR RÁPIDO
     box.querySelectorAll('[data-cbsnd]').forEach(i=>i.onchange=()=>{ S.snd[i.dataset.cbsnd]=i.value.trim(); });
     on('#cbId','onchange',e=>{ const v=String(e.target.value).toUpperCase().replace(/[^0-9A-F]/g,'').slice(0,4); if(v.length===4) S.id=v; else toast(T('El ID son 4 cifras hexadecimales (p. ej. 7FA0)','The ID is 4 hex digits (e.g. 7FA0)'),true); draw(); });
     const num=(s,k,a,b)=>on(s,'onchange',e=>{ S[k]=Math.max(a,Math.min(b,Math.round(+e.target.value||0))); });
-    num('#cbEll','ellipse',4,96); num('#cbSpace','space',1,20); num('#cbMove','move',1,30); num('#cbBlood','blood',0,255);
+    num('#cbEll','ellipse',4,96); num('#cbSpace','space',1,20); num('#cbBlood','blood',0,255);
+    on('#cbMove','onchange',e=>{ S.move=Math.max(1,Math.min(30,Math.round((+e.target.value||0)*10)/10)); S.moveSet=true; });
     on('#cbShadow','onchange',e=>{ S.shadow=e.target.checked; cache.clear(); paintAll(); }); on('#cbTrans','onchange',e=>{ S.translucent=e.target.checked; });
     on('#cbEE','onchange',e=>{ S.ee=e.target.checked; cache.clear(); paintAll(); });
     on('#cbDir','onclick',async()=>{ if(!S.dirHandle){ try{ S.dirHandle=await window.showDirectoryPicker({id:'gf-creature', mode:'readwrite'}); }catch(_e){ return; } draw(); } save(true); });
     on('#cbZip','onclick',()=>save(false));
+    // Planescape
+    on('#cbPstLoad','onclick',()=>{ if(typeof PSTIMP!=='undefined') PSTIMP.pickFolder(()=>pstRefresh()); });
+    on('#cbPstSel','onchange',e=>{ S.pstSel=e.target.value; });
+    on('#cbPstAdd','onclick',()=>{ const v=q('#cbPstSel'); if(v) addPst(v.value); });
+    on('#cbPstStep','onchange',e=>{ S.walkStep=e.target.checked?2:1; moveAuto(); cache.clear(); draw(); });
+    on('#cbFc','onchange',e=>{ S.fc=e.target.value==='1'; S.palRev++; cache.clear(); draw(); });
+    box.querySelectorAll('[data-cbgrp]').forEach(sel=>sel.onchange=async()=>{ const ps=pstSrc(); if(!ps) return; const g=ps.groups[+sel.dataset.cbgrp]; g.range=+sel.value;
+      PSTCRE.autoGrads(ps); await PSTCRE.fitGrads(ps); S.palRev++; cache.clear(); draw(); });
+    box.querySelectorAll('[data-cbgrad]').forEach(inp=>inp.onchange=async()=>{ const ps=pstSrc(); if(!ps) return; if(await PSTCRE.setGrad(ps, +inp.dataset.cbgrad, Math.round(+inp.value))){ S.palRev++; cache.clear(); draw(); } });
     paintAll();
   }
   // a BAM frame as the game shows it (shadow = dark see-through)
@@ -438,6 +538,6 @@ PROBAR RÁPIDO
     for(const f of files){ const i=f.name.lastIndexOf('/'), d=await dirOf(i<0?'':f.name.slice(0,i));
       await IESAVEUI.writeToDir(d, [{name:f.name.slice(i+1), data:f.data}]); }
   }
-  return { open, addFiles, build, resolve, rotFor, clips, ACTS, FILES, get S(){ return S; }, draw, folderOf, symbolOf };
+  return { open, addFiles, addPst, pstRefresh, build, resolve, rotFor, clips, ACTS, FILES, get S(){ return S; }, draw, folderOf, symbolOf, save, colourNote, ini };
 })();
 { const b=document.getElementById('btnCreBam'); if(b) b.onclick=()=>CREBAM.open(); }

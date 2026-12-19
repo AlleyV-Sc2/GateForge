@@ -48,6 +48,8 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
 - Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
 - **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
+- **Planescape: Torment (v6)**: 🌀 loads PST:EE (game folder or NearInfinity export) apart from the BG game; its areas open as new maps (PST tiles, kept by reference) and export at BG size with «Escala BG» 0.67: TIS, WED, ARE, MOS, SR/HT/LM, doors (tiles, polygons, outlines, blocked cells), walls, exits (destination cleared), entrances, info points with PST's texts, containers, notes, sounds and area animations (their BAMs scaled); creatures, items and scripts only if asked.
+- **PST creatures → BG2 EE (v6)**: 🐉 Creature → BAM lists PST's creature animations and turns one into Test Your Mettle!'s 13 split BAMs at the same scale (5 → 9 directions, BG walk pace, INI values and sounds), with a BG2 palette: fixed colours, or BG's recolourable ranges + mixes (false_color=1) with PST's colour groups assigned to metal / minor / major / skin / leather / armor / hair and the CRE colours that look like PST.
 - **The Temple of Elemental Evil maps (v2)**: the temple button reads the game's `.dat` archives where they are; pick one of its 118 maps, mark a part of its picture and open it as a new map (ground drawn 1:1 from the game's JPEG squares, kept by reference); **⚙️ Automatic** makes the search map from the game's walking tiles and floor materials and the walls from its clipping meshes, with baselines on the floor line.
 - **ToEE water, loose scenery and model list (v4)**: the water of rivers, ponds, moats and swamps is drawn into the ground (with its transparency, hidden under bridges and docks); signs and other loose meshes come in as objects; Objects → 🏛 ToEE lists the game's trees, chests, barrels, doors… to drag onto any map, **R / Shift+R** turn them.
 - **ToEE objects (v3)**: the trees, furniture, doors, chests… the game draws in 3D come in with the map as movable objects, drawn with the game's camera where they stand and covered by the walls in front; Automatic makes them block walking and gives the tall ones walls.
@@ -141,10 +143,13 @@ toee/             The Temple of Elemental Evil: toee_dat.js (Troika .dat archive
                   toee_auto.js (search map, walls) · toee_fields.js (object fields) ·
                   toee_models.js (objects, prototypes, SKM/MDF/TGA, 3D drawing) ·
                   toee.js (folder, dialog, ground layer «toeeground», objects, Automatic)
+pst/              Planescape: Torment: pst.js (PST folder, area list, area → new map at BG
+                  scale, door data, PST BAMs scaled on export)
 tools/            MDL16 tools, disk save, shift adjuster, extractor,
                   recolor, resize/move, BAM exporter, creature_bam.js (creature
-                  → 13 split BAMs + INI) · a7_anim_slots.js (Argent77's slot
-                  finder for WeiDU, public domain)
+                  → 13 split BAMs + INI) · pst_creature.js (PST creature source,
+                  colour groups, BG2 false-colour palette) · a7_anim_slots.js
+                  (Argent77's slot finder for WeiDU, public domain)
 ```
 
 See `CHANGELOG.md` for version history.

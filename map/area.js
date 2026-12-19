@@ -826,14 +826,19 @@ const AREA = (()=>{
       // same writer as the game areas (ie/ie_save.js), everything moved to the BG scale
       const R=IEAREA.recs(), opts=a.doorOpts||{};
       const toBG=(k,o)=>{ const c=JSON.parse(JSON.stringify(o)); for(const f of ['x','y','dx','dy','useX','useY','launchX','launchY','p1x','p1y','p2x','p2y']) if(c[f]!=null) c[f]=cl(c[f]);
-        if(c.pts) c.pts=c.pts.map(cl); delete c.box; if(k==='ambients' && c.radius) c.radius=Math.max(1,Math.round(c.radius*d.s)); return c; };
+        if(c.pts) c.pts=c.pts.map(cl); delete c.box; if(k==='ambients' && c.radius) c.radius=Math.max(1,Math.round(c.radius*d.s));
+        if(k==='anims' && c.height) c.height=Math.round(c.height*d.s); return c; };
+      // Planescape: Torment areas (pst/pst.js): the PST BAMs of their animations go along, at BG scale and with new names
+      const pstB= a.pst && typeof PSTIMP!=='undefined' && R.anims.length ? await PSTIMP.exportBams(R.anims, d.s, RES, p=>prog('ar_s_anim',p)) : null;
+      if(pstB) for(const f of pstB.files) files.push({name:dir+f.name, data:f.data});
+      const animBG=o=>{ const c=toBG('anims',o); if(pstB && pstB.rename[String(o.bam||'').toUpperCase()]) c.bam=pstB.rename[String(o.bam).toUpperCase()]; return c; };
       const doorsRec=DOORS.map((c,i)=>{ const D=DS[i], cells=D.cells, O={...(opts[c.o.id]||{})}; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(let k=0;k<cells.length;k+=2){ x0=Math.min(x0,cells[k]); x1=Math.max(x1,cells[k]); y0=Math.min(y0,cells[k+1]); y1=Math.max(y1,cells[k+1]); }
         const Rc=D.closed.rect, mx=cells.length? (x0+x1+1)*8 : cl(Rc.x+Rc.w/2), top=cells.length? y0*12 : cl(D.closed.base)-12, bot=cells.length? (y1+1)*12 : cl(D.closed.base), fl=O.flags||0; delete O.flags;
         return { cursor:30, ...O, name:(O.name||('Door'+String(i+1).padStart(2,'0'))).slice(0,32), id:wedDoors[i].name, flags:((fl&~1)|(c.startOpen?1:0))>>>0, open:D.open.outline.map(cl), closed:D.closed.outline.map(cl), impOpen:[], impClosed:cells,
           launchX:mx, launchY:Math.round((top+bot)/2), p1x:mx, p1y:Math.min(d.Hp-1,bot+18), p2x:mx, p2y:Math.max(0,top-18) }; });
       const ieOut={ header:{...R.header}, songs:R.songs, rest:R.rest, variables:R.variables, tiled:[], explored:'',
         actors:R.actors.map(o=>toBG('actors',o)), triggers:R.triggers.map(o=>toBG('triggers',o)), infos:R.infos.map(o=>toBG('infos',o)), containers:R.containers.map(o=>toBG('containers',o)),
-        doors:doorsRec, anims:[...R.anims.map(o=>toBG('anims',o)), ...AN.anims], ambients:R.ambients.map(o=>toBG('ambients',o)), spawns:R.spawns.map(o=>toBG('spawns',o)),
+        doors:doorsRec, anims:[...R.anims.map(animBG), ...AN.anims], ambients:R.ambients.map(o=>toBG('ambients',o)), spawns:R.spawns.map(o=>toBG('spawns',o)),
         notes:R.notes.map(o=>toBG('notes',o)), traps:R.traps.map(o=>toBG('traps',o)) };
       const areaOut={ flags:a.flags, rain:a.rain, snow:a.snow, lightning:a.lightning, script:a.script, songDay:a.songDay, songNight:a.songNight,
         travel:a.travel.filter(r=>r.pts.length>=6).map(r=>({name:r.name, pts:r.pts.map(cl), dest:r.dest, entrance:r.entrance, _ie: r._ie? toBG('travel',r._ie) : null})),
@@ -893,13 +898,26 @@ LAM ~GF_${RES}~
     }
     return out;
   }
+  // areas opened from Planescape: Torment (pst/pst.js): what came along and what is left to do
+  function pstNote(a){
+    const R=a.recs||{}, lost=(a.travel||[]).filter(t=>!t.dest && t.pstDest);
+    return `
+
+DE PLANESCAPE: TORMENT (${a.pst.res})
+· Puertas: ${(a.pst.doors||[]).length}, con sus tiles abiertos y cerrados, polígonos y casillas bloqueadas.
+· Animaciones del área: sus BAM de PST van en area/ a escala BG, con nombres nuevos.
+· Salidas sin destino (AR0xxx de PST también son áreas de BG2): ${lost.length? lost.map(t=>t.name+' → '+t.pstDest).join(', ') : 'ninguna'}.
+  Pon el área de tu mod en cada una (modo Área → Salidas).
+· Textos de PST (puntos de información, notas, cerraduras): van como textos nuevos en tra/.
+${(R.actors||[]).length?'· Criaturas: apuntan a CRE de PST; tu mod tiene que traerlas convertidas.\n':''}${(R.ambients||[]).length?'· Sonidos: usan los nombres de WAV de PST; cópialos a tu mod (desde el PST del jugador).\n':''}· Los archivos de PST no se reparten: si publicas el mod, cópialos desde el PST del jugador al instalar.`;
+  }
   function readme(a,RES,mod,d,AN){
     const nA=AN? AN.anims.length : 0, nB=AN? AN.bams.length : 0;
     const N=a.flags.night;
     return `${mod} — área ${RES} (${d.Wp}×${d.Hp} px, ${d.tw}×${d.th} tiles)
 Creada con GateForge.${d.s!==1?`
-Escala BG: ${Math.round(d.s*100)} % del mapa de Lionheart (${mapPxW()}×${mapPxH()} px). Muros, salidas,
-entradas y mapas de búsqueda, altura y luz van ya a esa escala.`:''}
+Escala BG: ${Math.round(d.s*100)} % del mapa de ${a.pst?'Planescape: Torment':'Lionheart'} (${mapPxW()}×${mapPxH()} px). Muros, salidas,
+entradas y mapas de búsqueda, altura y luz van ya a esa escala.`:''}${a.pst?pstNote(a):''}
 
 INSTALAR
 1. Copia la carpeta «${mod}» dentro de la carpeta del juego (BG2EE / EET / BGEE).

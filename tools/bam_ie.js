@@ -82,9 +82,12 @@ const BAMIE = {
   // --- BAM V1 assembly (order: header · frames · cycles · palette · FLT · data) ---
   // opts.cycles = [[frame index, …], …] (default: one cycle with every frame);
   // opts.shadow = keep palette index 1 for the creature shadow (frames carry a .shadow mask)
+  // opts.palette = a fixed palette (1024 bytes B,G,R,A) for frames that already carry .idx (BG false-colour
+  // creatures: tools/pst_creature.js) — no quantization then
   write(frames, opts){
     opts=opts||{};
-    const q=this.quantize(frames, !!opts.eeAlpha, opts.shadow?2:1);
+    const q= opts.palette ? {palette:opts.palette, mapFrame:f=> f.idx || new Uint8Array(f.w*f.h), colors:256}
+      : this.quantize(frames, !!opts.eeAlpha, opts.shadow?2:1);
     const N=frames.length, cyc=opts.cycles||[frames.map((_,i)=>i)], NC=cyc.length, FL=cyc.reduce((n,c)=>n+c.length,0);
     if(NC>255) throw new Error('BAM: más de 255 ciclos');
     const packed=frames.map(f=>{

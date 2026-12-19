@@ -313,7 +313,7 @@ const AREAWIN=(()=>{
     on('awFromLH',()=>AREA.fromLH());
     on('awDoorTiles',()=>{ AREA.setTool('tile'); toast(T('🧩 Elige los tiles de la puerta con la herramienta G y pulsa «Puerta nueva» en el panel de tiles.','🧩 Select the door tiles with the G tool and press «New door» in the tiles panel.')); });
     // Lionheart doors (new areas): the list picks the door whose options are shown
-    W.querySelectorAll('[data-doorpick]').forEach(r=>r.onclick=ev=>{ if(ev.target.closest('input,a,button')) return; a().doorPick=+r.dataset.doorpick; AREA.renderPanel(); });
+    W.querySelectorAll('[data-doorpick]').forEach(r=>r.onclick=ev=>{ if(ev.target.closest('input,a,button')) return; { const v=r.dataset.doorpick; a().doorPick= /^\d+$/.test(v)? +v : v; } AREA.renderPanel(); });
     on('awLDoorGo',()=>{ const c=selLDoor(); if(c) IEAREA.center([c.o.x+c.o.w/2, c.o.y+c.o.h/2]); });
     on('awLDoorFlip',()=>{ const c=selLDoor(); if(!c) return; if(typeof window.pushUndo==='function') window.pushUndo(); ARDOOR.switchTo(c.o, c.startOpen? c.closed : c.open); renderMinimap(); AREA.renderPanel(); markDirty(); });
   }

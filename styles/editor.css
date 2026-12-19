@@ -301,6 +301,11 @@ details.tp[open]>summary::before{content:"▾ "}
 .iea-row:hover{background:#1d232b}
 .iea-row b{font-family:ui-monospace,monospace;color:var(--gold);width:70px;flex:none}
 .iea-row span{color:#c8cfd8}
+.pst-opts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#12161c;font-size:12.5px}
+.pst-opt{display:flex;gap:6px;align-items:center;cursor:pointer;color:#c8cfd8}
+.pst-row{align-items:center}
+.pst-th{width:96px;height:64px;flex:none;display:flex;align-items:center;justify-content:center;background:#0a0c10;border-radius:4px;overflow:hidden}
+.pst-th canvas{display:block;max-width:96px;max-height:64px}
 .iea-kinds{display:grid;grid-template-columns:1fr;gap:1px;margin:6px 0}
 .iea-kinds i{color:var(--muted);font-style:normal;margin-left:auto}
 .iea-kinds .ar-chk{display:flex;gap:5px;align-items:center}
@@ -674,3 +679,11 @@ img.bgi.inl{display:inline-block;width:24px;height:24px;vertical-align:-6px;marg
 
 .aw-tiles{border-color:var(--gold)}
 .aw-ct-x{float:right;margin-top:-4px}
+
+/* Creature → BAM: Planescape: Torment source and BG2 palette */
+.cb-pst{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#12161c}
+.cb-pst select{max-width:320px}
+.cb-pal table.cb-grp{width:100%;border-collapse:collapse;margin:6px 0;font-size:12px}
+.cb-pal table.cb-grp th{text-align:left;color:#8b95a1;font-weight:500;padding:3px 4px}
+.cb-pal table.cb-grp td{padding:3px 4px;border-top:1px solid #222831;vertical-align:middle}
+.cb-sw{display:inline-block;width:12px;height:14px;margin-right:1px;border-radius:2px;vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}

@@ -23,6 +23,7 @@
       <button class="tb-btn icon" id="btnZax" data-i18n-title="z_btn_title" title="Importar .zax"><img class="bgi" src="assets/icons/zax.png" alt="📜" draggable="false"></button>
       <button class="tb-btn icon" id="btnPor2" data-i18n-title="b_por2" title="Pool of Radiance: montar mapas con sus salas"><img class="bgi" src="assets/icons/por2.png" alt="🏰" draggable="false"></button>
       <button class="tb-btn icon" id="btnToee" data-i18n-title="b_toee" title="The Temple of Elemental Evil: áreas con sus mapas"><img class="bgi" src="assets/icons/toee.png" alt="🏛" draggable="false"></button>
+      <button class="tb-btn icon" id="btnPst" data-i18n-title="b_pst" title="Planescape: Torment: abrir sus áreas a escala BG"><img class="bgi" src="assets/icons/pst.png" alt="🌀" draggable="false"></button>
       <button class="tb-btn icon" id="btnSave" data-i18n-title="b_save" title="Guardar"><img class="bgi" src="assets/icons/save.png" alt="💾" draggable="false"></button>
       <button class="tb-btn icon" id="btnExport" data-i18n-title="b_export" title="Exportar PNG"><img class="bgi" src="assets/icons/export.png" alt="🖼️" draggable="false"></button>
       <button class="tb-btn icon" id="btnExportArea" data-i18n-title="b_exportArea" title="Exportar área IE"><img class="bgi" src="assets/icons/exportArea.png" alt="📦" draggable="false"></button>
@@ -312,6 +313,7 @@
 <input type="file" id="zaxInput" accept=".zax,.txt" class="hidden">
 <input type="file" id="por2Input" webkitdirectory directory multiple class="hidden">
 <input type="file" id="toeeInput" webkitdirectory directory multiple class="hidden">
+<input type="file" id="pstInput" webkitdirectory directory multiple class="hidden">
 <input type="file" id="brushFileInput" accept=".png,.jpg,.jpeg,.webp,.gif,.abr" multiple class="hidden">
 
 
@@ -375,6 +377,7 @@
 <script src="tools/bam_ie.js"></script>
 <script src="tools/a7_anim_slots.js"></script>
 <script src="tools/creature_bam.js"></script>
+<script src="tools/pst_creature.js"></script>
 <script src="por2/por2_formats.js"></script>
 <script src="por2/por2_auto.js"></script>
 <script src="por2/por2_objects.js"></script>
@@ -385,5 +388,6 @@
 <script src="toee/toee_fields.js"></script>
 <script src="toee/toee_models.js"></script>
 <script src="toee/toee.js"></script>
+<script src="pst/pst.js"></script>
 </body>
 </html>

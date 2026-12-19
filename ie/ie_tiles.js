@@ -5,10 +5,12 @@
    water/lava overlays under the cells that let them show through. Doors show their open or closed
    tiles like the engine: state = open ? !closedIndex : closedIndex → 1 = secondary tile. */
 const IETILES = (()=>{
+  // where a layer's files come from: the BG game (IERES) or Planescape: Torment (PSTRES, L.src='pst')
+  const resOf=L=> L && L.src==='pst' && typeof PSTRES!=='undefined' ? PSTRES : IERES;
   /* ---------- tilesets: tile i → {page,x,y}; pages → canvas (made on first use) */
-  function tileset(name, tisBytes){
+  function tileset(name, tisBytes, R){
     const T=IEF.parseTis(tisBytes);
-    const ts={ name, n:T.n, pvrz:T.pvrz, pages:new Map(), loading:new Map() };
+    const ts={ name, n:T.n, pvrz:T.pvrz, pages:new Map(), loading:new Map(), R:R||IERES };
     if(T.pvrz){ ts.loc=i=>{ const t=T.tile(i); return t.page<0? null : t; }; }
     else { ts.loc=i=> i<T.n ? {page:(i>>8), x:(i&15)*64, y:((i>>4)&15)*64} : null;
       ts.palPage=p=>{ const cv=document.createElement('canvas'); cv.width=cv.height=1024; const c=cv.getContext('2d'), im=c.createImageData(1024,1024), d=im.data;
@@ -25,7 +27,7 @@ const IETILES = (()=>{
       let cv=null;
       try{
         if(ts.palPage) cv=ts.palPage(p);
-        else { const b=await IERES.get(IEF.pvrzName(ts.name,p),'PVRZ');
+        else { const b=await ts.R.get(IEF.pvrzName(ts.name,p),'PVRZ');
           if(b){ const P=await IEF.parsePvrz(b); cv=document.createElement('canvas'); cv.width=P.w; cv.height=P.h;
             const c=cv.getContext('2d'), im=c.createImageData(P.w,P.h); im.data.set(P.rgba); c.putImageData(im,0,0); } }
       }catch(e){ console.warn('IE page',ts.name,p,e); }
@@ -36,11 +38,11 @@ const IETILES = (()=>{
 
   // decoded tilesets are shared between maps (same game folder): the last few stay in memory
   const CACHE=new Map(); const KEEP=3;
-  async function cachedTileset(name){
-    const key=IERES.gen+'|'+name; let ts=CACHE.get(key);
+  async function cachedTileset(name, R){
+    R=R||IERES; const key=(R===IERES?'':'pst')+R.gen+'|'+name; let ts=CACHE.get(key);
     if(ts){ CACHE.delete(key); CACHE.set(key,ts); return ts; }
-    const b=await IERES.get(name,'TIS'); if(!b) return null;
-    ts=tileset(name,b); CACHE.set(key,ts);
+    const b=await R.get(name,'TIS'); if(!b) return null;
+    ts=tileset(name,b,R); CACHE.set(key,ts);
     let big=0; for(const k of [...CACHE.keys()].reverse()){ const t=CACHE.get(k); if(t.n>64 && ++big>KEEP) CACHE.delete(k); }   // water sets are tiny: kept
     return ts;
   }
@@ -56,9 +58,10 @@ const IETILES = (()=>{
     const subs=wed.overlays.slice(1).map(o=> o.tis && o.w ? {tis:o.tis, tile: o.cells.length? wed.lookup(o,o.cells[0].start) : 0} : null);
     return {w:ov.w, h:ov.h, tis:ov.tis, prim, alt, wmask, door, doors, subs, frames};   // wmask: NOT 'mask' (terrain layers use L.mask for paint masks)
   }
-  async function create(res, wed, doorsOpen){
+  async function create(res, wed, doorsOpen, src){
     const C=cellTiles(wed, doorsOpen);
-    const L={ kind:'ietiles', name:'🏰 '+res, res, opacity:1, visible:true, blend:'source-over', locked:false, ...C };
+    const L={ kind:'ietiles', name:(src==='pst'?'🌀 ':'🏰 ')+res, res, opacity:1, visible:true, blend:'source-over', locked:false, ...C };
+    if(src) L.src=src;
     await ensure(L);
     return L;
   }
@@ -67,12 +70,12 @@ const IETILES = (()=>{
     if(L._ready) return L._missing||0;
     if(L._loading) return L._loading;
     L._loading=(async()=>{
-      L._ts=[]; let missing=0;
-      L._ts[0]=await cachedTileset(L.tis); if(!L._ts[0]) throw new Error((state.lang==='en'?'Tileset not found: ':'No encuentro el tileset ')+L.tis+'.TIS');
+      L._ts=[]; let missing=0; const R=resOf(L);
+      L._ts[0]=await cachedTileset(L.tis, R); if(!L._ts[0]) throw new Error((state.lang==='en'?'Tileset not found: ':'No encuentro el tileset ')+L.tis+'.TIS');
       if(L.baseN==null) L.baseN=L._ts[0].n;                       // tiles from baseN on are new ones made in the editor (L.extra)
       if(!L.extra) L.extra=[];
       if(L.extraSrc){ const src=L.extraSrc; L.extraSrc=null; L.extra=await Promise.all(src.map(u=>new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=c.height=64; c.getContext('2d').drawImage(im,0,0); res(c); }; im.onerror=()=>res(blankTile()); im.src=u; }))); }
-      for(let k=0;k<L.subs.length;k++){ const s=L.subs[k]; if(!s) continue; const t=await cachedTileset(s.tis); if(t) L._ts[k+1]=t; else missing++; }
+      for(let k=0;k<L.subs.length;k++){ const s=L.subs[k]; if(!s) continue; const t=await cachedTileset(s.tis, R); if(t) L._ts[k+1]=t; else missing++; }
       const need=new Set(); const n=L.w*L.h;
       for(let i=0;i<n;i++){ for(const ti of [L.prim[i], L.alt[i]]){ if(ti<0 || ti>=L.baseN) continue; const l=L._ts[0].loc(ti); if(l) need.add(l.page); } }
       const list=[...need]; let done=0;
@@ -119,18 +122,20 @@ const IETILES = (()=>{
   /* ---------- persistence: the map keeps the cells; the pictures come from the game again */
   const b64=u=>{ const v=new Uint8Array(u.buffer,u.byteOffset,u.byteLength); let s=''; for(let i=0;i<v.length;i+=32768) s+=String.fromCharCode.apply(null,v.subarray(i,i+32768)); return btoa(s); };
   const unb64=(s,T)=>{ const t=atob(s||''), u=new Uint8Array(t.length); for(let i=0;i<t.length;i++) u[i]=t.charCodeAt(i); return new T(u.buffer); };
-  function serialize(L){ return { kind:'ietiles', id:L.id, name:L.name, res:L.res, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked,
+  function serialize(L){ return { kind:'ietiles', src:L.src||undefined, id:L.id, name:L.name, res:L.res, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked,
     w:L.w, h:L.h, tis:L.tis, dayTis:L.dayTis||null, baseN:L.baseN, prim:b64(L.prim), alt:b64(L.alt), wmask:b64(L.wmask), door:b64(L.door), doors:L.doors, subs:L.subs, frames:L.frames||{},
     extra:(L.extra||[]).map(c=>c.toDataURL('image/png')).concat(L.extraSrc||[]) }; }
-  function deserialize(d){ return { kind:'ietiles', id:d.id, name:d.name, res:d.res, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked,
+  function deserialize(d){ return { kind:'ietiles', src:d.src||undefined, id:d.id, name:d.name, res:d.res, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked,
     w:d.w, h:d.h, tis:d.tis, dayTis:d.dayTis||undefined, baseN:d.baseN, prim:unb64(d.prim,Int32Array), alt:unb64(d.alt,Int32Array), wmask:unb64(d.wmask,Uint8Array), door:unb64(d.door,Int16Array), doors:d.doors||[], subs:d.subs||[], frames:d.frames||{},
     extra:[], extraSrc:(d.extra&&d.extra.length)? d.extra : null }; }
-  return { create, ensure, toCanvas, setDoor, serialize, deserialize, cellTiles, tileset, tileCanvas, addExtra, tileCount, changed, setSub, tileOf };
+  return { create, ensure, toCanvas, setDoor, serialize, deserialize, cellTiles, tileset, tileCanvas, addExtra, tileCount, changed, setSub, tileOf, resOf };
 })();
 // load a tile ground's pages once, then refresh everything that shows it
 function IET_ensure(L){
   if(L._ready || L._pend) return L._pend;
-  if(!IERES.loaded){ if(!L._warned){ L._warned=true; toast(state.lang==='en'?'🏰 Load the game folder (or the exported one) to see this area\'s tiles':'🏰 Carga la carpeta del juego (o la exportada) para ver los tiles de esta área',true); } return null; }
+  if(!IETILES.resOf(L).loaded){ if(!L._warned){ L._warned=true; const en=state.lang==='en';
+    toast(L.src==='pst' ? (en?'🌀 Load Planescape: Torment (its game folder or the exported one) to see this area\'s tiles':'🌀 Carga Planescape: Torment (la carpeta del juego o la exportada) para ver los tiles de esta área')
+      : (en?'🏰 Load the game folder (or the exported one) to see this area\'s tiles':'🏰 Carga la carpeta del juego (o la exportada) para ver los tiles de esta área'),true); } return null; }
   L._pend=IETILES.ensure(L).then(miss=>{ L._pend=null; TV.dropLayer(L); compositeTerrain(); renderMinimap(); renderTerrList(); markDirty(); return miss; })
     .catch(e=>{ L._pend=null; L._ready=false; console.error(e); toast('⚠ '+(e&&e.message||e),true); });
   return L._pend;

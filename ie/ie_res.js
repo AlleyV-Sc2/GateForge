@@ -3,8 +3,10 @@
    One index of every game resource, whatever the folder looks like:
    · the game folder (BG1 EE / BG2 EE / EET / IWD EE): chitin.key + data/*.bif + override + lang/<xx>/dialog.tlk;
    · an exported folder (NearInfinity / DLTCEP export, BG-Database): loose files in any sub-folders.
-   Priority, as in the engine: override > loose files > BIF. Nothing is read until it is asked for. */
-const IERES = (()=>{
+   Priority, as in the engine: override > loose files > BIF. Nothing is read until it is asked for.
+   IERES = the game the areas are made for (BG / EET); PSTRES = Planescape: Torment EE, loaded on its own
+   (its areas are opened as new maps, scaled to BG: pst/pst.js). Same reader, two separate indexes. */
+function IEResources(){ return (()=>{
   let idx=new Map(), bifFiles=[], tlk=null, names=new Map(), info={kind:'', files:0, bifs:0, lang:''}, gen=0;
   const bifCache=new Map();                                   // compressed BIFs (rare in EE): inflated once, 2 kept
   const relOf=f=>(f.webkitRelativePath||f.relPath||f.name).replace(/\\/g,'/');
@@ -101,5 +103,7 @@ const IERES = (()=>{
   const areaName=res=>names.get(String(res).toUpperCase())||'';
   const str=i=>tlk? tlk.get(i) : '';
   return { open, get, has, list, areaName, str, get info(){ return info; }, get gen(){ return gen; }, get loaded(){ return idx.size>0; }, get hasTlk(){ return !!tlk; } };
-})();
-if(typeof module!=='undefined') module.exports=IERES;
+})(); }
+const IERES = IEResources();
+const PSTRES = IEResources();
+if(typeof module!=='undefined'){ module.exports=IERES; module.exports.PSTRES=PSTRES; module.exports.IEResources=IEResources; }
