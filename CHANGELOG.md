@@ -1,5 +1,9 @@
 # Changelog — GateForge
 
+## v6.1 — PST creatures: shadow and position checked
+- The shadow of PST's pre-rendered creatures (C…: Abishai…) is a pure black colour of their palette, not index 1 as in the D… ones: it now becomes BG's see-through shadow (index 1) instead of a solid black stain.
+- Checked: the BAM centre (the cross, at the creature's feet) stays where PST has it, scaled — 3,888 frames of four creatures (townsman, Abishai, Nameless One), every action and direction: the body keeps its place around the cross within 1 px (up to 3 px on thin tips such as a raised weapon).
+
 ## v6 — Planescape: Torment: its areas and its creatures at BG size
 - **🌀 Planescape: Torment** (new toolbar button, Morte): loads PST:EE — its game folder (chitin.key + BIFs) or a NearInfinity export such as PSTDATA — into its own index, apart from the BG game (`PSTRES`, the same reader as `IERES`).
 - **Its areas as new maps**: a list of every area with its minimap picture; one click opens it as a **new map** drawn from PST's own tiles (a tile ground layer that reads from PST, kept by reference: saved maps load it again from the PST folder) at PST size, with **«Escala BG» 0.67** (PST people are about 1.5× BG people; adjustable in the list). On export (📦) everything comes out at BG size: TIS, WED (walls with their baselines, doors), ARE, MOS, search / height / light maps.

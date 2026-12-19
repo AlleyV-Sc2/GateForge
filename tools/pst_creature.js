@@ -5,7 +5,8 @@
    of type 7000 «split_bams=1» (Test Your Mettle!'s system), at BG size («Escala BG», 0.67 as maps).
      · directions: PST draws 5 (S, SW, W, NW, N) for most actions and 9 for walk / run; BG wants 9
        (S, SSW, SW, WSW, W, WNW, NW, NNW, N): the in-between ones take the closest PST one;
-     · PST's colour 0 = transparent, 1 = shadow, as in BG;
+     · PST's colour 0 = transparent; the shadow is the pure black colour of the palette: index 1 in the
+       D… creatures (as in BG), another one in the pre-rendered C… ones (251 in the Abishai) → BG's 1;
      · PALETTE. PST's recolourable creatures («clown=1») keep 32-shade placeholder gradients at the
        end of the palette (pure red, teal, yellow, blue, pink… light → dark). BG2 recolours instead
        the WHOLE palette from the 7 colours of the CRE: indices 4-87 = 7 ranges × 12 shades (metal,
@@ -81,7 +82,9 @@ const PSTCRE=(()=>{
       if(!bams.has(res)){ let b=await PSTRES.get(res,'BAM'); if(!b){ missing.push(res); bams.set(res,null); continue; }
         if(IEF.str(b,0,4)==='BAMC') b=await inflateZ(b.subarray(12));
         const B=IEWMP.parseBam(b); if(B.v!==1){ missing.push(res+' (V2)'); bams.set(res,null); continue; }
-        B.res=res; B.pal=palOf(B); B.idx=new Map(); bams.set(res,B); }
+        B.res=res; B.pal=palOf(B); B.idx=new Map();
+        B.shadow=new Set(); for(let i=1;i<256;i++) if(i!==B.ck && !B.pal[i][0] && !B.pal[i][1] && !B.pal[i][2]) B.shadow.add(i);   // pure black = shadow
+        bams.set(res,B); }
       const B=bams.get(res); if(B) acts[k]={res, B}; }
     if(!Object.keys(acts).length) throw new Error(id+': '+T('sin animaciones','no animations'));
     const src={ kind:'pst', id, name:o.name||id, title:o.name||id, ini:o, gen, mp, snd, acts, bams:[...bams.values()].filter(Boolean), missing, clown: +(gen.clown||mp.clown||0)===1 };
@@ -116,7 +119,7 @@ const PSTCRE=(()=>{
       for(let b=1;b<8;b++){ const m=phBlock(B.pal,b); if(!m) continue;
         let g=phGroup.get(m); if(!g){ g={id:groups.length, kind:'ph', mask:m, n:0, sw:[B.pal[b*32+4],B.pal[b*32+14],B.pal[b*32+26]]}; groups.push(g); phGroup.set(m,g); }
         for(let k=0;k<32;k++){ B.lab[b*32+k]={g:g.id, p:k}; g.n+=cnt[b*32+k]; } }
-      for(let i=0;i<256;i++){ if(i===B.ck || i===0 || i===1 || B.lab[i] || !cnt[i]) continue;
+      for(let i=0;i<256;i++){ if(i===B.ck || i===0 || B.shadow.has(i) || B.lab[i] || !cnt[i]) continue;
         const c=B.pal[i], key=(c[0]<<16)|(c[1]<<8)|c[2]; const e=fixed.get(key); if(e) e.n+=cnt[i]; else fixed.set(key,{c, n:cnt[i], L:lab(c)}); }
     }
     // fixed colours → up to (7 − placeholder groups) clusters by hue (lightness counts little: a BG range is light → dark)
@@ -134,7 +137,7 @@ const PSTCRE=(()=>{
     const colGroup=new Map();
     for(const x of fx){ const g={id:groups.length, kind:'fixed', n:x.n, chroma:x.chroma, cols:x.cols.sort((a,b)=>b.L[0]-a.L[0]),
         sw:[...x.cols].sort((a,b)=>b.n-a.n).slice(0,3).map(e=>e.c)}; groups.push(g); for(const e of x.cols) colGroup.set((e.c[0]<<16)|(e.c[1]<<8)|e.c[2], g.id); }
-    for(const B of src.bams) for(let i=0;i<256;i++){ if(B.lab[i] || i===B.ck || i===0 || i===1) continue; const c=B.pal[i]; const g=colGroup.get((c[0]<<16)|(c[1]<<8)|c[2]); if(g!=null) B.lab[i]={g}; }
+    for(const B of src.bams) for(let i=0;i<256;i++){ if(B.lab[i] || i===B.ck || i===0 || B.shadow.has(i)) continue; const c=B.pal[i]; const g=colGroup.get((c[0]<<16)|(c[1]<<8)|c[2]); if(g!=null) B.lab[i]={g}; }
     // groups → BG ranges: placeholders by their colour, fixed groups in the free ranges (the greyest → metal)
     const used=new Set();
     for(const g of groups.filter(g=>g.kind==='ph')){ let r=PH[g.mask]; if(r==null || used.has(r)) r=[0,1,2,3,4,5,6].find(x=>!used.has(x)); g.range=r; used.add(r); }
@@ -238,8 +241,9 @@ const PSTCRE=(()=>{
     const cv=document.createElement('canvas'); cv.width=F.w; cv.height=F.h; const x=cv.getContext('2d'), im=x.createImageData(F.w,F.h), D=im.data;
     let any=false;
     for(let j=0;j<ix.length;j++){ const v=ix[j]; if(v===B.ck || v===0) continue;
-      if(which==='shadow'){ if(v!==1) continue; D[j*4+3]=255; any=true; continue; }
-      if(v===1) continue;
+      const sh=B.shadow.has(v);
+      if(which==='shadow'){ if(!sh) continue; D[j*4+3]=255; any=true; continue; }
+      if(sh) continue;
       if(which==='label'){ D[j*4]=rangeOf(src,B,v)+1; D[j*4+3]=255; any=true; continue; }
       const c=colourOf(src,B,v); D[j*4]=c[0]; D[j*4+1]=c[1]; D[j*4+2]=c[2]; D[j*4+3]=255; any=true; }
     if(!any) return null;
