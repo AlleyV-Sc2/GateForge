@@ -550,14 +550,6 @@ img.bgi.inl{display:inline-block;width:24px;height:24px;vertical-align:-6px;marg
 #empty .cover-lang-b:hover{border-color:#e8b54b;color:#f4cf78}
 #empty .cover-lang-b[data-active="1"]{border-color:#e8b54b;color:#e8b54b;background:#2d2617;box-shadow:0 0 0 1px #e8b54b inset}
 #empty .cover-lang-b .flag{width:24px;height:16px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
-/* menu music (ui/menu_music.js): bottom right, quiet */
-#empty .cover-music{position:absolute;bottom:3.2%;right:3%;display:flex;align-items:center;gap:7px;padding:5px 9px;background:rgba(8,10,14,.6);border:1px solid rgba(232,181,75,.35);border-radius:8px;font-family:Georgia,'Times New Roman',serif;opacity:.78;transition:opacity .2s}
-#empty .cover-music:hover{opacity:1}
-#empty .cover-music-b{background:#1a1e23;border:1px solid #4a4030;border-radius:6px;padding:3px 8px;color:#cfd6df;font:14px Georgia,serif;cursor:pointer;min-width:30px}
-#empty .cover-music-b:hover{border-color:#e8b54b;color:#f4cf78}
-#empty .cover-music-b.mini{min-width:0;padding:3px 7px;font-size:12px}
-#empty .cover-music-n{color:#cfd6df;font-size:12px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#empty .cover-music input[type=range]{width:70px;accent-color:#e8b54b}
 
 /* area export: animated objects list */
 .ar-anim .ar-anim-c{ opacity:.7; font-weight:400; margin-left:4px; }

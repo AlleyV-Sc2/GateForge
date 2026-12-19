@@ -1,95 +1,69 @@
 "use strict";
 /* ============================================================ MENU MUSIC
-   Music under the start screen (#empty), low, never in the way: the user's own copy of a theme
-   (AlleyV's choice: Icewind Dale's), picked once — mp3 / ogg / wav / flac, one file or several
-   played in order (e.g. themea…themed exported to WAV from the game's music/theme/ with NearInfinity)
-   — and kept in this browser (IndexedDB). Game music is not shipped with GateForge.
-   · volume 15 % by default (slider 0-40 %), fades in and out;
-   · plays only while the start screen shows; stops when a map opens;
-   · browsers only let sound start after a click or a key: it waits for the first one. */
+   Music under the start screen (ui/start_screen.js) only — never in the editor — low (15 %),
+   fading in and out, with no controls of its own. GateForge doesn't ship game music: it plays the
+   user's own copy, put in the GateForge folder as
+       assets/music/menu.ogg   (or .mp3 / .wav)
+   or in parts (WAV), played one after another and looped:
+       assets/music/menu1.wav, menu2.wav…   (e.g. Icewind Dale's theme, music/theme/themea…themed
+                                             exported to WAV with NearInfinity)
+   A file picked with GateForge v6.3 (kept in this browser) is used too.
+   Browsers only let sound start after a click or a key: it waits for the first one. */
 const MENUMUSIC=(()=>{
-  const KEY='gf.music', DB='gateforge-music', ST='kv', REC='menuMusic';   // its own database (the brush library has «gateforge»)
-  let list=[], idx=0, au=null, url=null, cfg={on:true, vol:0.15}, fadeT=null, waiting=false;
-  try{ Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)||'{}')); }catch(_e){}
-  const save=()=>{ try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(_e){} };
-  const en=()=> typeof state!=='undefined' && state.lang==='en';
-  const T=(es,e)=> en()? e : es;
+  const VOL=0.15, EXTS=['ogg','mp3','wav'], DIR='assets/music/';   // few names: a missing one is a console line each
+  let list=[], idx=0, au=null, fadeT=null, waiting=false, ready=false, cont=false;
 
-  /* ---------- the files, kept in IndexedDB */
-  function db(){ return new Promise((ok,ko)=>{ const r=indexedDB.open(DB,1); r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains(ST)) r.result.createObjectStore(ST); }; r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }); }
-  async function put(v){ const d=await db(); await new Promise((ok,ko)=>{ const t=d.transaction(ST,'readwrite'); t.objectStore(ST).put(v,REC); t.oncomplete=ok; t.onerror=()=>ko(t.error); }); d.close(); }
-  async function get(){ const d=await db(); const v=await new Promise((ok,ko)=>{ const t=d.transaction(ST,'readonly'), q=t.objectStore(ST).get(REC); q.onsuccess=()=>ok(q.result); q.onerror=()=>ko(q.error); }); d.close(); return v; }
+  /* ---------- sources: a file kept by v6.3 (IndexedDB) or assets/music/menu… */
+  function oldPick(){ return new Promise(ok=>{ try{ const r=indexedDB.open('gateforge-music',1);
+    r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv'); };
+    r.onsuccess=()=>{ const d=r.result; try{ const q=d.transaction('kv').objectStore('kv').get('menuMusic'); q.onsuccess=()=>{ d.close(); ok(Array.isArray(q.result)? q.result.filter(x=>x&&x.blob) : []); }; q.onerror=()=>{ d.close(); ok([]); }; }catch(_e){ d.close(); ok([]); } };
+    r.onerror=()=>ok([]); }catch(_e){ ok([]); } }); }
+  // does this file exist? (an <audio> that can play it)
+  const probe=src=>new Promise(ok=>{ const a=new Audio(); let done=false; const end=v=>{ if(done) return; done=true; a.oncanplay=a.onloadedmetadata=a.onerror=null; a.removeAttribute('src'); try{ a.load(); }catch(_e){} ok(v); };
+    a.preload='metadata'; a.oncanplay=a.onloadedmetadata=()=>end(true); a.onerror=()=>end(false); setTimeout(()=>end(false),4000); a.src=src; });
+  async function find(){
+    const old=await oldPick(); if(old.length) return old.map(x=>({name:x.name, src:URL.createObjectURL(x.blob)}));
+    for(const e of EXTS) if(await probe(DIR+'menu.'+e)) return [{name:'menu', src:DIR+'menu.'+e}];
+    for(const e of ['wav']) if(await probe(DIR+'menu1.'+e)){
+      const out=[{name:'menu1', src:DIR+'menu1.'+e}];
+      for(let k=2;k<=24;k++){ const s=DIR+'menu'+k+'.'+e; if(!(await probe(s))) break; out.push({name:'menu'+k, src:s}); }
+      return out; }
+    return [];
+  }
 
   /* ---------- playback */
-  const shown=()=>{ const e=document.getElementById('empty'); return !!e && e.style.display!=='none' && e.offsetParent!==null; };
+  const shown=()=> typeof GFSTART!=='undefined' && GFSTART.visible;
   function fade(to, ms, then){
     clearInterval(fadeT); if(!au) return; const from=au.volume, t0=performance.now();
     fadeT=setInterval(()=>{ const k=Math.min(1,(performance.now()-t0)/ms); if(au) au.volume=Math.max(0,Math.min(1,from+(to-from)*k)); if(k>=1){ clearInterval(fadeT); fadeT=null; if(then) then(); } }, 50);
   }
   function load(){
-    if(au){ au.pause(); au.onended=null; } if(url) URL.revokeObjectURL(url);
-    const f=list[idx]; url=URL.createObjectURL(f.blob); au=new Audio(url); au.volume=0; au.loop= list.length===1;
-    au.onended=()=>{ idx=(idx+1)%list.length; load(); au.volume=cfg.vol; cont=true; play(); };   // next part: no fade, it follows on
+    if(au){ au.pause(); au.onended=null; }
+    au=new Audio(list[idx].src); au.volume=0; au.loop= list.length===1;
+    au.onended=()=>{ idx=(idx+1)%list.length; load(); au.volume=VOL; cont=true; play(); };   // the next part follows on, no fade
   }
-  let cont=false;
   async function play(){
-    if(!list.length || !cfg.on || !shown()) return;
+    if(!list.length || !shown()) return;
     if(!au) load();
-    if(!au.paused){ fade(cfg.vol, 1200); return; }
-    try{ await au.play(); if(cont){ cont=false; au.volume=cfg.vol; } else fade(cfg.vol, 2500); draw(); }
+    if(!au.paused){ fade(VOL, 1200); return; }
+    try{ await au.play(); if(cont){ cont=false; au.volume=VOL; } else fade(VOL, 2500); }
     catch(_e){ wait(); }                                     // no click yet: the browser says no
   }
-  function stop(){ if(au && !au.paused) fade(0, 900, ()=>au && au.pause()); }
+  function stop(){ if(au && !au.paused) fade(0, 900, ()=>{ if(au && !shown()) au.pause(); }); }
   function wait(){
     if(waiting) return; waiting=true;
     const go=()=>{ waiting=false; removeEventListener('pointerdown',go,true); removeEventListener('keydown',go,true); setTimeout(play,0); };
     addEventListener('pointerdown',go,true); addEventListener('keydown',go,true);
   }
-  function sync(){ if(shown() && cfg.on) play(); else stop(); draw(); }
-
-  /* ---------- the little box on the start screen */
-  function draw(){
-    const b=document.getElementById('mmPlay'), n=document.getElementById('mmName'), v=document.getElementById('mmVol'), p=document.getElementById('mmPick');
-    if(!b) return;
-    const has=list.length>0;
-    b.textContent= !has ? '♪' : cfg.on ? '🔊' : '🔇';
-    b.title= !has ? T('Elige la música del menú (tu copia: mp3, ogg, wav…)','Pick the menu music (your copy: mp3, ogg, wav…)')
-      : cfg.on ? T('Silenciar la música','Mute the music') : T('Poner la música','Play the music');
-    n.textContent= has ? (list.length>1 ? list[idx].name+' ('+(idx+1)+'/'+list.length+')' : list[0].name) : T('Música del menú','Menu music');
-    v.style.display= has ? '' : 'none'; v.value=Math.round(cfg.vol*100); v.title=T('Volumen','Volume')+' '+Math.round(cfg.vol*100)+' %';
-    p.style.display= has ? '' : 'none'; p.title=T('Cambiar la música (puedes elegir varios archivos: suenan en orden)','Change the music (you can pick several files: they play in order)');
-  }
-  async function pick(files){
-    files=[...files].filter(f=>/^audio\//.test(f.type) || /\.(mp3|ogg|oga|wav|flac|m4a|opus|webm)$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-    if(!files.length){ if(typeof toast==='function') toast(T('⚠ Elige archivos de audio (mp3, ogg, wav, flac)','⚠ Pick audio files (mp3, ogg, wav, flac)'),true); return; }
-    list=files.map(f=>({name:f.name.replace(/\.[^.]+$/,''), blob:f})); idx=0;
-    if(au){ au.pause(); au=null; }
-    try{ await put(list.map(x=>({name:x.name, blob:x.blob}))); }catch(e){ console.warn('menu music',e); }
-    cfg.on=true; save(); draw(); play();
-  }
-  function build(){
-    const cover=document.querySelector('#empty .cover'); if(!cover || document.getElementById('mmPlay')) return;
-    const box=document.createElement('div'); box.className='cover-music'; box.setAttribute('role','group');
-    box.innerHTML=`<button class="cover-music-b" id="mmPlay">♪</button><span class="cover-music-n" id="mmName"></span>
-      <input type="range" id="mmVol" min="0" max="40" step="1"><button class="cover-music-b mini" id="mmPick">…</button>
-      <input type="file" id="mmFile" accept="audio/*,.mp3,.ogg,.wav,.flac,.m4a,.opus" multiple hidden>`;
-    cover.appendChild(box);
-    const file=box.querySelector('#mmFile');
-    box.querySelector('#mmPlay').onclick=()=>{ if(!list.length){ file.click(); return; } cfg.on=!cfg.on; save(); sync(); };
-    box.querySelector('#mmPick').onclick=()=>file.click();
-    file.onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) pick(f); };
-    box.querySelector('#mmVol').oninput=e=>{ cfg.vol=Math.max(0,Math.min(0.4,(+e.target.value||0)/100)); save(); if(au && !au.paused){ clearInterval(fadeT); au.volume=cfg.vol; } draw(); };
-    draw();
-  }
-  async function init(){
-    build();
-    try{ const v=await get(); if(Array.isArray(v) && v.length) list=v.filter(x=>x && x.blob).map(x=>({name:x.name, blob:x.blob})); }catch(e){ console.warn('menu music',e); }
-    draw();
-    const e=document.getElementById('empty');
-    if(e) new MutationObserver(sync).observe(e,{attributes:true, attributeFilter:['style','class']});
+  // the files are looked for the first time the start screen shows (never with ?nostart)
+  let finding=null;
+  const ensure=()=> finding || (finding=find().then(l=>{ list=l; },e=>{ console.warn('menu music',e); list=[]; }));
+  function sync(){ if(!ready) return; if(shown()) ensure().then(()=>{ if(shown()) play(); }); else stop(); }
+  function init(){
+    ready=true;
     document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); else sync(); });
     sync();
   }
-  return { init, pick, play, stop, draw, get list(){ return list; }, get audio(){ return au; }, get cfg(){ return cfg; } };
+  return { init, sync, play, stop, draw(){}, get list(){ return list; }, get audio(){ return au; }, get volume(){ return VOL; } };
 })();
 if(typeof document!=='undefined'){ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>MENUMUSIC.init()); else MENUMUSIC.init(); }

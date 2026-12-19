@@ -1,0 +1,23 @@
+Música del menú de GateForge
+============================
+
+Pon aquí tu copia de la música que quieras en la pantalla de inicio. GateForge no trae música
+de los juegos: los archivos de esta carpeta (salvo este) no se suben a GitHub.
+
+  menu.ogg   (o menu.mp3 / menu.wav)
+
+o por partes en WAV, que suenan una detrás de otra y vuelven a empezar:
+
+  menu1.wav, menu2.wav, menu3.wav…
+
+Ejemplo, el tema de Icewind Dale: en tu Icewind Dale (EE) está en music/theme/
+(themea.acm, themeb.acm, themec.acm, themed.acm). Ábrelos con NearInfinity, expórtalos a WAV
+y guárdalos aquí como menu1.wav, menu2.wav, menu3.wav y menu4.wav.
+
+Suena bajo (15 %) y solo en la pantalla de inicio.
+
+---
+
+GateForge menu music: put your own copy here as menu.ogg (or .mp3/.wav), or in WAV parts
+menu1.wav, menu2.wav… played in order and looped. GateForge ships no game music; the audio files
+in this folder are not committed.

@@ -142,7 +142,7 @@ function setLang(l){
   document.querySelectorAll('[data-setlang]').forEach(b=> b.dataset.active = b.dataset.setlang===l?'1':'0');
   try{ localStorage.setItem('gf.lang', l); }catch(_e){}
   applyLang();
-  if(typeof MENUMUSIC!=='undefined') MENUMUSIC.draw();
+  if(typeof GFSTART!=='undefined') GFSTART.lang();
 }
 
 /* ---------- state ---------- */

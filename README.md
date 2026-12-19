@@ -48,7 +48,8 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
 - Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
 - **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
-- **Menu music (v6.3)**: ♪ on the start screen plays your own copy of a theme (e.g. Icewind Dale's), low, only while the start screen shows; kept in the browser, mute and volume remembered.
+- **Start screen and dependencies (v7)**: full-screen start screen (BG backgrounds, languages, new map / open map / open a game area) and the **Dependencias** panel: the five games GateForge reads (Infinity Engine game, Lionheart, Pool of Radiance, ToEE, Planescape: Torment) with their folders remembered and loaded on start (Chrome / Edge), a search that finds them inside a folder of games, and the target game (EET recommended; BG2 EE, BG2, BGT, Tutu with a warning).
+- **Menu music**: only under the start screen, low, no controls — your own copy in `assets/music/menu.ogg` (or `.mp3` / `.wav`, or `menu1.wav`, `menu2.wav`…); see `assets/music/LEEME.txt`. No game music is shipped.
 - **Planescape: Torment (v6)**: 🌀 loads PST:EE (game folder or NearInfinity export) apart from the BG game; its areas open as new maps (PST tiles, kept by reference) and export at BG size with «Escala BG» 0.67: TIS, WED, ARE, MOS, SR/HT/LM, doors (tiles, polygons, outlines, blocked cells), walls, exits (destination cleared), entrances, info points with PST's texts, containers, notes, sounds and area animations (their BAMs scaled); creatures, items and scripts only if asked.
 - **PST creatures → BG2 EE (v6)**: 🐉 Creature → BAM lists PST's creature animations and turns one into Test Your Mettle!'s 13 split BAMs at the same scale (5 → 9 directions, BG walk pace, INI values and sounds), with a BG2 palette: fixed colours, or BG's recolourable ranges + mixes (false_color=1) with PST's colour groups assigned to metal / minor / major / skin / leather / armor / hair and the CRE colours that look like PST.
 - **The Temple of Elemental Evil maps (v2)**: the temple button reads the game's `.dat` archives where they are; pick one of its 118 maps, mark a part of its picture and open it as a new map (ground drawn 1:1 from the game's JPEG squares, kept by reference); **⚙️ Automatic** makes the search map from the game's walking tiles and floor materials and the walls from its clipping meshes, with baselines on the floor line.
@@ -124,7 +125,10 @@ terrain/          masks.js (tiled masks) · terrain.js (layers, panel) ·
                   PNG/ABR import) · brush_engine.js (strokes, tools) ·
                   develop.js (colour grade) · lh_ground.js (original ground)
 ui/               minimap, mouse, drag-drop, layers panel, modes, panel resize,
-                  modals, viewer, keyboard, settings, init
+                  modals, viewer, keyboard, settings, init · start_screen.js (start
+                  screen, dependencies) · menu_music.js (music under the start screen)
+assets/           icons · start/ (start-screen backgrounds, game icons) · fonts/
+                  (Cinzel, SIL OFL) · music/ (your own menu music, not committed)
 map/              undo, new/save/open, .zax parser + import + report, PNG export,
                   area.js (IE area mode, BG scale) · ref_char.js (BG reference
                   character) · ie_writers.js (TIS/WED/ARE/MOS/BMP/ZIP)
@@ -165,4 +169,4 @@ See `CHANGELOG.md` for version history.
 
 *Lionheart: Legacy of the Crusader* belongs to its respective owners. Game data is read from your local copy.
 
-The toolbar icons (`assets/icons/`) are cut from *Baldur's Gate: Enhanced Edition* game files (interface BAMs GUIBTACT, GUILS10, GUIDIFFS, GUIOSW, GUISTBBC, GUIMAPWC and a few item icons; the shortcuts button uses GUIBTACT's scroll), © Beamdog / Wizards of the Coast. Add your license of choice for the editor code (e.g. MIT).
+The toolbar icons (`assets/icons/`) are cut from *Baldur's Gate: Enhanced Edition* game files (interface BAMs GUIBTACT, GUILS10, GUIDIFFS, GUIOSW, GUISTBBC, GUIMAPWC and a few item icons; the shortcuts button uses GUIBTACT's scroll), © Beamdog / Wizards of the Coast. The start-screen backgrounds (`assets/start/fondo1-4.jpg`) are renders of BG / BG2 / Icewind Dale areas (BG2300N, AR0700N, BG0100N, IW1000), and its game icons (`assets/start/dep_*.png`) come from each game's own executable (Baldur.exe, Lionheart.exe, Pool_II.exe, ToEE.exe, Torment.exe), © their owners. Font: Cinzel by Natanael Gama, SIL Open Font License (`assets/fonts/Cinzel-OFL.txt`). Add your license of choice for the editor code (e.g. MIT).
