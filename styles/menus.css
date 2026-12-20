@@ -59,7 +59,7 @@
 .tb-modes .mode-btn[data-active="1"]{position:relative;z-index:1}
 .mode-area[data-active="1"]{background:#3a2a44;border-color:var(--purple);box-shadow:0 0 0 1px var(--purple) inset}
 .tb-lab{font-size:12px;padding-right:4px}
-@media (max-width:1500px){ .tb-lab{display:none} }
+@media (max-width:1680px){ .tb-lab{display:none} }
 /* games: the game's own icon, a dot when it is loaded, and a ▾ with its options */
 .tb-games{gap:4px!important}
 .tb-game{display:flex;align-items:stretch}
@@ -154,7 +154,7 @@ body.gfs-on #toast{z-index:10250}
 
 /* ---------- narrow windows: what is also in the menus leaves the toolbar first, so it stays one row ---------- */
 @media (max-width:1450px){ .tb-sec[data-sec="help"]{display:none} }
-@media (max-width:1270px){ .tb-sec[data-sec="obj"]{display:none} }
+@media (max-width:1360px){ .tb-sec[data-sec="obj"]{display:none} }
 @media (max-width:1210px){ .tb-cap{display:none} .tb-sec[data-sec="tools"]{display:none} }
 
 /* toolbar buttons that can't do anything right now (still clickable) */

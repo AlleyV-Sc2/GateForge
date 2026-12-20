@@ -1,5 +1,15 @@
 # Changelog — GateForge
 
+## v11 — Recolour a creature (new animations from BG1, BG2, IWD1, IWD2)
+- **New tool, «Recolorear criatura»** (Herramientas, and in the game's menu): new creature animations made from the game's own with other colours — a green Elminster, a blue cyclops, a purple slime… Load the game (EET) first.
+- **Pick the animation** from the list (its ANIMATE.IDS name, its ID, resource and type) or **search by creature**: the game's CREs are read in the background, so «Arghain» finds HALF_OGRE. Every BAM of the animation comes in (resource + the suffixes of its type: G1, G1E, 1A2E, WKE…); an item icon or another animation with the same first letters is left out.
+- **Fixed palette** (Elminster, slimes, IWD monsters…): its colours are sorted into **groups** by hue (the biggest first, how many is up to you); click a group — or click the creature — and **tint** it with a quick colour or any colour (it keeps its light and shade), turn its **hue**, change **saturation** and **brightness**; the same for the whole creature. Transparent and shadow never change. A game variant (the green slime, the blue Elminster) starts from its own palette.
+- **Recolourable** (false_color=1: the half-ogre, townsfolk…): choose its **7 CRE colours** from the game's gradients (RANGES12), starting with the creature's own; the new animation keeps them fixed.
+- **Original and new side by side**, animated, any BAM and cycle of the animation.
+- **Variations**: ＋ makes a copy of the current one; each has its name, ANIMATE.IDS symbol and resource; all are exported together.
+- **Export, like «Criatura → BAM» / the PST converter**: a WeiDU mod that claims a free slot of the same type when installed (Argent77's FIND_FREE_ANIMATION_SLOT) or loose override files with free fixed IDs. The colours travel as a **new palette** (the original BAMs + a 256-colour BMP named in the INI with new_palette, as the game does with its own variants — tiny) or as **new BAMs** (every BAM copied with the new palette under a new resource; automatic when its BAMs don't share one palette, as the IWD cyclops). INI, .tph, a7#anim_slots.tph and LEEME included; ZIP or straight into a folder.
+- Toolbar: one more button; the mode names hide below 1680 px so the bar stays in one row.
+
 ## v10.1 — Neverwinter Nights: search map, walls and exits from the game
 - **When an NWN area is opened** (option «Mapa de búsqueda, muros y salidas», ticked by default) and with **⚙️ Automático** in Area mode (the search map and walls buttons), everything comes from the game:
   - **Search map**: the walk meshes of the tiles, the furniture (.pwk) and the closed doors (.dwk), each spot with the floor under it seen from the BG camera (on a bridge, the bridge), its NWN surface made a BG material — stone, grass, wood, sand, water, deep water; walls, holes, the inside of buildings and the void as obstacles; rocks, lava and the like as obstacles you can see over.

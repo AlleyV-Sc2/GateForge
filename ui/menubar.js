@@ -22,6 +22,7 @@ const GFMENU=(()=>{
     { id:'ie', btn:'btnIeOpen', name:()=>X('Juego del Infinity Engine','Infinity Engine game'), short:'Infinity Engine', main:()=>X('Abrir un área del juego…','Open a game area…'),
       items:()=>[ {l:X('Abrir un área del juego…','Open a game area…'), icon:ICO('ieOpen'), act:()=>IEAREA.openDialog()},
                   {l:X('Mapamundi…','World map…'), icon:ICO('worldmap'), act:()=>click('btnWorldmap')},
+                  {l:X('Recolorear sus criaturas…','Recolour its creatures…'), icon:ICO('crerecolor'), act:()=>click('btnCreRecolor')},
                   {sep:1}, {l: gameOk('ie')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('ie')} ] },
     { id:'lh', btn:'btnFolder', name:()=>'Lionheart', short:'Lionheart', main:()=>X('Cargar la carpeta Data','Load the Data folder'),
       items:()=>[ {l: gameOk('lh')? X('Cambiar la carpeta Data…','Change the Data folder…') : X('Cargar la carpeta Data…','Load the Data folder…'), icon:ICO('folder'), act:()=>loadGame('lh')},
@@ -113,6 +114,7 @@ const GFMENU=(()=>{
         {l:X('Visualizador de contenido','Content viewer'), icon:ICO('viewer'), act:()=>click('btnViewer')},
         {l:'MDL16 → BAM', icon:ICO('bam'), act:()=>click('btnBamTool')},
         {l:X('Criatura → BAM','Creature → BAM'), icon:ICO('crebam'), act:()=>click('btnCreBam')},
+        {l:X('Recolorear criatura del juego','Recolour a game creature'), icon:ICO('crerecolor'), act:()=>click('btnCreRecolor')},
         {l:X('Mapamundi','World map'), icon:ICO('worldmap'), act:()=>click('btnWorldmap')},
         {l:X('Recolorear imágenes','Recolour images'), icon:ICO('recolor'), act:()=>click('btnRecolorTool')} ]},
       { id:'help', l:X('Ayuda','Help'), items:[
@@ -228,6 +230,7 @@ const GFMENU=(()=>{
     btnResize:['Cambiar el tamaño','Resize'], btnMove:['Mover (arrastra el objeto)','Move (drag the object)'], btnFlipH:['Voltear en horizontal','Flip horizontally','H'], btnAlign:['Alinear con otro objeto','Align to another object','A'],
     btnModePaint:['Modo Terreno: pintar el suelo','Terrain mode: paint the ground'], btnModePlace:['Modo Objetos: colocar y mover objetos','Objects mode: place and move objects'], btnModeArea:['Modo Área IE: mapa de búsqueda, muros, salidas…','IE area mode: search map, walls, exits…'],
     btnViewer:['Visualizador de contenido','Content viewer'], btnBamTool:['MDL16 → BAM (Infinity Engine)','MDL16 → BAM (Infinity Engine)'], btnCreBam:['Criatura → BAM (BG): animación de criatura con la tabla G','Creature → BAM (BG): creature animation with the G table'],
+    btnCreRecolor:['Recolorear criatura: animaciones nuevas con otros colores (BG1, BG2, IWD1, IWD2)','Recolour a creature: new animations with other colours (BG1, BG2, IWD1, IWD2)'],
     btnWorldmap:['Mapamundi: zonas y conexiones (BP-BGT-Worldmap)','World map: areas and links (BP-BGT-Worldmap)'], btnRecolorTool:['Recolorear imágenes y guardar','Recolour images and save'],
     btnKeys:['Atajos de teclado','Keyboard shortcuts','F1'], btnInfo:['Información, idioma y tema','Information, language and theme'],
     vcGrid:['Cuadrícula',"Grid","Ctrl+'"], btnBg:['Fondo: oscuro · cuadros · claro','Background: dark · checkerboard · light'], vcPanels:['Paneles laterales','Side panels','Tab'],
