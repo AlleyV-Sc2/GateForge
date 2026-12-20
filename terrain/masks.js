@@ -12,6 +12,7 @@ class TiledMask{
     this.tw=Math.ceil(this.W/MASK_TS); this.th=Math.ceil(this.H/MASK_TS);
     this.t=new Array(this.tw*this.th).fill(0); this.ver=0;
   }
+  static RAW=false; static PRE=new Map();
   static forMap(m){ m=m||state.map; return new TiledMask(mapPxW(m), mapPxH(m), maskScaleFor(m)); }
   arr(i){ let a=this.t[i]; if(a instanceof Uint8Array) return a; const n=new Uint8Array(MASK_TS2); if(a===1) n.fill(255); this.t[i]=n; return n; }
   get(x,y){ if(x<0||y<0||x>=this.W||y>=this.H) return 0; const a=this.t[(y>>8)*this.tw+(x>>8)]; return a===0?0:a===1?255:a[((y&255)<<8)|(x&255)]; }
@@ -62,7 +63,23 @@ class TiledMask{
     for(let y0=0;y0<this.H;y0+=256){ const h=Math.min(256,this.H-y0), img=c.createImageData(this.W,h), a=new Uint8Array(this.W*h);
       this.sampleAlpha(0,y0/this.s,this.W,h,1/this.s,a); const d=img.data; for(let i=0;i<a.length;i++){ const v=a[i]; d[i*4]=d[i*4+1]=d[i*4+2]=v; d[i*4+3]=255; } c.putImageData(img,0,y0); }
     return cv; }
-  serialize(){ return this.isFull()?'full' : this.isEmpty()?'empty' : this.toCanvas().toDataURL('image/png'); }
+  serialize(){ if(this.isFull()) return 'full'; if(this.isEmpty()) return 'empty';
+    if(TiledMask.RAW) return {raw:1, W:this.W, H:this.H, t:this.t};          // autosave: the tiles as they are (no PNG: ~¼ s per painted layer)
+    const pre=TiledMask.PRE.get(this); if(pre) return pre;                   // made beforehand off the page's thread (preEncode)
+    return this.toCanvas().toDataURL('image/png'); }
+  // saving: the PNG of every painted mask is made by the browser in the background (toBlob), all at once,
+  // instead of one after another on the page (toDataURL froze it ~¼ s per painted layer)
+  static async preEncode(masks){
+    TiledMask.PRE=new Map(); const jobs=[];
+    for(const m of masks.filter(m=>m && !m.isFull() && !m.isEmpty())){
+      const cv=m.toCanvas();                                                   // one mask per turn: the page breathes between them
+      jobs.push(new Promise(ok=>cv.toBlob(b=>{ if(!b) return ok(); const r=new FileReader(); r.onload=()=>{ TiledMask.PRE.set(m, r.result); ok(); }; r.onerror=()=>ok(); r.readAsDataURL(b); }, 'image/png')));
+      await new Promise(r=>setTimeout(r,0));
+    }
+    await Promise.all(jobs);
+  }
+  fromRaw(o){ if(!o || o.W!==this.W || o.H!==this.H || !Array.isArray(o.t) || o.t.length!==this.t.length){ this.fill(255); return false; }
+    this.t=o.t.map(a=> a instanceof Uint8Array? new Uint8Array(a) : (a===1?1:0)); this.ver++; return true; }
   fromImage(img){ const cv=document.createElement('canvas'); cv.width=this.W; cv.height=this.H; const c=cv.getContext('2d',{willReadFrequently:true}); c.imageSmoothingEnabled=true; c.drawImage(img,0,0,this.W,this.H);
     for(let ty=0;ty<this.th;ty++) for(let tx=0;tx<this.tw;tx++){ const x0=tx*256, y0=ty*256, w=Math.min(256,this.W-x0), h=Math.min(256,this.H-y0);
       const d=c.getImageData(x0,y0,w,h).data; let any=false, all=w===256&&h===256; const a=new Uint8Array(MASK_TS2);

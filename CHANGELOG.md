@@ -1,5 +1,11 @@
 # Changelog — GateForge
 
+## v8.1 — Less lag with a lot of data
+- **Files list**: it drew every file of every folder, hidden or not — with Lionheart's 23 000 files the page kept ~90 000 elements, and every change of mode or search rebuilt them all (0.35–0.5 s each; everything else got slower too). Now it draws only what you see: a folder's rows are made when it opens, big folders show 300 at a time (**Mostrar más**), a search draws at most 400 matches (with a note to type more) and waits for the last key, «open all» opens level by level while the list stays small. The page stays at ~700 elements; changing mode takes ~0.03 s.
+- **Saving**: the PNG of every painted terrain mask is made by the browser in the background, one after another, instead of freezing the page (5 painted layers: one 1.25 s freeze → pieces of 0.15 s at most). The file format doesn't change.
+- **Autosave** keeps the masks as they are (no PNG), so it no longer freezes the page while you paint; **Recuperar** brings the painting back exactly.
+- **Games remembered in Dependencias** load one after another (all five at once fought for the page), a moment after the start screen shows; their files are read 64 at a time, letting the page breathe, and the start screen shows how many it has read («Cargando… 4 300 / 23 000»).
+
 ## v8 — The editor's interface reorganised
 - **Menu bar** (new, at the top): **Archivo · Editar · Ver · Juegos · Herramientas · Ayuda** — every command with its shortcut, so nothing hides behind an icon. The keyboard works in the menus (↑ ↓ Intro, ← → to the next menu, Esc). On the left, **GateForge** goes back to the start screen; then the name of the map (with a dot while it has unsaved changes, also in the window title); on the right, the **target game** (opens Dependencias).
 - **Toolbar in sections**, each with its name under it: **Archivo** (new, open, save · export PNG, export area) · **Edición** · **Objeto** · **Modo** (Terreno / Objetos / Área IE, with names) · **Juegos** · **Herramientas** (viewer, MDL16 → BAM, creature → BAM, world map, recolour) · **Ayuda**. Buttons that can't do anything right now look off (undo with nothing to undo, copy with nothing selected…). On narrow windows what is also in the menus leaves first, so the bar stays in one row.

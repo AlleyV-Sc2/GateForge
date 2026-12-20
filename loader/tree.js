@@ -9,60 +9,113 @@ function buildTree(){
       if(!node.dirs.has(seg)) node.dirs.set(seg,{name:seg,dirs:new Map(),files:[],path:parts.slice(0,i+1).join('\\')});
       node=node.dirs.get(seg);
     }
-    node.files.push({name:parts[parts.length-1], key, kind:state.files.get(key).kind});
+    // what each mode shows, worked out once (it was redone for every file on every redraw)
+    const lp='/'+key.replace(/\\/g,'/').toLowerCase(), name=parts[parts.length-1];
+    node.files.push({name, key, kind:info.kind, lname:name.toLowerCase(), label:name.replace(/\.(png|mcz)$/i,''),
+      tex:lp.includes('/textures/'), env:lp.includes('/environments/'), sp:!!(info.mcz || info.p2m || info.tem)});
   }
+  for(const n of allNodes(root)) n.files.sort((a,b)=>a.name.localeCompare(b.name));
   state.tree=root;
+}
+function allNodes(n, out=[]){ out.push(n); for(const d of n.dirs.values()) allNodes(d,out); return out; }
+
+/* The file list draws only what you can see: the children of a folder are made when it opens, a folder
+   with many files shows them TREE_STEP at a time («Mostrar más»), and the search draws at most
+   TREE_MAX matches. With Lionheart's 23 000 files the page kept ~90 000 elements and every change of
+   mode or search rebuilt them all (a third of a second or more each time). */
+const TREE_STEP=300, TREE_MAX=400, TREE_BUDGET=1500;
+const TREE={ open:new Set(), shut:new Set(), budget:Infinity };     // opened folders · first-level folders closed by hand (they start open)
+// Which files each mode shows: Terrain → Textures folder · Objects / Area → Models/Environments folder (+ PoR2 / ToEE objects)
+const treeKey=()=> state.mode==='paint'? 'p' : 'o';
+function shows(fl){ return state.mode==='paint'? fl.tex : (fl.sp || fl.env); }
+function modeShows(fl){ return fl && fl.tex!==undefined? shows(fl) : (()=>{ const p='/'+(fl.key||'').replace(/\\/g,'/').toLowerCase();
+  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m || i.tem) return true; }
+  return state.mode==='paint' ? p.includes('/textures/') : p.includes('/environments/'); })(); }
+function countFiles(node){
+  const k=treeKey(); if(!node._c) node._c={};
+  if(node._c[k]==null){ let n=0; for(const fl of node.files) if(shows(fl)) n++; for(const d of node.dirs.values()) n+=countFiles(d); node._c[k]=n; }
+  return node._c[k];
+}
+function subtreeMatches(node,filter){
+  for(const fl of node.files) if(shows(fl) && fl.lname.includes(filter)) return true;
+  for(const d of node.dirs.values()) if(subtreeMatches(d,filter)) return true;
+  return false;
 }
 function renderTree(filter){
   const host=$('tree'); host.innerHTML='';
   if(!state.tree){ const d=document.createElement('div'); d.className='terr-empty'; d.textContent=t('tree_empty'); host.appendChild(d); return; }
   if(countFiles(state.tree)===0){ const d=document.createElement('div'); d.className='terr-empty'; d.textContent = state.mode==='paint' ? t('tree_empty_tex') : t('tree_empty_obj'); host.appendChild(d); return; }
-  host.appendChild(renderNode(state.tree, 0, (filter||'').trim().toLowerCase(), true));
+  const q=(filter||'').trim().toLowerCase();
+  if(q) return renderSearch(host, q);
+  TREE.budget=TREE_BUDGET;
+  host.appendChild(folderList(state.tree));
 }
-// Which files each mode shows: Terrain → Textures folder · Objects → Models/Environments folder
-function modeShows(fl){
-  const p='/'+(fl.key||'').replace(/\\/g,'/').toLowerCase();
-  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m || i.tem) return true; }      // Pool of Radiance rooms and objects, ToEE models
-  return state.mode==='paint' ? p.includes('/textures/') : p.includes('/environments/');
+function folderRow(d, open, onToggle){
+  const wrap=document.createElement('div');
+  const row=document.createElement('div'); row.className='tfolder'+(open?' open':''); row.dataset.path=d.path;
+  row.innerHTML=`<span class="arr">▶</span><span class="fname">📁 ${esc(d.name)}</span><span class="badge">${countFiles(d)}</span>`;
+  const kids=document.createElement('div'); kids.className='tchildren'; if(!open) kids.style.display='none';
+  row.onclick=()=>onToggle(row, kids);
+  wrap.appendChild(row); wrap.appendChild(kids); return [wrap, kids];
 }
-function renderNode(node, depth, filter, isRoot){
-  const frag=document.createDocumentFragment();
-  const dirs=[...node.dirs.values()].sort((a,b)=>a.name.localeCompare(b.name));
-  for(const d of dirs){
+function fileRow(fl){
+  const el=document.createElement('div'); el.className='tfile'; el.draggable=true; el.dataset.key=fl.key;
+  if(fl.key===state.selectedPath) el.dataset.sel='1';
+  el.innerHTML=`<span class="dot ${fl.kind==='tex'?'tex':'obj'}"></span><span class="lbl">${esc(fl.label)}</span>`;
+  el.onclick=()=>selectFile(fl.key, el);
+  el.ondragstart=ev=>{ ev.dataTransfer.setData('text/path', fl.key); ev.dataTransfer.effectAllowed='copy'; };
+  return el;
+}
+function moreRow(n, onClick){
+  const m=document.createElement('div'); m.className='tmore';
+  m.textContent= state.lang==='en'? `Show ${Math.min(n,TREE_STEP)} more (${n} left)` : `Mostrar ${Math.min(n,TREE_STEP)} más (quedan ${n})`;
+  m.onclick=onClick; return m;
+}
+// a folder's content: its sub-folders (each made when it opens) and its files, TREE_STEP at a time
+const isOpen=(d,top)=> top? !TREE.shut.has(d.path) : TREE.open.has(d.path);
+function setOpen(d,top,o){ if(top){ if(o) TREE.shut.delete(d.path); else TREE.shut.add(d.path); } else { if(o) TREE.open.add(d.path); else TREE.open.delete(d.path); } }
+function folderList(node){
+  const box=document.createElement('div'), top=node===state.tree;
+  for(const d of [...node.dirs.values()].sort((a,b)=>a.name.localeCompare(b.name))){
     if(countFiles(d)===0) continue;
-    if(filter && !subtreeMatches(d,filter)) continue;
-    const wrap=document.createElement('div');
-    const row=document.createElement('div'); row.className='tfolder';
-    if(filter||isRoot) row.classList.add('open');
-    row.innerHTML=`<span class="arr">▶</span><span class="fname">📁 ${esc(d.name)}</span><span class="badge">${countFiles(d)}</span>`;
-    const kids=document.createElement('div'); kids.className='tchildren';
-    if(!(filter||isRoot)) kids.style.display='none';
-    kids.appendChild(renderNode(d, depth+1, filter, false));
-    row.onclick=()=>{ const open=row.classList.toggle('open'); kids.style.display=open?'':'none'; };
-    wrap.appendChild(row); wrap.appendChild(kids); frag.appendChild(wrap);
+    const open=isOpen(d,top);
+    const [wrap,kids]=folderRow(d, open, (row,k)=>{
+      const o=!row.classList.contains('open'); row.classList.toggle('open',o); k.style.display=o?'':'none';
+      setOpen(d,top,o); if(o && !k.firstChild) k.appendChild(folderList(d)); });
+    if(open) kids.appendChild(folderList(d));
+    box.appendChild(wrap);
   }
-  const files=[...node.files].sort((a,b)=>a.name.localeCompare(b.name));
-  for(const fl of files){
-    if(!modeShows(fl)) continue;
-    if(filter && !fl.name.toLowerCase().includes(filter)) continue;
-    const el=document.createElement('div'); el.className='tfile'; el.draggable=true; el.dataset.key=fl.key;
-    el.innerHTML=`<span class="dot ${fl.kind==='tex'?'tex':'obj'}"></span><span class="lbl">${esc(fl.name.replace(/\.(png|mcz)$/i,''))}</span>`;
-    el.onclick=()=>selectFile(fl.key, el);
-    el.ondragstart=ev=>{ ev.dataTransfer.setData('text/path', fl.key); ev.dataTransfer.effectAllowed='copy'; };
-    frag.appendChild(el);
-  }
-  const box=document.createElement('div'); box.appendChild(frag); return box;
+  const files=node.files.filter(shows); let shown=0;
+  const more=first=>{ const step= first? Math.min(TREE_STEP, Math.max(0,TREE.budget)) : TREE_STEP;   // a drawing makes TREE_BUDGET rows at most; «Mostrar más» goes on
+    const end=Math.min(files.length, shown+step), frag=document.createDocumentFragment();
+    if(first) TREE.budget-=end-shown;
+    for(;shown<end;shown++) frag.appendChild(fileRow(files[shown]));
+    if(shown<files.length) frag.appendChild(moreRow(files.length-shown, e=>{ e.currentTarget.remove(); more(false); }));
+    box.appendChild(frag); };
+  more(true);
+  return box;
 }
-function subtreeMatches(node,filter){
-  for(const fl of node.files) if(modeShows(fl) && fl.name.toLowerCase().includes(filter)) return true;
-  for(const d of node.dirs.values()) if(subtreeMatches(d,filter)) return true;
-  return false;
+// search: the folders with matches, open, and at most TREE_MAX files
+function renderSearch(host, q){
+  let left=TREE_MAX, total=0;
+  const walk=node=>{
+    const box=document.createElement('div'); let any=false;
+    for(const d of [...node.dirs.values()].sort((a,b)=>a.name.localeCompare(b.name))){
+      if(!subtreeMatches(d,q)) continue;
+      const [wrap,kids]=folderRow(d, true, (row,k)=>{ const o=!row.classList.contains('open'); row.classList.toggle('open',o); k.style.display=o?'':'none'; });
+      const sub=walk(d); if(!sub) continue; kids.appendChild(sub); box.appendChild(wrap); any=true;
+    }
+    for(const fl of node.files){ if(!shows(fl) || !fl.lname.includes(q)) continue; total++; if(left>0){ box.appendChild(fileRow(fl)); left--; any=true; } }
+    return any? box : null;
+  };
+  const res=walk(state.tree);
+  if(res) host.appendChild(res);
+  if(total>TREE_MAX){ const m=document.createElement('div'); m.className='terr-empty';
+    m.textContent= state.lang==='en'? `${total} matches: showing ${TREE_MAX}. Type more letters to narrow it.` : `${total} resultados: se ven ${TREE_MAX}. Escribe más letras para afinar.`; host.prepend(m); }
+  else if(!res){ const m=document.createElement('div'); m.className='terr-empty'; m.textContent= state.lang==='en'? 'Nothing found' : 'No hay resultados'; host.appendChild(m); }
 }
-function countFiles(node){
-  let n=0; for(const fl of node.files) if(modeShows(fl)) n++;
-  for(const d of node.dirs.values()) n+=countFiles(d); return n;
-}
-$('search').addEventListener('input', e=> renderTree(e.target.value));
+// typing in the search box redraws a moment after the last key, not on every key
+{ let tq=0; $('search').addEventListener('input', e=>{ clearTimeout(tq); const v=e.target.value; tq=setTimeout(()=>renderTree(v), v.trim()? 140 : 0); }); }
 
 function selectFile(key, el){
   state.selectedPath=key;
@@ -116,11 +169,17 @@ function showPreview(key){
 
 // Expand / collapse every folder in the tree
 function setAllTreeFolders(open){
-  document.querySelectorAll('#tree .tfolder').forEach(row=>{
-    row.classList.toggle('open',open);
-    const kids=row.nextElementSibling;
-    if(kids && kids.classList.contains('tchildren')) kids.style.display=open?'':'none';
-  });
+  if(!state.tree) return;
+  TREE.open.clear(); TREE.shut.clear();
+  // «open all»: level by level while the list stays reasonable (Lionheart has ~2 700 folders and 23 000 files)
+  if(open){ let rows=0, q=[...state.tree.dirs.values()];
+    while(q.length){ const next=[];
+      for(const d of q){ if(countFiles(d)===0) continue; const own=d.files.filter(shows).length, kids=[...d.dirs.values()].filter(x=>countFiles(x)>0);
+        if(rows+1+Math.min(own,TREE_STEP)+kids.length>TREE_BUDGET) continue;
+        rows+=1+Math.min(own,TREE_STEP)+kids.length; TREE.open.add(d.path); next.push(...kids); }
+      q=next; } }
+  else { for(const d of state.tree.dirs.values()) TREE.shut.add(d.path); }
+  renderTree($('search').value);
 }
 $('treeOpenAll').onclick =()=>setAllTreeFolders(true);
 $('treeCloseAll').onclick=()=>setAllTreeFolders(false);

@@ -45,6 +45,7 @@ const GFDOC=(()=>{
 
   /* ---------- save / open */
   const json=()=>JSON.stringify(serializeMap(),null,1);
+  async function jsonAsync(){ try{ await TiledMask.preEncode(state.map.terrainLayers.map(L=>L.mask)); return json(); } finally{ TiledMask.PRE=new Map(); } }
   const safe=s=>String(s||'mapa').replace(/\.json$/i,'').replace(/[^\w\- .()áéíóúñüÁÉÍÓÚÑÜ]+/g,'_').trim()||'mapa';
   async function perm(h, ask){ try{ const o={mode:'readwrite'}; if(await h.queryPermission(o)==='granted') return true; return ask? (await h.requestPermission(o))==='granted' : false; }catch(_e){ return false; } }
   async function write(h, text){ const w=await h.createWritable(); await w.write(text); await w.close(); }
@@ -53,7 +54,7 @@ const GFDOC=(()=>{
     if(busy) return; if(!handle) return saveAs();
     busy=true;
     try{ if(!(await perm(handle,true))){ busy=false; return saveAs(); }
-      toast(t('t_saving')); await write(handle, json()); saved(); addRecent(handle, name); toast('💾 '+X('Guardado','Saved')+' · '+handle.name); return true; }
+      toast(t('t_saving')); await write(handle, await jsonAsync()); saved(); addRecent(handle, name); toast('💾 '+X('Guardado','Saved')+' · '+handle.name); return true; }
     catch(e){ console.error(e); toast('⚠ '+X('No se pudo guardar: ','Could not save: ')+(e&&e.message||e), true); return false; }
     finally{ busy=false; }
   }
@@ -63,10 +64,10 @@ const GFDOC=(()=>{
       if(window.showSaveFilePicker){
         let h; try{ h=await window.showSaveFilePicker({id:'gf-maps', suggestedName:safe(name)+'.json', types:[{description:X('Mapa de GateForge','GateForge map'), accept:{'application/json':['.json']}}]}); }
         catch(_e){ return false; }                                     // cancelled
-        toast(t('t_saving')); await write(h, json()); handle=h; name=h.name.replace(/\.json$/i,''); saved(); addRecent(h, name); toast('💾 '+X('Guardado','Saved')+' · '+h.name); return true;
+        toast(t('t_saving')); await write(h, await jsonAsync()); handle=h; name=h.name.replace(/\.json$/i,''); saved(); addRecent(h, name); toast('💾 '+X('Guardado','Saved')+' · '+h.name); return true;
       }
       toast(t('t_saving'));                                            // no file API: download, as before
-      const blob=new Blob([json()],{type:'application/json'}), a=document.createElement('a');
+      const blob=new Blob([await jsonAsync()],{type:'application/json'}), a=document.createElement('a');
       a.href=URL.createObjectURL(blob); a.download=safe(name)+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
       saved(); toast(t('t_saved')); return true;
     } catch(e){ console.error(e); toast('⚠ '+X('No se pudo guardar: ','Could not save: ')+(e&&e.message||e), true); return false; }
@@ -113,14 +114,14 @@ const GFDOC=(()=>{
     if(busy || !modified() || rev===autoRev) return;
     if(!force && Date.now()-autoAt<autoEvery) return;
     autoAt=Date.now(); const r0=rev, t0=performance.now();
-    try{ const txt=json(), dt=performance.now()-t0;
-      if(dt>1500) autoEvery=Math.min(600000, autoEvery*2);                 // a big map: less often
-      auto={name, time:Date.now(), size:txt.length}; await put('autosave', {...auto, json:txt}); autoRev=r0;
+    try{ let map; TiledMask.RAW=true; try{ map=serializeMap(); } finally{ TiledMask.RAW=false; }
+      auto={name, time:Date.now()}; await put('autosave', {...auto, map}); autoRev=r0;         // the store copies it at once (painting can go on)
+      if(performance.now()-t0>800) autoEvery=Math.min(600000, autoEvery*2);                   // a very big map: less often
     }catch(e){ console.warn('autosave',e); }
   }
   async function recover(){
-    const a=await get('autosave'); if(!a || !a.json){ auto=null; toast(X('No hay nada que recuperar','Nothing to recover'),true); return false; }
-    let d; try{ d=JSON.parse(a.json); }catch(_e){ toast(t('t_badJson'),true); return false; }
+    const a=await get('autosave'); if(!a || !(a.map || a.json)){ auto=null; toast(X('No hay nada que recuperar','Nothing to recover'),true); return false; }
+    let d; try{ d= a.map || JSON.parse(a.json); }catch(_e){ toast(t('t_badJson'),true); return false; }
     expect(a.name, null, true); loadMap(d); toast('↺ '+X('Mapa recuperado: guárdalo con Ctrl+S','Map recovered: save it with Ctrl+S')); return true;
   }
   async function discardAutosave(){ auto=null; await del('autosave'); if(typeof GFSTART!=='undefined') GFSTART.draw(); }
@@ -146,7 +147,7 @@ const GFDOC=(()=>{
     lastMap=state.map; ui();
     const [r,a]=await Promise.all([get('recent'), get('autosave')]);
     recent=Array.isArray(r)? r.filter(x=>x && x.handle) : [];
-    auto= a && a.json ? {name:a.name, time:a.time, size:a.size} : null;
+    auto= a && (a.map || a.json) ? {name:a.name, time:a.time} : null;
     if(typeof GFSTART!=='undefined') GFSTART.draw();
     setInterval(()=>{ watch(); autosave(false); }, 400);
   }

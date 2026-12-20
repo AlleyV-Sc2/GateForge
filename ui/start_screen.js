@@ -14,7 +14,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v8';
+  const VERSION='v8.1';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -95,25 +95,39 @@ const GFSTART=(()=>{
   const getH=id=>idbDo('readonly',s=>s.get(id)).catch(()=>null);
 
   /* status of each game: ok · loading · perm (remembered, needs a click) · saved (remembered) · none */
-  const S={ status:{}, path:{}, handles:{}, open:false, scan:null, scanning:false, target:LS.get('gf.target','eet'), auto:LS.get('gf.deps.auto',true), idx:0, el:null };
+  const S={ status:{}, prog:{}, path:{}, handles:{}, open:false, scan:null, scanning:false, target:LS.get('gf.target','eet'), auto:LS.get('gf.deps.auto',true), idx:0, el:null };
   const statusOf=g=> S.status[g.id]==='loading' ? 'loading' : g.loaded() ? 'ok' : (S.status[g.id]||'none');
 
   // a folder handle → File[] with the paths the loaders expect (webkitRelativePath = «folder/sub/file»)
-  async function filesOf(h, keep){
-    const out=[], root=h.name;
+  // the files of a remembered folder: first the list, then the files in batches of 64 at a time, letting the page
+  // breathe between batches (Lionheart's Data has ~23 000: one by one, it took long and the page stuttered)
+  const pause=()=>new Promise(r=>setTimeout(r,0));
+  async function filesOf(h, keep, onProgress){
+    const list=[], root=h.name; let seen=0;
     async function walk(dh, rel, depth){
       for await (const [name, e] of dh.entries()){
         const p=rel? rel+'/'+name : name;
         if(e.kind==='directory'){ if(depth<8 && !SKIP.test(name)) await walk(e, p, depth+1); continue; }
+        if(++seen%2000===0) await pause();
         if(keep && !keep(root+'/'+p)) continue;
-        try{ const f=await e.getFile(); Object.defineProperty(f,'webkitRelativePath',{value:root+'/'+p, configurable:true}); out.push(f); }catch(_e){}
+        list.push([e, root+'/'+p]);
       }
     }
-    await walk(h,'',0); return out;
+    await walk(h,'',0);
+    const out=[], B=64;
+    for(let i=0;i<list.length;i+=B){
+      const part=await Promise.all(list.slice(i,i+B).map(([e,rp])=>e.getFile().then(f=>{ Object.defineProperty(f,'webkitRelativePath',{value:rp, configurable:true}); return f; }, ()=>null)));
+      for(const f of part) if(f) out.push(f);
+      if(onProgress) onProgress(out.length, list.length);
+      await pause();
+    }
+    return out;
   }
+  let progT=0;
   async function loadHandle(id, h){
-    const g=G(id); S.status[id]='loading'; draw();
-    try{ const files=await filesOf(h, g.keep); await g.load(files); S.status[id]= g.loaded()? 'ok' : 'saved'; }
+    const g=G(id); S.status[id]='loading'; S.prog[id]=null; draw();
+    const prog=(n,tot)=>{ S.prog[id]=[n,tot]; const now=Date.now(); if(now-progT>350){ progT=now; draw(); } };
+    try{ const files=await filesOf(h, g.keep, prog); S.prog[id]=null; draw(); await pause(); await g.load(files); S.status[id]= g.loaded()? 'ok' : 'saved'; }
     catch(e){ console.error(e); S.status[id]='saved'; toast('⚠ '+g.short+': '+(e&&e.message||e),true); }
     draw();
   }
@@ -237,7 +251,7 @@ const GFSTART=(()=>{
     S.host.hidden=false; draw(); const x=S.host.querySelector('.gfs-x'); if(x) x.focus();
   }
   function closeDeps(){ if(S.host){ S.host.hidden=true; S.host.innerHTML=''; } if(typeof GFMENU!=='undefined') GFMENU.tick(); }
-  function stText(g,s){ const t=T(); return s==='ok'? t.ok+g.detail() : s==='loading'? t.loading : s==='perm'? t.perm : s==='saved'? t.saved : t.none; }
+  function stText(g,s){ const t=T(), pr=S.prog[g.id]; return s==='ok'? t.ok+g.detail() : s==='loading'? t.loading+(pr? ` ${pr[0].toLocaleString(en()?'en-GB':'es-ES')} / ${pr[1].toLocaleString(en()?'en-GB':'es-ES')}` : '') : s==='perm'? t.perm : s==='saved'? t.saved : t.none; }
   function deps(){
     const t=T(), F=S.scan&&S.scan.found;
     const card=g=>{ const s=statusOf(g), has=!!S.handles[g.id];
@@ -309,12 +323,15 @@ const GFSTART=(()=>{
   async function init(){
     backPanel();
     // remembered folders: load them again (if «load on open» and the browser still allows it)
+    const queue=[];
     if(typeof indexedDB!=='undefined') for(const g of GAMES){
       const r=await getH(g.id); if(!r || !r.h) continue;
       S.handles[g.id]=r.h; S.path[g.id]=r.path||r.h.name; S.status[g.id]='perm';
-      if(await permitted(r.h,false)){ S.status[g.id]='saved'; if(S.auto) loadHandle(g.id, r.h); }
+      if(await permitted(r.h,false)){ S.status[g.id]='saved'; if(S.auto) queue.push([g.id, r.h]); }
     }
     draw();
+    // one game after another (all five at once fought for the page), once the start screen has shown
+    if(queue.length){ await new Promise(r=>setTimeout(r,700)); for(const [id,h] of queue){ if(!G(id).loaded()) await loadHandle(id,h); } }
   }
   function start(){
     const skip= /[?&]nostart\b/.test(location.search) || LS.get('gf.nostart',false);

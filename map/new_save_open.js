@@ -80,7 +80,8 @@ function loadMap(d){
         opacity:(sl.opacity==null?1:sl.opacity), blend:sl.blend||'source-over', tex:{...TEX0,...(sl.tex||{})}, adj:{...ADJ0,...(sl.adj||{})}, color:sl.color||'#6b5a3e', mask:TiledMask.forMap(m) };
       if(L.type==='color') L.texKey=null;
       m.terrainLayers.push(L);
-      if(sl.mask==='full' || sl.mask==null && (d.version||0)>=6) { L.mask.fill(255); done(); }
+      if(sl.mask && typeof sl.mask==='object' && sl.mask.raw){ L.mask.fromRaw(sl.mask); done(); }      // from an autosave (ui/document.js)
+      else if(sl.mask==='full' || sl.mask==null && (d.version||0)>=6) { L.mask.fill(255); done(); }
       else if(sl.mask==='empty' || !sl.mask) done();
       else { const img=new Image(); img.onload=()=>{ L.mask.fromImage(img); L.mask.compact(); done(); }; img.onerror=done; img.src=sl.mask; }
       if(L.texKey) getImage(L.texKey);
