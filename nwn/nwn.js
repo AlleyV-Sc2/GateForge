@@ -8,11 +8,16 @@
      shadows (nwn/nwn_scene.js + nwn/nwn_render.js). The picture is drawn again from the game when the map is opened
      (the map file keeps only which area and which options), so the NWN folder must be loaded to see it.
    · «Guardar PNG»: the same picture as a file.
-   This first tool only makes the picture; the search map, walls and doors from the game come later. */
+   · ⚙️ Automático (and when the area is opened): from the game's walk meshes and the drawing itself —
+     search map (the surface under each spot, surfacemat.2da → the 16 BG materials), light map (sun and shadow
+     where a character stands), walls (where the picture is nearer the camera than the floor behind it, with the
+     baseline at the foot of what covers), exits (transition triggers and doors), entrances (the waypoints and doors
+     that transitions of the module lead to) and map notes. Doors stay drawn closed in the picture. */
 const NWN1=(()=>{
   const T=(es,en)=>state.lang==='en'? en : es;
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const OPT_KEY='gf.nwnopt', OPT_DEF={ppm:40, shadows:true, obj:true, lowWalls:true, northTop:false};
+  const OPT_KEY='gf.nwnopt', OPT_DEF={ppm:40, shadows:true, obj:true, lowWalls:true, northTop:false, auto:true};
+  const SE=Math.sin(48.6*Math.PI/180), CE=Math.cos(48.6*Math.PI/180), U32=0xFFFFFFFF;
   const opts=()=>{ try{ return {...OPT_DEF, ...JSON.parse(localStorage.getItem(OPT_KEY)||'{}')}; }catch(_e){ return {...OPT_DEF}; } };
   const saveOpts=o=>{ try{ localStorage.setItem(OPT_KEY, JSON.stringify(o)); }catch(_e){} };
   let R=null, ready=false, modNames=new Map(), areaCache=new Map(), queue=Promise.resolve(), curMod=null;
@@ -72,6 +77,126 @@ const NWN1=(()=>{
     });
   }
 
+  /* ---------- ⚙️ automatic: search map, light map, walls, exits, entrances, notes */
+  // surfacemat.2da → BG search map: 0 obstacle · 1 sand · 2 wood · 4 stone (echo) · 5 grass · 6 water · 7 stone ·
+  // 8 obstacle you can see over · 9 wood 2 · 11 water 2 · 12 deep water · 15 grass 2
+  const SRMAP={0:0, 1:1, 2:0, 3:5, 4:7, 5:2, 6:6, 7:8, 8:8, 9:9, 10:7, 11:6, 12:11, 13:11, 14:15, 15:0, 16:0, 17:12, 18:7, 19:15, 20:1, 21:7, 22:4, 30:7};
+  let SMAT=null; const BLOCK=new Set([0,8,10,12,13]);
+  async function srTable(){ if(SMAT) return SMAT; SMAT=new Uint8Array(256).fill(8);
+    const t=await R.twoda('surfacemat'); if(t) t.rows.forEach((r,i)=>{ if(i<256) SMAT[i]= r && r.walk==='1'? 7 : 8; });
+    for(const k in SRMAP) SMAT[k]=SRMAP[k]; return SMAT; }
+  // the tags transitions of a module lead to (their waypoints and doors are the entrances)
+  const targets=new Map();
+  async function moduleTargets(file){
+    if(targets.has(file)) return targets.get(file);
+    const out=new Set();
+    for(const a of await R.areas()){ const g=await R.gff(a.res,'git'); if(!g) continue;
+      for(const t of (g.TriggerList||[])) if(t.LinkedTo) out.add(String(t.LinkedTo).toLowerCase());
+      for(const d of (g['Door List']||[])) if(d.LinkedTo) out.add(String(d.LinkedTo).toLowerCase()); }
+    targets.set(file,out); return out;
+  }
+  const nm=(s,n)=>String(s||'').replace(/[^\x20-\x7E]/g,'').trim().slice(0,n||32);
+  function recs(a){
+    if(!a.recs) a.recs={ isNew:true, res:'', name:'', wed:'', header:{flags:0, north:'', northFlags:0, east:'', eastFlags:0, south:'', southFlags:0, west:'', westFlags:0, restDay:'', restNight:'', fog:0, wind:0},
+      songs:null, rest:null, variables:[], tiled:[], actors:[], triggers:[], infos:[], containers:[], doors:[], anims:[], ambients:[], spawns:[], notes:[], traps:[], explored:'', wedDoors:[], wedOverlays:null };
+    if(!Array.isArray(a.recs.notes)) a.recs.notes=[]; return a.recs;
+  }
+  // r: a render made with {grid}; writes into the open map's area
+  async function apply(m, r, file){
+    const G=r.grid, sc=r.scene, ppm=r.ppm, top=r.top, tab=await srTable();
+    if(!G) throw new Error(T('Esta área no tiene suelo para andar','This area has no walking floor'));
+    // everything that has to be read first, so the area changes all at once
+    let tg=null; try{ tg=await moduleTargets(curMod); }catch(e){ console.warn('nwn targets',e); tg=new Set(); }
+    if(state.map!==m) return null;
+    const a=AREA.A(), d=AREA.dims();
+    const out={walk:0, walls:0, exits:0, entr:0, notes:0};
+    // --- search map and light map: each BG cell takes the grid cells inside it
+    const L=r.light, flat=Math.SQRT1_2, sr=a.sr, lm=a.lm, cnt=new Uint16Array(16);
+    for(let sy=0;sy<a.gh;sy++) for(let sx=0;sx<a.gw;sx++){
+      const gx0=Math.floor(sx*d.cw/G.cell), gx1=Math.max(gx0+1,Math.floor((sx+1)*d.cw/G.cell)), gy0=Math.floor(sy*d.ch/G.cell), gy1=Math.max(gy0+1,Math.floor((sy+1)*d.ch/G.cell));
+      cnt.fill(0); let lit=0, n=0;
+      for(let gy=gy0;gy<gy1&&gy<G.gh;gy++) for(let gx=gx0;gx<gx1&&gx<G.gw;gx++){ const k=gy*G.gw+gx, mt=G.mat[k]; if(!mt) continue; cnt[tab[mt-1]]++; lit+=G.lit[k]; n++; }
+      const i=sy*a.gw+sx;
+      if(!n){ sr[i]=0; continue; }
+      let best=0; for(let v=1;v<16;v++) if(cnt[v]>cnt[best]) best=v;
+      sr[i]=best; if(!BLOCK.has(best)) out.walk++;
+      const v=lit/n/255;
+      for(let c=0;c<3;c++) lm[i*3+c]=Math.round(255*Math.min(1,(L.amb[c]+L.dif[c]*v)/(L.amb[c]+L.dif[c]*flat)));
+    }
+    // --- walls: a spot is a wall where the picture is nearer the camera than the floor at that spot, and someone can
+    //     stand on that floor (a street behind a roof, the ground behind a fence); deep water and the inside of
+    //     buildings are left out: nobody stands there
+    const W=sc.W*10, H=sc.H*10, HC=0.5, hw=Math.ceil(W/HC)+1, hh=Math.ceil(H/HC)+1, zlo=new Float32Array(hw*hh).fill(NaN), zhi=new Float32Array(hw*hh).fill(NaN), hsr=new Uint8Array(hw*hh);
+    const P=sc.walk.P, WM=sc.walk.M;
+    for(let f=0;f<P.length;f+=9){ const ax=P[f],ay=P[f+1],az=P[f+2],bx=P[f+3],by=P[f+4],bz=P[f+5],cx=P[f+6],cy=P[f+7],cz=P[f+8];
+      const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy); if(Math.abs(den)<1e-9) continue;
+      const i0=Math.max(0,Math.floor(Math.min(ax,bx,cx)/HC)), i1=Math.min(hw-1,Math.ceil(Math.max(ax,bx,cx)/HC)), j0=Math.max(0,Math.floor(Math.min(ay,by,cy)/HC)), j1=Math.min(hh-1,Math.ceil(Math.max(ay,by,cy)/HC));
+      for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const px=i*HC, py=j*HC;
+        const l0=((by-cy)*(px-cx)+(cx-bx)*(py-cy))/den, l1=((cy-ay)*(px-cx)+(ax-cx)*(py-cy))/den, l2=1-l0-l1;
+        if(l0<-0.02||l1<-0.02||l2<-0.02) continue;
+        const z=l0*az+l1*bz+l2*cz, k=j*hw+i; if(!(z>=zlo[k])) zlo[k]= isNaN(zlo[k])? z : Math.min(zlo[k],z);
+        if(!(z<=zhi[k])){ zhi[k]= isNaN(zhi[k])? z : Math.max(zhi[k],z); hsr[k]=tab[WM[f/9]]; } } }
+    const span=G.d1-G.d0, thr=Math.round(0.6/span*65535), occ=new Uint8Array(G.gw*G.gh), F=new Float32Array(G.gw*G.gh);
+    for(let gy=0;gy<G.gh;gy++) for(let gx=0;gx<G.gw;gx++){ const k=gy*G.gw+gx;
+      if(!G.mat[k] || BLOCK.has(tab[G.mat[k]-1]) || G.dv[k]===65535 || G.dv[k]>=G.dw[k]-thr) continue;
+      occ[k]=1;
+      const px=(gx+0.5)*G.cell, py=(gy+0.5)*G.cell, A=top-py/ppm, D=G.d0+G.dv[k]/65535*span, y=SE*A+CE*D, z=CE*A-SE*D, x=px/ppm;
+      const hk=Math.max(0,Math.min(hh-1,Math.round(y/HC)))*hw+Math.max(0,Math.min(hw-1,Math.round(x/HC)));
+      let zg= zhi[hk]<=z+0.3? zhi[hk] : zlo[hk]; if(isNaN(zg)) zg=z;
+      F[k]=Math.max(py,(top-SE*y-CE*zg)*ppm); }
+    const WP=POR2AUTO.wallPolys({G:occ, F, gw:G.gw, gh:G.gh, CELL:G.cell}, 32), Hm=mapPxH(m)-1, cy=v=>Math.max(0,Math.min(Hm,v));
+    a.walls=a.walls.filter(w=>!w.nwn).concat(WP.map(w=>({id:a.nextId++, pts:w.pts, base:[w.base[0],cy(w.base[1]),w.base[2],cy(w.base[3])], flags:13, auto:true, nwn:true})));
+    out.walls=WP.length;
+    // --- exits: transition triggers and doors; entrances: where the module's transitions lead; notes
+    const px=(x,y,z)=>[Math.round(x*ppm), Math.round((top-SE*y-CE*(z||0))*ppm)], git=sc.git||{};
+    const travel=a.travel.filter(t=>!t.nwn), entr=a.entr.filter(e=>!e.nwn), usedT=new Set(travel.map(t=>t.name)), usedE=new Set(entr.map(e=>e.name));
+    const uniqIn=used=>b=>{ b=b||'Exit'; let n=b, i=2; while(used.has(n)) n=(b.slice(0,29)+i++); used.add(n); return n; };
+    let uniq=uniqIn(usedT);
+    // can someone stand at a world point? (the walk mesh under it)
+    const standWorld=(x,y)=>{ const i=Math.round(x/HC), j=Math.round(y/HC); if(i<0||j<0||i>=hw||j>=hh) return false; const k=j*hw+i; return !isNaN(zhi[k]) && !BLOCK.has(hsr[k]); };
+    for(const t of (git.TriggerList||[])){ if(t.Type!==1 && !t.LinkedTo) continue; const g=t.Geometry||[]; if(g.length<3) continue;
+      const pts=[]; for(const q of g){ const [X,Y]=px(t.XPosition+q.PointX, t.YPosition+q.PointY, t.ZPosition+q.PointZ); pts.push(X,Y); }
+      travel.push({id:a.nextId++, name:uniq(nm(t.Tag)||'Tran'), pts, dest:'', entrance:'', nwn:true, nwnDest:String(t.LinkedTo||'')}); }
+    for(const dr of (git['Door List']||[])){ if(!dr.LinkedTo) continue;
+      const c=Math.cos(dr.Bearing||0), s2=Math.sin(dr.Bearing||0), pts=[];
+      for(const [u,v] of [[-1.3,-1],[1.3,-1],[1.3,1],[-1.3,1]]){ const [X,Y]=px(dr.X+c*u-s2*v, dr.Y+s2*u+c*v, dr.Z); pts.push(X,Y); }
+      travel.push({id:a.nextId++, name:uniq(nm(dr.Tag)||'Door'), pts, dest:'', entrance:'', nwn:true, nwnDest:String(dr.LinkedTo), door:true}); }
+    const orient=(dx,dy)=>{ if(!dx && !dy) return 0; const ang=Math.atan2(-dx,-dy)*180/Math.PI; return ((Math.round(ang/22.5)%16)+16)%16; };
+    uniq=uniqIn(usedE);
+    for(const w of (git.WaypointList||[])){ if(!tg.has(String(w.Tag||'').toLowerCase())) continue; const [X,Y]=px(w.XPosition,w.YPosition,w.ZPosition);
+      entr.push({id:a.nextId++, name:uniq(nm(w.Tag)||'Entry'), x:X, y:Y, orient:orient(w.XOrientation||0,w.YOrientation||0), nwn:true}); }
+    // a door that transitions lead to: the entrance is in front of it, on the side where one can stand, facing away
+    for(const dr of (git['Door List']||[])){ if(!tg.has(String(dr.Tag||'').toLowerCase())) continue;
+      const c=Math.cos(dr.Bearing||0), s2=Math.sin(dr.Bearing||0), nx=-s2, ny=c; let best=null;
+      for(const sd of [-1,1]){ const wx=dr.X+nx*1.6*sd, wy=dr.Y+ny*1.6*sd; if(standWorld(wx,wy)){ const [X,Y]=px(wx,wy,dr.Z); best={X,Y,dx:nx*sd,dy:ny*sd}; break; } }
+      if(!best){ const [X,Y]=px(dr.X,dr.Y,dr.Z); best={X,Y,dx:0,dy:-1}; }
+      entr.push({id:a.nextId++, name:uniq(nm(dr.Tag)||'Entry'), x:best.X, y:best.Y, orient:orient(best.dx,best.dy), nwn:true}); }
+    a.travel=travel; a.entr=entr; out.exits=travel.filter(t=>t.nwn).length; out.entr=entr.filter(e=>e.nwn).length;
+    const rc=recs(a); rc.notes=rc.notes.filter(n=>!n.nwn);
+    for(const w of (git.WaypointList||[])){ if(!w.HasMapNote) continue; const t=R.name(w.MapNote)||R.name(w.LocalizedName); if(!t) continue; const [X,Y]=px(w.XPosition,w.YPosition,w.ZPosition);
+      rc.notes.push({x:X, y:Y, text:U32, where:1, color:0, text_new:t, nwn:true}); }
+    out.notes=rc.notes.filter(n=>n.nwn).length;
+    out.walkPct=Math.round(out.walk/Math.max(1,a.gw*a.gh)*100);
+    return out;
+  }
+  const summary=o=>T(`✅ ${o.walkPct} % transitable · ${o.walls} muros · ${o.exits} salidas · ${o.entr} entradas · ${o.notes} notas`,`✅ ${o.walkPct} % walkable · ${o.walls} walls · ${o.exits} exits · ${o.entr} entrances · ${o.notes} notes`);
+  let busy=false;
+  async function auto(){
+    const m=state.map; if(!(m && m.source && m.source.kind==='nwn')) return null;
+    if(!ready){ toast(T('⚠ Carga antes Neverwinter Nights (botón del ojo)','⚠ Load Neverwinter Nights first (the eye button)'),true); return null; }
+    const L=m.terrainLayers.find(x=>x.kind==='nwnground'); if(!L) return null;
+    if(busy) return null; busy=true;
+    try{
+      toast(T('⚙️ Automático: leyendo el suelo del área…','⚙️ Automatic: reading the area\'s floor…'));
+      const r=await render(L.module, L.area, L.opt, {grid:{cell:4}, picture:false});
+      if(state.map!==m) return null;
+      AREA.pushUndo();
+      const o=await job(()=>apply(m, r, L.module)); if(!o) return null;
+      AREA.renderPanel(); markDirty(); toast(summary(o)); return o;
+    }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return null; }
+    finally{ busy=false; }
+  }
+
   /* ---------- the ground layer ('nwnground') */
   async function ensure(L){
     if(!ready) throw new Error(T('Carga Neverwinter Nights para ver este mapa','Load Neverwinter Nights to see this map'));
@@ -98,7 +223,7 @@ const NWN1=(()=>{
     let r;
     try{
       toast(T(`👁 Dibujando ${a.name}… (puede tardar unos segundos)`,`👁 Drawing ${a.name}… (it may take a few seconds)`));
-      r=await render(file, a.res, o, {bg:'#000000', onProgress:t=>toast('👁 '+a.name+' · '+t)});
+      r=await render(file, a.res, o, {bg:'#000000', grid: o.auto? {cell:4} : null, onProgress:t=>toast('👁 '+a.name+' · '+t)});
     }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return null; }
     const W=r.w, H=r.h, m=newMap(Math.ceil(W/TILE), Math.ceil(H/TILE));
     m.pxW=W; m.pxH=H; m.source={kind:'nwn', name:'NWN_'+a.res, module:file, area:a.res}; m.bgColor='#000000';
@@ -117,7 +242,9 @@ const NWN1=(()=>{
     compositeTerrain(); renderTerrList(); renderTerrProps();
     fitView(); if(state.mode!=='place') setMode('place');
     renderObjList(); markDirty(); renderMinimap(); updateStatus();
-    toast(T(`👁 ${a.name}: ${W}×${H} px · ${r.scene.objects.length} objetos del juego dibujados en el suelo`,`👁 ${a.name}: ${W}×${H} px · ${r.scene.objects.length} game objects drawn on the ground`));
+    let au=null;
+    if(o.auto && r.grid && typeof AREA!=='undefined'){ try{ au=await job(()=>apply(m, r, file)); AREA.renderPanel(); markDirty(); }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); } }
+    toast(T(`👁 ${a.name}: ${W}×${H} px`,`👁 ${a.name}: ${W}×${H} px`)+(au? ' · '+summary(au).replace(/^✅ /,'') : ''));
     return m;
   }
   async function savePng(file, a, o){
@@ -166,13 +293,14 @@ const NWN1=(()=>{
           <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="nwObj" ${o.obj?'checked':''}> ${T('Muebles y puertas del área','The area\'s furniture and doors')}</label>
           <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="${esc(T('En interiores, NWN esconde lo alto de las paredes para ver dentro','Indoors, NWN hides the top of the walls to see inside'))}"><input type="checkbox" id="nwLow" ${o.lowWalls?'checked':''}> ${T('Interiores: paredes bajas','Interiors: low walls')}</label>
           <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="${esc(T('Sin marcar, el dibujo acaba en el borde norte del área, como en BG','Unticked, the picture ends at the north edge of the area, as in BG'))}"><input type="checkbox" id="nwTop" ${o.northTop?'checked':''}> ${T('Ver lo alto del borde norte','Show what rises above the north edge')}</label>
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="${esc(T('Al abrirla: mapa de búsqueda, mapa de luz, muros, salidas, entradas y notas sacados del juego','When opened: search map, light map, walls, exits, entrances and notes from the game'))}"><input type="checkbox" id="nwAuto" ${o.auto?'checked':''}> ${T('Mapa de búsqueda, muros y salidas','Search map, walls and exits')}</label>
         </div></div>
         <div class="iex-btns"><button class="iex-btn" id="nwOpen" disabled>🗺 ${T('Abrir como mapa nuevo','Open as a new map')}</button><button class="iex-btn" id="nwPng" disabled>💾 ${T('Guardar PNG','Save PNG')}</button></div>
       </div>`;
     const selM=box.querySelector('#nwMod'), selA=box.querySelector('#nwArea'), cv=box.querySelector('#nwPrev'), info=box.querySelector('#nwInfo');
     const ppm=box.querySelector('#nwPpm'), bOpen=box.querySelector('#nwOpen'), bPng=box.querySelector('#nwPng');
     ppm.value=String(o.ppm);
-    const cur=()=>({ppm:+ppm.value||40, shadows:box.querySelector('#nwSh').checked, obj:box.querySelector('#nwObj').checked, lowWalls:box.querySelector('#nwLow').checked, northTop:box.querySelector('#nwTop').checked});
+    const cur=()=>({ppm:+ppm.value||40, shadows:box.querySelector('#nwSh').checked, obj:box.querySelector('#nwObj').checked, lowWalls:box.querySelector('#nwLow').checked, northTop:box.querySelector('#nwTop').checked, auto:box.querySelector('#nwAuto').checked});
     const area=()=>D.list.find(a=>a.res===selA.value)||null;
     const showInfo=()=>{ const a=area(); bOpen.disabled=bPng.disabled=!a; if(!a){ info.textContent=''; return; }
       const s=sizeOf(a,cur().ppm), big=s.w*s.h>60e6;
@@ -198,6 +326,7 @@ const NWN1=(()=>{
     selM.value=D.file||''; selM.onchange=()=>{ D.file=selM.value; D.area=null; fillAreas(); };
     selA.onchange=()=>{ D.area=selA.value; preview(); };
     for(const id of ['nwSh','nwObj','nwLow','nwTop']) box.querySelector('#'+id).onchange=()=>{ saveOpts(cur()); preview(); };
+    box.querySelector('#nwAuto').onchange=()=>saveOpts(cur());
     ppm.onchange=()=>{ saveOpts(cur()); showInfo(); };
     bOpen.onclick=()=>{ const a=area(); if(a){ saveOpts(cur()); openArea(D.file, a, cur()); } };
     bPng.onclick=()=>{ const a=area(); if(a){ saveOpts(cur()); savePng(D.file, a, cur()); } };
@@ -206,7 +335,7 @@ const NWN1=(()=>{
     (async()=>{ for(const m of mods){ const n=await modName(m); const op=[...selM.options].find(x=>x.value===m.file); if(op && n!==m.file) op.textContent=`${n} — ${m.file}`; } })();
   }
 
-  return { load, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep,
+  return { load, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP,
     get ready(){ return ready; }, get R(){ return R; }, has:m=>!!(m && m.source && m.source.kind==='nwn'),
     get counts(){ return {modules:modules().length}; } };
 })();

@@ -5,7 +5,9 @@
    i / Width (row 0 = south), turned Tile_Orientation × 90° and raised Tile_Height × the tileset's Transition.
    Placeables: placeables.2da ModelName; doors: doortypes.2da Model (or genericdoors.2da ModelName when the
    door's Appearance is 0); both at X, Y, Z turned by Bearing.
-   Out: parts grouped by texture (one draw each), the area's light, and the list of objects with their place.
+   Walking: the walk meshes — tiles (their AABB node, the same as the .wok), placeables (.pwk) and doors (.dwk, the
+   closed state) — as triangles in world coordinates with the game's surface material (surfacemat.2da).
+   Out: parts grouped by texture (one draw each), the walk triangles, the area's light, and the list of objects.
    No DOM and no WebGL: also used in the tests. */
 const NWNSCENE=(()=>{
   const F= typeof NWNF!=='undefined'? NWNF : require('./nwn_formats.js');
@@ -36,11 +38,27 @@ const NWNSCENE=(()=>{
     const set=F.parseSet(await R.get(are.Tileset,'set') || new Uint8Array(0));
     const W=are.Width, H=are.Height, trans=set.transition||5, interior=!!(are.Flags&1);
     const hideFade= opts.hideFade==null? interior : !!opts.hideFade;
-    const cache=new Map(), groups=new Map(), objects=[], missing=new Set();
+    const cache=new Map(), groups=new Map(), objects=[], missing=new Set(), WP=[], WM=[];
     const box={x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9};
     let maxTop=-1e9;                                     // the highest point near the north edge (for the picture's top)
     const S=Math.sin(48.6*Math.PI/180), C=Math.cos(48.6*Math.PI/180);
 
+    // walk triangles of a model (tiles: AABB nodes; .pwk / .dwk: their meshes, pick(name) chooses which)
+    function addWalk(m, x, y, z, ang, pick){
+      if(!m) return; const ca=Math.cos(ang), sa=Math.sin(ang), W=MDL.worldMatrices(m);
+      m.nodes.forEach((N,ni)=>{ const me=N.mesh; if(!me || !me.faces.length) return;
+        if(pick? !pick(N.name) : !me.aabb) return;
+        const M=W[ni], v=me.verts, f=me.faces;
+        for(let i=0;i<f.length;i+=3){ for(let c=0;c<3;c++){ const k=f[i+c]*3, lx=v[k], ly=v[k+1], lz=v[k+2];
+            const mx=M[0]*lx+M[4]*ly+M[8]*lz+M[12], my=M[1]*lx+M[5]*ly+M[9]*lz+M[13], mz=M[2]*lx+M[6]*ly+M[10]*lz+M[14];
+            WP.push(x+ca*mx-sa*my, y+sa*mx+ca*my, z+mz); }
+          WM.push(me.mats[i/3]|0); } });
+    }
+    async function walkFile(name, type){
+      name=String(name||'').toLowerCase(); const key=name+'.'+type; if(cache.has(key)) return cache.get(key);
+      let m=null; try{ const d=await R.get(name,type); if(d) m=MDL.parse(d); }catch(_e){ m=null; }
+      cache.set(key,m); return m;
+    }
     function add(m, x, y, z, ang, who){
       if(!m) return 0;
       const ca=Math.cos(ang), sa=Math.sin(ang); let n=0;
@@ -79,6 +97,7 @@ const NWNSCENE=(()=>{
       const m=await model(R, cache, st.model); if(!m){ missing.add(st.model); continue; }
       const c=i%W, r=Math.floor(i/W);
       add(m, c*10+5, r*10+5, (t.Tile_Height||0)*trans, (t.Tile_Orientation||0)*Math.PI/2, 'tile');
+      addWalk(m, c*10+5, r*10+5, (t.Tile_Height||0)*trans, (t.Tile_Orientation||0)*Math.PI/2, null);
     }
     // placeables and doors
     const P2=opts.placeables? await R.twoda('placeables') : null;
@@ -88,6 +107,7 @@ const NWNSCENE=(()=>{
       const id='plc:'+objects.length;
       objects.push({id, kind:'placeable', tag:p.Tag||'', name:R.name(p.LocName)||p.Tag||mn, model:String(mn).toLowerCase(), x:p.X, y:p.Y, z:p.Z, bearing:p.Bearing||0, template:p.TemplateResRef||'', static:!!p.Static});
       add(m, p.X, p.Y, p.Z, p.Bearing||0, id);
+      if(opts.walk!==false) addWalk(await walkFile(mn,'pwk'), p.X, p.Y, p.Z, p.Bearing||0, ()=>true);
     }
     const GD=opts.doors? await R.twoda('genericdoors') : null, DT=opts.doors? await R.twoda('doortypes') : null;
     for(const d of (opts.doors? git['Door List']||[] : [])){
@@ -96,13 +116,15 @@ const NWNSCENE=(()=>{
       const id='door:'+objects.length;
       objects.push({id, kind:'door', tag:d.Tag||'', name:R.name(d.LocName)||d.Tag||mn, model:String(mn).toLowerCase(), x:d.X, y:d.Y, z:d.Z, bearing:d.Bearing||0, linked:d.LinkedTo||''});
       add(m, d.X, d.Y, d.Z, d.Bearing||0, id);
+      if(opts.walk!==false) addWalk(await walkFile(mn,'dwk'), d.X, d.Y, d.Z, d.Bearing||0, n=>/wg_closed/i.test(n));
     }
     const night=!!opts.night;
     const light={ amb: col(night? are.MoonAmbientColor : are.SunAmbientColor), dif: col(night? are.MoonDiffuseColor : are.SunDiffuseColor),
       shadows: !!(night? are.MoonShadows : are.SunShadows), interior, night };
     const list=[...groups.values()].map(g=>({...g, who:[...g.who], P:new Float32Array(g.P), N:new Float32Array(g.N), T:new Float32Array(g.T),
       K: g.P.length/3>65535? new Uint32Array(g.K) : new Uint16Array(g.K)}));
-    return { res, are, git, set, W, H, groups:list, objects, box, maxTop, light, missing:[...missing], name:R.name(are.Name)||res, interior };
+    const walk={P:new Float32Array(WP), M:new Uint8Array(WM)};
+    return { res, are, git, set, W, H, groups:list, walk, objects, box, maxTop, light, missing:[...missing], name:R.name(are.Name)||res, interior };
   }
   return { build, col };
 })();

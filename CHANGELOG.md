@@ -1,5 +1,15 @@
 # Changelog — GateForge
 
+## v10.1 — Neverwinter Nights: search map, walls and exits from the game
+- **When an NWN area is opened** (option «Mapa de búsqueda, muros y salidas», ticked by default) and with **⚙️ Automático** in Area mode (the search map and walls buttons), everything comes from the game:
+  - **Search map**: the walk meshes of the tiles, the furniture (.pwk) and the closed doors (.dwk), each spot with the floor under it seen from the BG camera (on a bridge, the bridge), its NWN surface made a BG material — stone, grass, wood, sand, water, deep water; walls, holes, the inside of buildings and the void as obstacles; rocks, lava and the like as obstacles you can see over.
+  - **Light map**: darker where a character would stand in shadow (the same sun and shadows as the picture), slightly blue in the shade.
+  - **Walls**: wherever the picture is nearer the camera than a floor someone can stand on (a street behind a roof, the ground behind a fence, a tree or a tombstone), with the baseline at the foot of what covers it. Deep water and the inside of buildings are left out: nobody stands there.
+  - **Exits**: the area's transition triggers (their own shape) and transition doors (the doorway), named by their tag, keeping where they led in NWN (the BG destination is for you to fill).
+  - **Entrances**: the waypoints and doors that the module's transitions lead to, in front of the door, facing away from it.
+  - **Map notes** from the waypoints that have one (in Spanish when the game is), as new texts.
+- Doors stay drawn closed in the picture (they block the search map); real BG doors come later.
+
 ## v10 — Neverwinter Nights: Enhanced Edition → 2D maps
 - **NWN:EE as a dependency** (seventh game, with the game's eye emblem): choose the game folder (the one with `data`, `lang` and `ovr`). Nothing is copied: only what is needed is read where it is — the keys and BIFs, the campaigns (`data/nwm`), the premium modules (`data/mod`), their haks, `ovr` and the texts of your language. Dependencias remembers it and «Buscar en una carpeta» recognises it.
 - **👁 Convertir un área en mapa 2D**: pick a module (with its own name: *Chapter One*…) and one of its areas (🌲 outdoor / 🏠 indoor, with its size); a small picture of it; then **Abrir como mapa nuevo** or **Guardar PNG**.
