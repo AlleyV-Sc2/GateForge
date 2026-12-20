@@ -39,6 +39,7 @@ const GFMENU=(()=>{
                   {sep:1}, {l: gameOk('pst')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('pst')} ] },
     { id:'nwn', btn:'btnNwn', name:()=>'Neverwinter Nights: Enhanced Edition', short:'NWN', main:()=>X('Convertir un área en mapa 2D','Turn an area into a 2D map'),
       items:()=>[ {l:X('Convertir un área en mapa 2D…','Turn an area into a 2D map…'), icon:DEP('nwn'), act:()=>NWN1.dialog()},
+                  {l:X('Interiores como piezas sueltas','Interiors as loose pieces'), icon:DEP('nwn'), act:async()=>{ if(typeof NWNI==='undefined') return; if(!NWNI.ready && typeof GFSTART!=='undefined' && GFSTART.use) await GFSTART.use('nwn'); NWNI.reveal(); }},
                   {sep:1}, {l: gameOk('nwn')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('nwn')} ] },
     { id:'nwn2', btn:'btnNwn2', name:()=>'Neverwinter Nights 2 · renders', short:'NWN2', main:()=> gameOk('nwn2')? X('Ver sus modelos en Archivos','Show its models in Files') : X('Cargar la carpeta de renders','Load the renders folder'),
       items:()=>[ {l:X('Ver sus modelos en Archivos','Show its models in Files'), icon:DEP('nwn2'), en:()=>gameOk('nwn2'), act:()=>NWN2.reveal()},
@@ -127,7 +128,7 @@ const GFMENU=(()=>{
         {l:X('Pantalla de inicio','Start screen'), act:()=> (typeof GFSTART!=='undefined') && GFSTART.show()} ]} ];
   }
   function setBg(m){ bgMode=m; markDirty(); if(VIEW()) VIEW().sync(); }
-  function flipSel(axis){ const sel=selection().filter(s=>!(typeof NWN2!=='undefined' && NWN2.isObj(s))); if(!sel.length) return; pushUndo(); for(const s of sel) if(axis==='h') s.flipH=!s.flipH; else s.flipV=!s.flipV; markDirty(); renderMinimap(); }
+  function flipSel(axis){ const sel=selection().filter(s=>!(typeof NWN2!=='undefined' && NWN2.isObj(s)) && !(typeof NWNI!=='undefined' && NWNI.isObj(s))); if(!sel.length) return; pushUndo(); for(const s of sel) if(axis==='h') s.flipH=!s.flipH; else s.flipV=!s.flipV; markDirty(); renderMinimap(); }
   function duplicate(){ if(!placeSel()) return; const cb=state.clipboard; $('btnCopy').onclick(); $('btnPaste').onclick(); state.clipboard=cb; }
   function targetName(){ const t=(()=>{ try{ return JSON.parse(localStorage.getItem('gf.target')||'"eet"'); }catch(_e){ return 'eet'; } })();
     return ({eet:'EET', bg2ee:'BG2 EE', bg2:'BG2', bgt:'BGT', tutu:'Tutu'})[t]||'EET'; }
@@ -177,7 +178,7 @@ const GFMENU=(()=>{
     const added=state.map.objects.filter(o=>!before.has(o.id)); if(!added.length) return;
     const x0=Math.min(...added.map(o=>o.x)), y0=Math.min(...added.map(o=>o.y)), dx=Math.round(wx-x0), dy=Math.round(wy-y0);
     for(const o of added){ o.x+=dx; o.y+=dy; }
-    if(typeof POR2!=='undefined') POR2.objsMoved(added); if(typeof TOEE!=='undefined') TOEE.objsMoved(added);
+    if(typeof POR2!=='undefined') POR2.objsMoved(added); if(typeof TOEE!=='undefined') TOEE.objsMoved(added); if(typeof NWNI!=='undefined') NWNI.objsMoved(added);
     markDirty(); renderMinimap(); updateStatus();
   }
   function context(e){

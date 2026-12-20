@@ -33,7 +33,7 @@ input{font-family:inherit}
 /* Body */
 #body{flex:1;display:grid;grid-template-columns:280px 1fr var(--rbw,290px);min-height:0}
 #body.ie-wide{grid-template-columns:280px 1fr var(--rbw-ie,460px)}
-#sidebar{background:var(--panel);border-right:1px solid var(--line);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;height:100%;overflow:hidden}
+#sidebar{background:var(--panel);border-right:1px solid var(--line);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);min-height:0;height:100%;overflow:hidden}
 #rightbar{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;position:relative}
 .rb-resize{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:20}
 .rb-resize:hover,.rb-resize.on{background:linear-gradient(90deg,transparent 3px,var(--gold) 3px,var(--gold) 5px,transparent 5px)}
@@ -749,3 +749,10 @@ img.bgi.inl{display:inline-block;width:24px;height:24px;vertical-align:-6px;marg
 .crop-bar .crop-sz b{color:#fff}
 .crop-bar .crop-max{color:#9a917f}
 .crop-bar .crop-h{color:#a8a091;font-size:12px}
+/* NWN interior pieces: the preview with its turn and front wall */
+.nwi-prev{position:relative;width:100%;min-width:0;height:100%;display:flex;flex-direction:column}
+.nwi-pic{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden}
+.nwi-pic canvas{max-width:100%;max-height:100%;object-fit:contain}
+.nwi-bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px;background:rgba(10,12,15,.72);border-top:1px solid var(--line)}
+.nwi-bar .tb-btn{min-width:28px;padding:2px 6px}
+.nwi-bar select{flex:1 1 110px;min-width:0;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:4px;font-size:11.5px;padding:2px 4px}

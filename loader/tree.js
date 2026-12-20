@@ -13,7 +13,7 @@ function buildTree(){
     // what each mode shows, worked out once (it was redone for every file on every redraw)
     const lp='/'+key.replace(/\\/g,'/').toLowerCase(), name=parts[parts.length-1];
     node.files.push({name, key, kind:info.kind, lname:name.toLowerCase(), label:name.replace(/\.(png|mcz|jpe?g|webp|gif|bmp)$/i,''),
-      tex:lp.includes('/textures/'), env:lp.includes('/environments/'), sp:!!(info.mcz || info.p2m || info.tem || info.nwn || info.cusObj)});
+      tex:lp.includes('/textures/'), env:lp.includes('/environments/'), sp:!!(info.mcz || info.p2m || info.tem || info.nwn || info.nwi || info.cusObj)});
   }
   for(const n of allNodes(root)) n.files.sort((a,b)=>a.name.localeCompare(b.name));
   state.tree=root;
@@ -30,7 +30,7 @@ const TREE={ open:new Set(), shut:new Set(), budget:Infinity };     // opened fo
 const treeKey=()=> state.mode==='paint'? 'p' : 'o';
 function shows(fl){ return state.mode==='paint'? fl.tex : (fl.sp || fl.env); }
 function modeShows(fl){ return fl && fl.tex!==undefined? shows(fl) : (()=>{ const p='/'+(fl.key||'').replace(/\\/g,'/').toLowerCase();
-  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m || i.tem || i.cusObj) return true; }
+  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m || i.tem || i.nwi || i.cusObj) return true; }
   return state.mode==='paint' ? p.includes('/textures/') : p.includes('/environments/'); })(); }
 function countFiles(node){
   const k=treeKey(); if(!node._c) node._c={};
@@ -131,6 +131,7 @@ function showPreview(key){
   const box=$('preview'); box.innerHTML='';
   $('previewName').textContent = info.kind==='tex' ? t('prev_tex',{n:info.name}) : t('prev_obj',{n:info.name});
   if(info.nwn && typeof NWN2!=='undefined' && NWN2.preview(key, box)) return;   // NWN2: the variation and turn the next drop brings
+  if(info.nwi && typeof NWNI!=='undefined' && NWNI.preview(key, box)) return;   // NWN interior piece: drawn from the game, with its turn and wall
   if(info.tem && typeof TOEE!=='undefined'){                     // ToEE model: drawn with the game's camera
     box.textContent='…'; TOEE.libPreview(key).then(cv=>{ if(state.selectedPath!==key) return; box.innerHTML='';
       if(!cv){ box.textContent=TOEE.ready? (state.lang==='en'? 'Nothing to see' : 'No se ve nada') : (state.lang==='en'? 'Load the ToEE folder' : 'Carga la carpeta de ToEE'); return; }

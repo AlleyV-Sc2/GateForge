@@ -29,7 +29,8 @@ function placeObject(key, wx, wy){
   }
   if(info.p2m && typeof POR2!=='undefined'){ POR2.dropModel(key,wx,wy); return; }   // Pool of Radiance object: stands where it is dropped
   if(info.tem && typeof TOEE!=='undefined'){ TOEE.dropModel(key,wx,wy); return; }
-  if(info.nwn && typeof NWN2!=='undefined'){ NWN2.drop(key,wx,wy); return; }   // NWN2 render: its foot where it is dropped   // ToEE model: its foot where it is dropped
+  if(info.nwn && typeof NWN2!=='undefined'){ NWN2.drop(key,wx,wy); return; }
+  if(info.nwi && typeof NWNI!=='undefined'){ NWNI.drop(key,wx,wy); return; }   // NWN interior piece: its centre where it is dropped, on the grid of the others   // NWN2 render: its foot where it is dropped   // ToEE model: its foot where it is dropped
   if(info.mcz && typeof POR2!=='undefined'){                 // Pool of Radiance room: always on the grid of rooms
     const o={id:state.map.nextId++,path:key,x:Math.round(wx-POR2.PW/2),y:Math.round(wy-POR2.PH/2),w:POR2.PW,h:POR2.PH,visible:true,groupId:null,sortY:-1e9};
     POR2.snapObj(o); getImage(key); state.map.objects.push(o); selectObject(o.id); renderObjList(); markDirty(); renderMinimap();

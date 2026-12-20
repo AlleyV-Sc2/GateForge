@@ -72,6 +72,7 @@ window.addEventListener('mousemove', e=>{
     for(const it of objStart.items){ it.o.x=Math.round(it.ox+dx); it.o.y=Math.round(it.oy+dy); }
     if(typeof POR2!=='undefined') POR2.dragSnap(objStart.items);           // Pool of Radiance rooms jump from cell to cell
     if(typeof TOEE!=='undefined') TOEE.dragSnap(objStart.items);           // ToEE objects: drawing order from their foot
+    if(typeof NWNI!=='undefined') NWNI.dragSnap(objStart.items);           // NWN interior pieces fit on the grid of the others
     markDirty(); updateStatus(); renderMinimap(); }
   else if(dragMode==='marquee'){ marquee.x1=s2wX(mx); marquee.y1=s2wY(my); markDirty(); }
 });

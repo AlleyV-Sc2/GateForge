@@ -26,7 +26,7 @@ void main(){ vN=aN; vT=aT; vL=uLVP*vec4(aP+aN*0.03,1.0); gl_Position=uVP*vec4(aP
 precision highp float; precision highp sampler2DShadow;
 in vec3 vN; in vec2 vT; in vec4 vL;
 uniform sampler2D uTex; uniform sampler2DShadow uSh;
-uniform vec3 uSun, uView, uAmb, uDif, uTint; uniform float uCut, uMode, uShOn, uTexel, uAlpha, uShStr;
+uniform vec3 uSun, uView, uAmb, uDif, uTint; uniform float uCut, uMode, uShOn, uTexel, uAlpha, uShStr, uCatch;
 out vec4 o;
 float shadow(){
   vec3 p=vL.xyz/vL.w*0.5+0.5;
@@ -36,6 +36,7 @@ float shadow(){
   return s/25.0;
 }
 void main(){
+  if(uCatch>0.0){ float c= uShOn>0.5? 1.0-shadow() : 0.0; float a=c*uCatch; if(a<0.004) discard; o=vec4(0.0,0.0,0.0,a); return; }   // a shadow catcher: only the shade
   vec4 t=texture(uTex,vT); t.rgb*=uTint; t.a*=uAlpha;
   if(uMode<0.5){ if(t.a<uCut) discard; t.a=1.0; } else { if(t.a>=uCut || t.a<0.01) discard; }
   vec3 n=normalize(vN); if(dot(n,uView)<0.0) n=-n;
@@ -95,13 +96,15 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
      opts: {ppm 40, shadows true, shadowStrength 0.75, bright 1, include(group) → bool, onProgress(text), chunk 2048,
             light 'bg' (warm sun of the other renders) | 'are' (the area's own colours),
             northTop false (the picture also shows what rises above the north edge; otherwise it ends there, as in BG),
-            bg null (colour behind: '#000' fills what nothing covers; null leaves it see-through), shadowMax 8192} */
+            bg null (colour behind: '#000' fills what nothing covers; null leaves it see-through), shadowMax 8192,
+            frame {x0, top (metres), W, H (px)}: the picture's own frame instead of the area's (a loose piece),
+            tex(name) → the texture (instead of reading it again), catch 0.45: how dark a shadow on a catcher group is} */
   async function render(scene, R, opts){
     opts=Object.assign({ppm:40, shadows:true, shadowStrength:0.75, bright:1, chunk:2048, light:'bg', northTop:false, bg:null, shadowMax:8192}, opts||{});
     const say=t=>{ if(opts.onProgress) opts.onProgress(t); };
-    const ppm=opts.ppm, W=scene.W*10, H=scene.H*10;
-    const top= opts.northTop? Math.max(SE*H, Math.min(scene.maxTop, SE*H+CE*20)) : SE*H;
-    const outW=Math.round(W*ppm), outH=Math.round(top*ppm);
+    const ppm=opts.ppm, W=scene.W*10, H=scene.H*10, fr=opts.frame, fx0= fr? fr.x0 : 0;
+    const top= fr? fr.top : opts.northTop? Math.max(SE*H, Math.min(scene.maxTop, SE*H+CE*20)) : SE*H;
+    const outW= fr? fr.W : Math.round(W*ppm), outH= fr? fr.H : Math.round(top*ppm);
     const groups=scene.groups.filter(g=>!opts.include || opts.include(g));
 
     const cv=document.createElement('canvas'), CH=Math.min(opts.chunk, outW, outH)|0;
@@ -118,7 +121,7 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
     const missing=[];
     for(const g of groups){
       if(!g.tex || texCache.has(g.tex)) continue;
-      const t= typeof NWNTEX!=='undefined'? await NWNTEX.load(R,g.tex) : null;
+      const t= opts.tex? await opts.tex(g.tex) : typeof NWNTEX!=='undefined'? await NWNTEX.load(R,g.tex) : null;
       if(!t){ texCache.set(g.tex,{tex:white, alpha:false, txi:{}}); missing.push(g.tex); continue; }
       const tx=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tx);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
@@ -145,7 +148,7 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
       const tc= g.tex? texCache.get(g.tex) : {tex:white, alpha:false, txi:{}};
       const add= /additive/i.test(tc.txi.blending||'');
       draws.push({g, vao, bs, ib, n:g.K.length, itype: g.K instanceof Uint32Array? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
-        tex:tc.tex, soft: tc.alpha || g.alpha<0.98 || add, add, cast: g.cast && !add && g.alpha>0.5});
+        tex:tc.tex, soft: tc.alpha || g.alpha<0.98 || add || !!g.catch, add, catch:!!g.catch, cast: g.cast && !add && g.alpha>0.5 && !g.catch});
     }
 
     // the light
@@ -195,24 +198,28 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
     gl.useProgram(prog.p);
     gl.uniformMatrix4fv(prog.u.uLVP,false,LVP); gl.uniform1i(prog.u.uTex,0); gl.uniform1i(prog.u.uSh,1);
     gl.uniform3fv(prog.u.uSun,SUN); gl.uniform3fv(prog.u.uView,VIEW); gl.uniform3fv(prog.u.uAmb,amb); gl.uniform3fv(prog.u.uDif,dif);
-    gl.uniform1f(prog.u.uShOn, useSh?1:0); gl.uniform1f(prog.u.uTexel, 1/SS); gl.uniform1f(prog.u.uShStr, opts.shadowStrength);
+    gl.uniform1f(prog.u.uShOn, useSh?1:0); gl.uniform1f(prog.u.uTexel, 1/SS); gl.uniform1f(prog.u.uShStr, opts.shadowStrength); gl.uniform1f(prog.u.uCatch, 0);
     const nx= opts.picture===false? 0 : Math.ceil(outW/cv.width), ny=Math.ceil(outH/cv.height);
     for(let cy=0;cy<ny && nx;cy++) for(let cx=0;cx<nx;cx++){
       say('dibujo '+(cy*nx+cx+1)+'/'+(nx*ny));
       const X0=cx*cv.width, Y0=cy*cv.height, cw=cv.width, ch=cv.height;
       // clip x = 2(ppm·x − X0)/cw − 1 ; clip y = 1 − 2(ppm(top − SE·y − CE·z) − Y0)/ch ; clip z from the depth (CE·y − SE·z)
       const kx=2*ppm/cw, ky=2*ppm/ch, kz=2/(d1-d0);
-      const VP=rows([kx,0,0,-2*X0/cw-1], [0,ky*SE,ky*CE, 1-(2*(ppm*top-Y0))/ch], [0,CE*kz,-SE*kz,-d0*kz-1], [0,0,0,1]);
+      const VP=rows([kx,0,0,-2*(X0+ppm*fx0)/cw-1], [0,ky*SE,ky*CE, 1-(2*(ppm*top-Y0))/ch], [0,CE*kz,-SE*kz,-d0*kz-1], [0,0,0,1]);
       gl.uniformMatrix4fv(prog.u.uVP,false,VP);
       gl.viewport(0,0,cw,ch); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
       // 1) solid pixels
       gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(prog.u.uMode,0);
-      for(const d of draws){ if(d.add) continue; gl.uniform1f(prog.u.uCut, d.soft? 0.9 : 0.0); gl.uniform1f(prog.u.uAlpha, d.g.alpha<0.98? d.g.alpha : 1);
+      for(const d of draws){ if(d.add || d.catch) continue; gl.uniform1f(prog.u.uCut, d.soft? 0.9 : 0.0); gl.uniform1f(prog.u.uAlpha, d.g.alpha<0.98? d.g.alpha : 1);
         gl.uniform3fv(prog.u.uTint, d.g.tint); gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
       // 2) soft edges and see-through parts, blended
       gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(prog.u.uMode,1);
-      for(const d of draws){ if(!d.soft) continue;
+      // shadow catchers first (the floor left out of a piece: only its shade), then the rest
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(prog.u.uCatch, opts.catch==null? 0.45 : opts.catch);
+      for(const d of draws){ if(!d.catch) continue; gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
+      gl.uniform1f(prog.u.uCatch, 0);
+      for(const d of draws){ if(!d.soft || d.catch) continue;
         if(d.add){ gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ZERO,gl.ONE); gl.uniform1f(prog.u.uCut,2.0); }
         else { gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(prog.u.uCut,0.9); }
         gl.uniform1f(prog.u.uAlpha, d.g.alpha<0.98? d.g.alpha : 1);
@@ -256,7 +263,7 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
       const dp=program(gl,SVS.replace('uLVP','uVP').replace('uLVP','uVP'),DFS);
       gl.useProgram(dp.p); gl.uniformMatrix4fv(dp.u.uVP,false,GVP); gl.uniform1i(dp.u.uTex,0); gl.uniform1f(dp.u.uCut,0.5);
       gl.clearColor(0,0,1,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      for(const d of draws){ if(d.add) continue; gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
+      for(const d of draws){ if(d.add || d.catch) continue; gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
       const V=read();
       gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); gl.deleteTexture(tex);
       const n=gw*gh, mat=new Uint8Array(n), lit=new Uint8Array(n), dw=new Uint16Array(n), dv=new Uint16Array(n);
@@ -269,7 +276,7 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
     gl.deleteTexture(white); gl.deleteTexture(shTex);
     const lose=gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
     return { canvas:out, ppm, top, w:outW, h:outH, shadowSize:SS, missing, grid, light:{amb, dif},
-      toPx:(x,y,z)=>[x*ppm, (top-SE*y-CE*(z||0))*ppm] };
+      toPx:(x,y,z)=>[(x-fx0)*ppm, (top-SE*y-CE*(z||0))*ppm] };
   }
   return { render, EL, SUN };
 })();

@@ -3,8 +3,13 @@
 function getImage(key){
   if(state.imgCache.has(key)) return state.imgCache.get(key);
   if(state.pending.has(key)) return null;
-  const info=state.files.get(key); if(!info) return null;
+  const info=state.files.get(key) || (typeof NWNI!=='undefined' && NWNI.ensure(key)); if(!info) return null;
   state.pending.add(key);
+  if(info.nwi && typeof NWNI!=='undefined'){                 // NWN interior piece → drawn from the game
+    NWNI.picture(key).then(cv=>{ if(cv){ state.imgCache.set(key,cv); IMIP.prepare(cv); } state.pending.delete(key); markDirty(); renderMinimap(); refreshThumbs(key); })
+      .catch(e=>{ console.error(e); state.pending.delete(key); });
+    return null;
+  }
   if(info.mcz && typeof POR2!=='undefined'){                 // Pool of Radiance room → decode its 130 JPEG squares
     POR2.decode(key).then(cv=>{ if(cv){ cv._mipOk=true; state.imgCache.set(key,cv); IMIP.prepare(cv); } state.pending.delete(key); markDirty(); renderMinimap(); refreshThumbs(key); })
       .catch(()=>state.pending.delete(key));
@@ -27,8 +32,9 @@ function ensureLoaded(keys){
   const proms=[];
   for(const key of keys){
     if(state.imgCache.has(key)) continue;
-    const info=state.files.get(key); if(!info) continue;
+    const info=state.files.get(key) || (typeof NWNI!=='undefined' && NWNI.ensure(key)); if(!info) continue;
     if(info.mcz && typeof POR2!=='undefined'){ proms.push(POR2.decode(key).then(cv=>{ if(cv) state.imgCache.set(key,cv); }).catch(()=>{})); continue; }
+    if(info.nwi && typeof NWNI!=='undefined'){ proms.push(NWNI.picture(key).then(cv=>{ if(cv) state.imgCache.set(key,cv); }).catch(()=>{})); continue; }
     if(isFrm16Key(key)){
       proms.push(info.file.arrayBuffer().then(buf=>{ try{ const cv=FRM16.decode(new Uint8Array(buf)); if(cv) state.imgCache.set(key,cv); }catch(e){} }).catch(()=>{}));
       continue;

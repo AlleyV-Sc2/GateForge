@@ -1,5 +1,20 @@
 # Changelog — GateForge
 
+## v12.4 — NWN interiors as loose pieces
+- **Neverwinter Nights → «Interiores como piezas sueltas»**: every tile of NWN:EE's interior tilesets becomes an object to place on any ground. That is 10 kinds and 1,730 tiles: city interior, castle, crypt, dungeon, mines and caverns, ruins, sewers, beholder caves, drow and illithid.
+  - In Files under **NWN · Interiores**, one folder per kind. Each tile is drawn from the game when you look at it or place it, with the same camera and light as the NWN maps and the NWN2 renders.
+  - The **black fill** around the walls is left out.
+  - **Floor (F)**: *automático*, *puesto* or *quitado*.
+    - *Automático*: caves (mines and caverns, beholder caves, illithid) and sunken tiles (a lava pit, a sewer channel) keep their ground, because they are the depths. A house or a castle leaves it out and only the shadows on it stay.
+    - What lies deeper than the floor (a stair down, a cellar hole) always stays.
+  - **Front wall (W)**: at half height, whole or taken away, so it does not hide the room.
+  - **4 turns** with «,» «.» or R, about the tile's centre.
+  - Pieces fit together by themselves, 10 m = 400 × 300 px apart. The arrow keys move them a whole tile (Shift: 1 px).
+  - They are drawn before the other objects (they are the room) and are not mirrored, because the shadow would fall the wrong way.
+  - The preview in Files has the turn, wall and floor controls. The next piece you drop comes with the last ones you used.
+- A saved map keeps each piece by its tile, turn, wall and floor, and draws it again from the game when it opens (it needs NWN).
+- The left panel no longer grows wider than it is when a preview is wide, so the file counts show again.
+
 ## v12.3 — A game's tool loads its game
 - **Fix: «Importar un mapa .zax…» found no maps, and the .zax came in without its pieces.** Since v11.2 GateForge loads at start only what a map uses, so Lionheart was not loaded when the .zax import opened.
   - Now the click loads it from the remembered folder first (the browser may ask once). Then the dialog lists the maps of Data/Levels, and they come in with their pieces.
