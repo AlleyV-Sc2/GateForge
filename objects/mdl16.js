@@ -383,7 +383,8 @@ function drawAmplify(c,img,x,y,w,h,fh,fv){
   c.drawImage(_ampCv,0,0,W,H,cx0,cy0,W,H);                                    // dst + dst·src
   c.restore();
 }
+// big pictures are drawn from a smaller copy that fits the screen size (objects/img_mips.js)
 function drawImgFlipped(c,img,x,y,w,h,fh,fv){
-  if(!fh&&!fv){ c.drawImage(img,x,y,w,h); return; }
-  c.save(); c.translate(x+(fh?w:0),y+(fv?h:0)); c.scale(fh?-1:1,fv?-1:1); c.drawImage(img,0,0,w,h); c.restore();
+  if(!fh&&!fv){ if(!IMIP.draw(c,img,x,y,w,h)) c.drawImage(img,x,y,w,h); return; }
+  c.save(); c.translate(x+(fh?w:0),y+(fv?h:0)); c.scale(fh?-1:1,fv?-1:1); if(!IMIP.draw(c,img,0,0,w,h)) c.drawImage(img,0,0,w,h); c.restore();
 }

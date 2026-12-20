@@ -14,7 +14,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v11.1';
+  const VERSION='v11.2';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -32,7 +32,9 @@ const GFSTART=(()=>{
       noApi:'Este navegador no deja recordar carpetas: elige cada juego con su botón (Chrome o Edge sí lo permiten).',
       ok:'Cargado', loading:'Cargando…', perm:'Recordado · falta dar permiso', saved:'Recordado', none:'Sin cargar',
       choose:'Elegir carpeta…', change:'Cambiar…', permit:'Dar permiso', remove:'Quitar', load:'Cargar',
-      auto:'Cargar los juegos al abrir GateForge', autoHelp:'La primera vez el navegador pide permiso para cada carpeta. Si eliges «Permitir siempre», ya no vuelve a preguntar.',
+      auto:'Cargar los juegos', autoNeed:'Solo los que usa el mapa que abres (recomendado)', autoAll:'Todos, al abrir GateForge', autoOff:'Ninguno: los cargo yo',
+      autoHelp:'Con «solo los que usa», al abrir un mapa se cargan solo sus juegos: va más ligero. La primera vez el navegador pide permiso para cada carpeta; si eliges «Permitir siempre», ya no vuelve a preguntar.',
+      needLoad:'Cargando lo que usa este mapa', needPerm:'Este mapa usa {g}: pulsa su botón en Dependencias para darle permiso', needMissing:'Este mapa usa {g}: cárgalo en Dependencias',
       loadAll:'Cargar todo ahora', back:'Pantalla de inicio', backHint:'Abre o crea un mapa, o vuelve a la pantalla de inicio.',
       ieName:'Juego del Infinity Engine', subIe:'Áreas, tiles, objetos BAM y mapa del mundo (BG, EET, IWD…)', subLh:'Suelos, edificios y objetos (carpeta Data descomprimida)',
       subP2:'Salas y objetos para montar áreas (carpeta Data)', subTe:'Áreas, árboles, muebles, puertas y agua', subPst:'Áreas a escala BG y criaturas para BG2 EE', subNwn:'Sus áreas convertidas en mapas 2D con la cámara de BG', subNwn2:'Tus renders de edificios y objetos (carpeta NWN2-Renders): variaciones con «,» «.», giros con R', groups:'grupos', models:'modelos',
@@ -52,7 +54,9 @@ const GFSTART=(()=>{
       noApi:'This browser can’t remember folders: pick each game with its button (Chrome and Edge can).',
       ok:'Loaded', loading:'Loading…', perm:'Remembered · needs permission', saved:'Remembered', none:'Not loaded',
       choose:'Choose folder…', change:'Change…', permit:'Allow', remove:'Remove', load:'Load',
-      auto:'Load the games when GateForge opens', autoHelp:'The first time, the browser asks permission for each folder. Choose “Allow on every visit” and it won’t ask again.',
+      auto:'Load the games', autoNeed:'Only those the map you open uses (recommended)', autoAll:'All of them, when GateForge opens', autoOff:'None: I load them myself',
+      autoHelp:'With «only those it uses», opening a map loads only its games: lighter. The first time, the browser asks permission for each folder; choose “Allow on every visit” and it won’t ask again.',
+      needLoad:'Loading what this map uses', needPerm:'This map uses {g}: press its button in Dependencies to allow it', needMissing:'This map uses {g}: load it in Dependencies',
       loadAll:'Load all now', back:'Start screen', backHint:'Open or create a map, or go back to the start screen.',
       ieName:'Infinity Engine game', subIe:'Areas, tiles, BAM objects and the world map (BG, EET, IWD…)', subLh:'Grounds, buildings and objects (unpacked Data folder)',
       subP2:'Rooms and objects to build areas (Data folder)', subTe:'Areas, trees, furniture, doors and water', subPst:'Areas at BG scale and creatures for BG2 EE', subNwn:'Its areas turned into 2D maps with the BG camera', subNwn2:'Your renders of buildings and objects (NWN2-Renders folder): variations with «,» «.», turns with R', groups:'groups', models:'models',
@@ -63,7 +67,7 @@ const GFSTART=(()=>{
   const SKIP=/^(movies|music|save|mpsave|temp|tempsave|cache2|screenshots|portraits|characters|scripts\.bak|\.git|_diagnosticos)$/i;
 
   /* ---------------------------------------------------------------- the games */
-  const loadedLH=()=>{ if(typeof state==='undefined') return false; for(const v of state.files.values()) if(!v.mcz && !v.p2m && !v.tem && !v.por2) return true; return false; };
+  const loadedLH=()=>{ if(typeof state==='undefined') return false; for(const v of state.files.values()) if(!v.mcz && !v.p2m && !v.tem && !v.por2 && !v.nwn) return true; return false; };
   const GAMES=[
     { id:'ie', icon:'assets/start/dep_ie.png', name:()=>T().ieName, short:'Infinity Engine', sub:()=>T().subIe,
       loaded:()=> typeof IERES!=='undefined' && IERES.loaded,
@@ -103,7 +107,7 @@ const GFSTART=(()=>{
   const getH=id=>idbDo('readonly',s=>s.get(id)).catch(()=>null);
 
   /* status of each game: ok · loading · perm (remembered, needs a click) · saved (remembered) · none */
-  const S={ status:{}, prog:{}, path:{}, handles:{}, open:false, scan:null, scanning:false, target:LS.get('gf.target','eet'), auto:LS.get('gf.deps.auto',true), idx:0, el:null };
+  const S={ status:{}, prog:{}, path:{}, handles:{}, open:false, scan:null, scanning:false, target:LS.get('gf.target','eet'), load:LS.get('gf.deps.load', LS.get('gf.deps.auto',true)===false? 'off' : 'need'), idx:0, el:null };
   const statusOf=g=> S.status[g.id]==='loading' ? 'loading' : g.loaded() ? 'ok' : (S.status[g.id]||'none');
 
   // a folder handle → File[] with the paths the loaders expect (webkitRelativePath = «folder/sub/file»)
@@ -286,7 +290,8 @@ const GFSTART=(()=>{
             ${Object.keys(F).length? `<button class="gfs-btn2" data-a="useFound">${t.useFound}</button>` : ''}</div>` : ''}
         </section>
         <div class="gfs-cards">${GAMES.map(card).join('')}</div>
-        ${HAS_FS? `<div class="gfs-auto"><button class="gfs-switch" data-a="auto" role="switch" aria-checked="${!!S.auto}"><span class="gfs-track"><i></i></span>${t.auto}</button>
+        ${HAS_FS? `<div class="gfs-auto"><div class="gfs-lab">${t.auto}</div>
+          <div class="gfs-opts" role="radiogroup">${[['need',t.autoNeed],['all',t.autoAll],['off',t.autoOff]].map(([k,l])=>`<button class="gfs-opt" data-a="load" data-k="${k}" role="radio" aria-checked="${S.load===k}"><i></i>${l}</button>`).join('')}</div>
           <div class="gfs-help">${t.autoHelp}</div><button class="gfs-btn2" data-a="loadAll">${t.loadAll}</button></div>` : ''}
       </aside>`;
   }
@@ -307,7 +312,7 @@ const GFSTART=(()=>{
     if(a==='scan') return void scan();
     if(a==='useFound') return void useFound();
     if(a==='loadAll') return void loadAll();
-    if(a==='auto'){ S.auto=!S.auto; LS.set('gf.deps.auto',S.auto); draw(); return; }
+    if(a==='load'){ S.load=b.dataset.k; LS.set('gf.deps.load',S.load); draw(); return; }
   }
   function onChange(e){ if(e.target.id==='gfsTarget'){ S.target=e.target.value; LS.set('gf.target',S.target); draw(); } }
 
@@ -338,7 +343,7 @@ const GFSTART=(()=>{
     if(typeof indexedDB!=='undefined') for(const g of GAMES){
       const r=await getH(g.id); if(!r || !r.h) continue;
       S.handles[g.id]=r.h; S.path[g.id]=r.path||r.h.name; S.status[g.id]='perm';
-      if(await permitted(r.h,false)){ S.status[g.id]='saved'; if(S.auto) queue.push([g.id, r.h]); }
+      if(await permitted(r.h,false)){ S.status[g.id]='saved'; if(S.load==='all') queue.push([g.id, r.h]); }
     }
     draw();
     // one game after another (all five at once fought for the page), once the start screen has shown
@@ -351,6 +356,35 @@ const GFSTART=(()=>{
     if(typeof MENUMUSIC!=='undefined') MENUMUSIC.sync();
   }
   function lang(){ draw(); backText(); }
-  return { start, show, hide, draw, lang, choose, openDeps, closeDeps, scan, sniff, filesOf, loadHandle, useFound, get visible(){ return visible(); }, get state(){ return S; }, GAMES, VERSION };
+
+  /* ---------------------------------------------------------------- the games a map uses */
+  function needs(m){
+    const n=new Set(), src=m && m.source || {};
+    for(const o of (m&&m.objects)||[]){ const p=String(o.path||'');
+      if(p.startsWith('NWN2\\')) n.add('nwn2'); else if(p.startsWith('PoR2\\')) n.add('p2'); else if(p.includes('🏛 ToEE')) n.add('te');
+      else if(/^(Cache|Data)\\/i.test(p) || (typeof isMdlKey==='function' && isMdlKey(p))) n.add('lh'); }
+    for(const L of (m&&m.terrainLayers)||[]){
+      if(L.kind==='lhground') n.add('lh'); else if(L.kind==='ietiles') n.add(L.src==='pst'? 'pst' : 'ie');
+      else if(L.kind==='toeeground') n.add('te'); else if(L.kind==='nwnground') n.add('nwn'); }
+    if(src.ie) n.add('ie'); if(src.pst) n.add('pst');
+    ({toee:'te', por2:'p2', nwn:'nwn', zax:'lh'})[src.kind] && n.add(({toee:'te', por2:'p2', nwn:'nwn', zax:'lh'})[src.kind]);
+    return [...n].filter(id=>GAMES.some(g=>g.id===id));
+  }
+  // a map was opened: load the remembered games it uses (and only those), one after another
+  let forBusy=null;
+  async function forMap(m){
+    const want=needs(m).filter(id=>!G(id).loaded() && S.status[id]!=='loading'); if(!want.length) return [];
+    if(S.load==='off' || !HAS_FS){ toast('🎲 '+T().needMissing.replace('{g}', want.map(id=>G(id).short).join(', ')), true); return []; }
+    if(forBusy) await forBusy;
+    const run=(async()=>{ const done=[], asked=[];
+      for(const id of want){ if(G(id).loaded()) continue; const h=S.handles[id] || ((await getH(id))||{}).h;
+        if(!h){ asked.push(id); continue; } S.handles[id]=h;
+        if(!(await permitted(h,false)) && !(await permitted(h,true))){ S.status[id]='perm'; asked.push(id); continue; }
+        toast('🎲 '+T().needLoad+': '+G(id).short+'…'); await loadHandle(id,h); done.push(id); }
+      if(asked.length) toast('🎲 '+T().needPerm.replace('{g}', asked.map(id=>G(id).short).join(', ')), true);
+      draw(); return done; })();
+    forBusy=run.finally(()=>{ forBusy=null; }); return run;
+  }
+  return { start, needs, forMap, show, hide, draw, lang, choose, openDeps, closeDeps, scan, sniff, filesOf, loadHandle, useFound, get visible(){ return visible(); }, get state(){ return S; }, GAMES, VERSION };
 })();
 if(typeof document!=='undefined'){ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>GFSTART.start()); else GFSTART.start(); }

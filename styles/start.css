@@ -120,3 +120,12 @@ body.gfs-on #toast{position:fixed;z-index:10050}
 #empty .gfs-back{display:flex;flex-direction:column;align-items:center;gap:12px;color:#a9b1bc;font-size:13px;text-align:center}
 #empty .gfs-back b{font-family:Cinzel,Georgia,serif;font-size:34px;color:#e8b54b;letter-spacing:.02em}
 #empty .gfs-back button{height:38px;padding:0 16px;border-radius:8px;border:1px solid rgba(232,181,75,.5);background:transparent;color:#e8b54b;font:600 13px system-ui,sans-serif;cursor:pointer}
+
+/* «load the games»: only what the map uses / all / none */
+.gfs-opts{display:flex;flex-direction:column;gap:6px}
+.gfs-opt{display:flex;align-items:center;gap:10px;border:1px solid rgba(255,255,255,.10);border-radius:9px;background:rgba(255,255,255,.03);color:#ece6d9;
+  font:500 13.5px Inter,system-ui,sans-serif;padding:9px 12px;cursor:pointer;text-align:left}
+.gfs-opt i{width:14px;height:14px;border-radius:50%;border:2px solid #8b8170;flex:0 0 14px;box-sizing:border-box}
+.gfs-opt[aria-checked="true"]{border-color:#e3b45a;background:rgba(227,180,90,.10)}
+.gfs-opt[aria-checked="true"] i{border-color:#e3b45a;background:radial-gradient(#e3b45a 45%,transparent 50%)}
+.gfs-opt:hover{border-color:rgba(227,180,90,.6)}

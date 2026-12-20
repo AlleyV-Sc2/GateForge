@@ -325,7 +325,8 @@ function draw(){
   for(const o of m.objects){
     if(!effVisible(o)) continue;
     const x=w2sX(o.x), y=w2sY(o.y), ww=o.w*cam.zoom, hh=o.h*cam.zoom;
-    if(isMdlKey(o.path) && o.id!==state.selObj){ const b=mdlObjScreenPad(o); if(b && (x-b.l>W || y-b.t>H || x+ww+b.r<0 || y+hh+b.b<0)) continue; }
+    if(isMdlKey(o.path)){ if(o.id!==state.selObj){ const b=mdlObjScreenPad(o); if(b && (x-b.l>W || y-b.t>H || x+ww+b.r<0 || y+hh+b.b<0)) continue; } }
+    else if(x-2>W || y-2>H || x+ww+2<0 || y+hh+2<0) continue;      // pictures (NWN2, PoR2, ToEE…) off screen: not drawn
     vis.push(o);
     if(o.id===state.selObj || selSet.has(o.id)) sel.push([o,x,y,ww,hh]);
   }

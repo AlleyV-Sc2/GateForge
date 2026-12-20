@@ -1,5 +1,16 @@
 # Changelog — GateForge
 
+## v11.2 — Heavy maps move smoothly; only the games a map uses are loaded
+- **Moving the camera on a heavy map no longer freezes** (a town of NWN2 buildings like Berdusk: 80 renders, 525 Mpx of pictures, the biggest 6510 × 4958). Each move took about 4 s at 15–30 % zoom and the GPU was at 100 %; now 10–30 ms.
+  - Big pictures (over 600 px) are drawn from **smaller copies** made in the background after they load: the copy matching the zoom, only of the part of the picture that has something in it (NWN2 renders are often half empty). At 100 % and in exports the full picture is used, pixel for pixel.
+  - **Pictures off screen are not drawn** (it was already so for Lionheart models; now for every picture).
+  - The minimap and clicking a NWN2 building use the small copies too.
+- **Dependencias → «Cargar los juegos»**, three choices:
+  - **Solo los que usa el mapa que abres** (new, recommended, the default): nothing loads on start; opening a map loads only the games it uses (its NWN2 buildings, Lionheart models, ToEE, Pool of Radiance, IE or PST tiles, NWN area…), the rest stay out. If a folder needs permission again, a notice says which one.
+  - **Todos, al abrir GateForge** (as before).
+  - **Ninguno**: you load them; opening a map says which games it needs.
+- Fixed: with NWN2 renders loaded, Lionheart showed as loaded.
+
 ## v11.1 — Recolour a creature: the list with pictures
 - The animation list shows **a picture of each creature** (standing, facing the camera, with the colours the game shows: its own palette, the variant's palette — the blue Elminster is blue — or, for recolourable ones, the colours of a creature that uses it), so there is no need to know its name: scroll and pick. Pictures load as the rows come into view.
 - The whole list is shown (no 300 limit); the search box is now an optional filter; choosing one keeps the list where it was.

@@ -132,7 +132,7 @@ const NWN2=(()=>{
     const img=state.imgCache.get(o.path); if(!img) return true;
     let m=masks.get(o.path);
     if(!m){ const W=img.naturalWidth||img.width, H=img.naturalHeight||img.height, k=4, w=Math.max(1,Math.ceil(W/k)), h=Math.max(1,Math.ceil(H/k));
-      const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(img,0,0,w,h);
+      const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); if(!IMIP.draw(x,img,0,0,w,h)) x.drawImage(img,0,0,w,h);
       const d=x.getImageData(0,0,w,h).data, a=new Uint8Array(w*h); for(let i=0;i<a.length;i++) a[i]=d[i*4+3]>40?1:0; m={w,h,a}; masks.set(o.path,m); }
     const u=Math.floor((wx-o.x)/o.w*m.w), v=Math.floor((wy-o.y)/o.h*m.h);
     for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const X=u+dx, Y=v+dy; if(X>=0&&Y>=0&&X<m.w&&Y<m.h&&m.a[Y*m.w+X]) return true; }

@@ -6,7 +6,7 @@ function getImage(key){
   const info=state.files.get(key); if(!info) return null;
   state.pending.add(key);
   if(info.mcz && typeof POR2!=='undefined'){                 // Pool of Radiance room → decode its 130 JPEG squares
-    POR2.decode(key).then(cv=>{ if(cv) state.imgCache.set(key,cv); state.pending.delete(key); markDirty(); renderMinimap(); refreshThumbs(key); })
+    POR2.decode(key).then(cv=>{ if(cv){ cv._mipOk=true; state.imgCache.set(key,cv); IMIP.prepare(cv); } state.pending.delete(key); markDirty(); renderMinimap(); refreshThumbs(key); })
       .catch(()=>state.pending.delete(key));
     return null;
   }
@@ -18,7 +18,7 @@ function getImage(key){
     return null;
   }
   const img=new Image();
-  img.onload=()=>{ state.imgCache.set(key,img); state.pending.delete(key); markDirty(); renderMinimap(); onTexLoaded(key); refreshThumbs(key); };
+  img.onload=()=>{ state.imgCache.set(key,img); state.pending.delete(key); IMIP.prepare(img); markDirty(); renderMinimap(); onTexLoaded(key); refreshThumbs(key); };
   img.onerror=()=>state.pending.delete(key);
   img.src=URL.createObjectURL(info.file);
   return null;

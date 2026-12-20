@@ -48,6 +48,7 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
 - Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
 - **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
+- **Heavy maps (v11.2)**: big pictures are drawn from smaller copies that match the zoom (full size at 100 % and in exports) and pictures off screen are skipped, so a town of NWN2 buildings moves smoothly; Dependencias can load only the games the opened map uses (default), all of them on start, or none.
 - **Recolour a creature (v11)**: pick a BG1/BG2/IWD animation (or a creature by name), tint its colour groups (or choose the CRE colours of a recolourable one), keep variations and export them as new animations: WeiDU mod with a free slot or override, as a new palette (new_palette BMP) or new BAMs.
 - **Neverwinter Nights: EE → 2D maps (v10)**: the game folder as a dependency (read where it is); 👁 pick a module and an area, and it is drawn in 3D from the game's files with the BG camera (orthographic, 48.6°, 40 px/m, sun from the upper left, shadows) into a new map's ground or a PNG; search map, light map, walls, exits, entrances and map notes come from its walk meshes and transitions (v10.1).
 - **Neverwinter Nights 2 renders (v9)**: the NWN2-Renders folder as a dependency; Files → NWN2 lists one entry per group by kind; on the map «,» / «.» change the variation and R / Shift+R turn it 45°, keeping its foot; drawn by its foot, picked on its picture.
@@ -123,7 +124,7 @@ styles/           CSS
 core/             state, i18n (EN/ES), constants
 loader/           Cache folder loading + file tree
 decoder/          FRM16, image cache, Python spec of the decoder
-objects/          MDL16: sequences (mdl_seq.js), sprites + shadows, render loop
+objects/          MDL16: sequences (mdl_seq.js), sprites + shadows, render loop; smaller copies of big pictures (img_mips.js)
 terrain/          masks.js (tiled masks) · terrain.js (layers, panel) ·
                   terrain_view.js (shared renderer) · brushes.js (library,
                   PNG/ABR import) · brush_engine.js (strokes, tools) ·

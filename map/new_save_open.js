@@ -44,6 +44,7 @@ $('mapInput').addEventListener('change', e=>{
 });
 function loadMap(d){
   if(d.format!=='lionheart-map'){ toast(t('t_notMap'), true); return; }
+  setTimeout(()=>{ if(typeof GFSTART!=='undefined' && GFSTART.forMap) GFSTART.forMap(state.map); }, 0);   // load only the games this map uses
   const gw=d.gridW, gh=d.gridH, m=newMap(gw,gh); m.tileSize=d.tileSize||TILE;
   if(d.pxW) m.pxW=d.pxW; if(d.pxH) m.pxH=d.pxH; if(d.source) m.source=d.source;
   let missing=0;
