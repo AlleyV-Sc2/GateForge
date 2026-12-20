@@ -115,6 +115,7 @@ const GFMENU=(()=>{
         {l:'MDL16 → BAM', icon:ICO('bam'), act:()=>click('btnBamTool')},
         {l:X('Criatura → BAM','Creature → BAM'), icon:ICO('crebam'), act:()=>click('btnCreBam')},
         {l:X('Recolorear criatura del juego','Recolour a game creature'), icon:ICO('crerecolor'), act:()=>click('btnCreRecolor')},
+        {l:X('Recortar el mapa al tamaño BG…','Crop the map to BG size…'), act:()=>{ if(typeof CROP!=='undefined') CROP.start(); }},
         {l:X('Mapamundi','World map'), icon:ICO('worldmap'), act:()=>click('btnWorldmap')},
         {l:X('Recolorear imágenes','Recolour images'), icon:ICO('recolor'), act:()=>click('btnRecolorTool')} ]},
       { id:'help', l:X('Ayuda','Help'), items:[

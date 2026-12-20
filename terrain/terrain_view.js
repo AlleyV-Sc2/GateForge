@@ -51,8 +51,9 @@ const TV = (()=>{
         const ens= L.kind==='ietiles'? IET_ensure : L.kind==='nwnground'? NWN_ensure : TOEE_ensure, tc= L.kind==='ietiles'? IETILES.toCanvas : L.kind==='nwnground'? NWN1.toCanvas : TOEE.toCanvas;
         if(!L._ready){ const p=ens(L); if(!p || opts.allowPending) continue; return null; }
         let g;
-        if(opts.lhKey){ const key=`${lhUid(L)}|${L._ver||0}|${opts.lhKey.join('|')}`; const hit=lru(lh,key); g=hit&&hit.cv; if(!g){ g=tc(L,x0,y0,ow,oh,k); put(lh,key,g,true); } }
-        else g=tc(L,x0,y0,ow,oh,k);
+        const gx=x0+(L.ox||0), gy=y0+(L.oy||0);                   // a map cut by «Recortar»: the layer's picture from (ox, oy)
+        if(opts.lhKey){ const key=`${lhUid(L)}|${L._ver||0}|${opts.lhKey.join('|')}`; const hit=lru(lh,key); g=hit&&hit.cv; if(!g){ g=tc(L,gx,gy,ow,oh,k); put(lh,key,g,true); } }
+        else g=tc(L,gx,gy,ow,oh,k);
         const f=adjFilter(L.adj); if(f!=='none') c.filter=f;
         c.globalAlpha=op; c.globalCompositeOperation=blend; c.drawImage(g,0,0);
         if(L.adj && L.adj.tintAmt>0){ c.globalCompositeOperation='color'; c.globalAlpha=op*L.adj.tintAmt; c.fillStyle=L.adj.tint; c.fillRect(0,0,ow,oh); }
@@ -61,8 +62,9 @@ const TV = (()=>{
       if(L.kind==='lhground'){
         let g;
         if(!L._tex){ LHG_ensure(L); if(opts.allowPending) continue; return null; }
-        if(opts.lhKey){ const key=`${lhUid(L)}|${L._ver||0}|${opts.lhKey.join('|')}`; const hit=lru(lh,key); g=hit&&hit.cv; if(!g){ g=lhSafe(L,x0,y0,ow,oh,k); if(g) put(lh,key,g,true); } }
-        else g=lhSafe(L,x0,y0,ow,oh,k);
+        const gx=x0+(L.ox||0), gy=y0+(L.oy||0);
+        if(opts.lhKey){ const key=`${lhUid(L)}|${L._ver||0}|${opts.lhKey.join('|')}`; const hit=lru(lh,key); g=hit&&hit.cv; if(!g){ g=lhSafe(L,gx,gy,ow,oh,k); if(g) put(lh,key,g,true); } }
+        else g=lhSafe(L,gx,gy,ow,oh,k);
         if(!g) continue;
         const f=adjFilter(L.adj); if(f!=='none') c.filter=f;
         c.globalAlpha=op; c.globalCompositeOperation=blend; c.drawImage(g,0,0);

@@ -88,7 +88,7 @@ const AREAAUTO=(()=>{
       let v=-1;
       for(const L of PL){ const mk=L.mask; const al= mk? mk.get(Math.floor(wx*mk.s), Math.floor(wy*mk.s)) : 255;
         if(al>=128){ v=mt(keyName(L.texKey)); break; } }
-      if(v<0) for(const L of LHL){ const T=LHG.texAt(L,wx,wy); const k= T.hi>=0 && T.a>=128 ? T.hi : T.lo; if(k>=0){ v=mt(L.texNames[k]||''); } if(v>=0) break; }
+      if(v<0) for(const L of LHL){ const T=LHG.texAt(L,wx+(L.ox||0),wy+(L.oy||0)); /* a map cut by «Recortar»: the ground from (ox, oy) */ const k= T.hi>=0 && T.a>=128 ? T.hi : T.lo; if(k>=0){ v=mt(L.texNames[k]||''); } if(v>=0) break; }
       if(v>=0){ sr[i]=v; stats.known++; } else stats.unknown++;
     }
     // 2) Lionheart ground polygons (water, floors…), in drawing order
@@ -98,7 +98,8 @@ const AREAAUTO=(()=>{
       if(v<0 && P.type==='Warped') v=WATER;                              // warped polygons are water surfaces
       if(v<0) continue;
       stats.groundPolys++;
-      raster(P.pts, gw, gh, cw, ch, (i,c)=>{ if(c>=8 && (i%gw+0.5)*cw<W && ((i/gw|0)+0.5)*ch<H) sr[i]=v; });
+      const pts= L.ox||L.oy ? P.pts.map((q,j)=>j%2? q-(L.oy||0) : q-(L.ox||0)) : P.pts;
+      raster(pts, gw, gh, cw, ch, (i,c)=>{ if(c>=8 && (i%gw+0.5)*cw<W && ((i/gw|0)+0.5)*ch<H) sr[i]=v; });
     }
     // 3) obstacles
     for(const b of blockers(m, d.s)){

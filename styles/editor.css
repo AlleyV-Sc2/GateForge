@@ -740,3 +740,12 @@ img.bgi.inl{display:inline-block;width:24px;height:24px;vertical-align:-6px;marg
 .cr-rt{flex:1;min-width:0}
 .cr-rt>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1250px){ .cr{grid-template-columns:280px minmax(0,1fr)} }
+
+/* ✂ crop to BG size: the bar over the map while the frame is on */
+.crop-bar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:calc(100% - 24px);
+  background:rgba(14,17,21,.94);border:1px solid rgba(232,181,75,.55);border-radius:10px;padding:8px 12px;box-shadow:0 6px 22px rgba(0,0,0,.45);
+  font:500 13px Inter,system-ui,sans-serif;color:#e7e1d4}
+.crop-bar .crop-t{font-weight:700;color:#e8b54b}
+.crop-bar .crop-sz b{color:#fff}
+.crop-bar .crop-max{color:#9a917f}
+.crop-bar .crop-h{color:#a8a091;font-size:12px}

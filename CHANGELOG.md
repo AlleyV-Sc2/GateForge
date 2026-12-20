@@ -1,5 +1,27 @@
 # Changelog — GateForge
 
+## v12.1 — ✂ Crop the map to BG size
+- **New tool, «Recortar a tamaño BG»**: a button in Area mode's bar and *Herramientas → Recortar el mapa al tamaño BG…*. Maps from other games (Lionheart, Pool of Radiance, ToEE, Neverwinter Nights…) are far bigger than any BG area.
+  - **The frame**: it starts at the largest size BG1 has, **5120 × 3840 px (80 × 60 tiles)**, counted at the size the area is exported («Escala BG»; a Pool of Radiance map at 70 % lets 7314 × 5486 px of the original in), or the whole map if it is smaller.
+  - **Moving and resizing**: drag the frame to move it; drag its edges and corners to make it smaller; it never grows past the largest. **⤢ Máximo** puts it back at the largest size. The view moves when you drag outside it.
+  - **Snapping**: its corner sits on a cell of the search map and its size is whole BG tiles.
+  - **Keys**: Enter crops, Esc cancels.
+- **Everything is cut to it**:
+  - the picture: paint layers and their masks, curbs, and the grounds of Lionheart, ToEE and NWN, which keep their picture and show it from the new corner;
+  - the objects (those left outside go);
+  - the search, height and light maps, moved by whole cells, exactly as they were;
+  - walls and exits (cut at the edge) and entrances;
+  - the area's records (creatures, regions, containers, animations, sounds, spawns, notes…);
+  - Lionheart's polygons and starting points.
+- **After cropping**:
+  - **⚙️ Automático** still works on the cropped map. Pool of Radiance rooms keep their grid, ToEE keeps where its ground starts, and NWN keeps where its picture starts.
+  - **One Ctrl+Z** brings the whole map back.
+  - Saved maps keep it.
+- Not for game areas (already BG size), nor for Infinity Engine / Planescape tile maps: their tiles and doors are tied to their grid, and at BG size they already fit.
+- Pool of Radiance outdoors, **fixed**:
+  - A zone's collision file can hold a floor plane under its whole zone that is not the ground the picture shows elsewhere. An example is the House of Gems' plaza under part of Windrider Glade, which made a large part of the glade unwalkable. Each file now keeps its own levels, and only the surfaces the pictures show count.
+  - Windrider Glade's courtyard and the meadows by the ruined tower are walkable now.
+
 ## v12 — Pool of Radiance: every map of the game, with its collision
 - Besides the dungeon rooms, GateForge now reads **the maps the game draws as one picture**: **the outdoors of Myth Drannor** (one 14 × 9 picture shared by nine game maps: Castle Cormanthor, Windrider Glade, Nightingale Court, Speculum Grounds, Sullymarsh, and `drannor`, `druins`, `ruins`, `hog`), **the castle caves** (cc1–cc3), **the tower** (three floors), **the interiors** `hgint1` and `hgint2`, **the House by the Speculum Grounds** (`how`), **the shrine**, **the cave** (`pcav`), **the tutorial** outside and its two rooms. 194 more pieces, in Files → Pool of Radiance → **Mapas del juego**, a folder per map.
 - **🏰 Parte de un mapa del juego** lists them in their own group, with the game's names. Choosing a surface map marks the part of the surface it is; small maps are marked whole. They open as outdoor areas (the surface), caves or indoor areas.

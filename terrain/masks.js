@@ -101,6 +101,11 @@ class TiledMask{
       for(let y=0;y<256;y++){ const my=ty*256+y; for(let x=0;x<256;x++){ const mx=tx*256+x; const v= (mx<W&&my<H)? Math.round(buf[my*W+mx]) : 0; a[(y<<8)|x]=v; if(v) any=true; if(v!==255) all=false; } }
       this.t[ty*this.tw+tx]= all?1 : any? a : 0; }
     this.ver++; return snap; }
+  // the part of the mask from world (x0, y0), worldW × worldH, as a new mask (map cut by «Recortar»)
+  cropped(x0, y0, worldW, worldH, s){ const m=new TiledMask(worldW,worldH,s); const row=new Uint8Array(m.W);
+    if(this.isFull()){ m.fill(255); return m; } if(this.isEmpty()) return m;
+    for(let y=0;y<m.H;y++){ this.sampleAlpha(x0,y0+y/m.s,m.W,1,1/m.s,row); for(let x=0;x<m.W;x++) if(row[x]) m.arr((y>>8)*m.tw+(x>>8))[((y&255)<<8)|(x&255)]=row[x]; }
+    m.compact(); m.ver++; return m; }
   // resample into a new size/scale (map resized)
   resized(worldW, worldH, s){ const m=new TiledMask(worldW,worldH,s); const row=new Uint8Array(m.W);
     for(let y=0;y<m.H;y++){ this.sampleAlpha(0,y/m.s,m.W,1,1/m.s,row); for(let x=0;x<m.W;x++) if(row[x]) m.arr((y>>8)*m.tw+(x>>8))[((y&255)<<8)|(x&255)]=row[x]; }

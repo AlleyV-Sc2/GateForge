@@ -306,13 +306,13 @@ const LHG = (()=>{
   const unb64=s=>{ const t=atob(s||''), o=new Uint8Array(t.length); for(let i=0;i<t.length;i++) o[i]=t.charCodeAt(i); return o; };
   function serialize(L){
     return { kind:'lhground', id:L.id, name:L.name, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked, adj:L.adj||null,
-      mapW:L.mapW, mapH:L.mapH, cols:L.cols, rows:L.rows, blending:L.blending, texNames:L.texNames, texKeys:L.texKeys,
+      mapW:L.mapW, mapH:L.mapH, cols:L.cols, rows:L.rows, blending:L.blending, texNames:L.texNames, texKeys:L.texKeys, ox:L.ox||0, oy:L.oy||0,
       sel:b64(L.sel), light:b64(L.light),
       polys:L.polys.map(p=>({pts:Array.from(p.pts), type:p.type, texName:p.texName, texKey:p.texKey, onGround:p.onGround, ysort:p.ysort, visible:p.visible})) };
   }
   function deserialize(d, resolve){
     const L={ kind:'lhground', id:d.id, name:d.name||'Lionheart ground', opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked, adj:d.adj||null,
-      mapW:d.mapW, mapH:d.mapH, cols:d.cols, rows:d.rows, blending:d.blending, texNames:d.texNames||[], texKeys:(d.texKeys||[]).map(k=>resolve?resolve(k):k),
+      ox:+d.ox||0, oy:+d.oy||0, mapW:d.mapW, mapH:d.mapH, cols:d.cols, rows:d.rows, blending:d.blending, texNames:d.texNames||[], texKeys:(d.texKeys||[]).map(k=>resolve?resolve(k):k),
       sel:unb64(d.sel), light:unb64(d.light), polys:[] };
     for(const p of (d.polys||[])){ const pts=new Float64Array(p.pts||[]); if(pts.length<6) continue;
       let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<pts.length;i+=2){ x0=Math.min(x0,pts[i]); x1=Math.max(x1,pts[i]); y0=Math.min(y0,pts[i+1]); y1=Math.max(y1,pts[i+1]); }

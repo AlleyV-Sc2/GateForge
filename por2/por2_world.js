@@ -37,10 +37,18 @@ const POR2W=(()=>{
   // wmcs: [{tris, layer, ver}] · box: [x0,y0,x1,y1] of the part needed
   function ground(wmcs, box){
     const x0=Math.floor(box[0]/G)*G-G, y0=Math.floor(box[1]/G)*G-G, gw=Math.ceil((box[2]-x0)/G)+2, gh=Math.ceil((box[3]-y0)/G)+2, N=gw*gh;
-    const NL=2, H=[], ok=[], blk=[], low=new Float32Array(N).fill(Infinity);
-    for(let L=0;L<NL;L++){ H.push(new Float32Array(N).fill(NaN)); ok.push(new Uint8Array(N)); blk.push(new Uint8Array(N)); }
-    const lvOf=w=>{ const used=new Set(w.layer); const first=Math.min(...used); return l=> l===first ? 0 : 1; };   // the first list = ground, the others = upper levels
-    for(const w of wmcs){ const T=w.tris, lv=lvOf(w);
+    // levels: per collision file, its first list (the ground) and its other lists (upper floors), kept apart —
+    // a file can hold a floor plane under its whole zone that is not the ground the picture shows elsewhere
+    const H=[], ok=[], blk=[], low=new Float32Array(N).fill(Infinity);
+    const inBox=w=> !(w.box[3]<x0 || w.box[0]>x0+gw*G || w.box[4]<y0 || w.box[1]>y0+gh*G);
+    const lvMaps=[];
+    for(const w of wmcs){ if(!inBox(w) || !w.tris.length){ lvMaps.push(null); continue; }
+      const used=[...new Set(w.layer)], first=Math.min(...used), a=H.length;
+      H.push(new Float32Array(N).fill(NaN)); ok.push(new Uint8Array(N)); blk.push(new Uint8Array(N));
+      let b=-1; if(used.length>1){ b=H.length; H.push(new Float32Array(N).fill(NaN)); ok.push(new Uint8Array(N)); blk.push(new Uint8Array(N)); }
+      lvMaps.push(l=> l===first ? a : b); }
+    const NL=H.length;
+    for(let wi=0;wi<wmcs.length;wi++){ const w=wmcs[wi], lv=lvMaps[wi]; if(!lv) continue; const T=w.tris;
       // the ground (and slopes): the highest surface of the level in each cell
       for(let t=0,k=0;t<T.length;t+=13,k++){ const nz=Math.abs(T[t+11]); if(nz<0.5) continue; const L=lv(w.layer[k]), Hl=H[L], Ol=ok[L];
         const ax=T[t],ay=T[t+1],az=T[t+2], bx=T[t+3],by=T[t+4],bz=T[t+5], cx=T[t+6],cy=T[t+7],cz=T[t+8];
@@ -99,10 +107,11 @@ const POR2W=(()=>{
     const g=ground(wmcs, box), {gw,gh,NL,H,ok,blk,at}=g, N=gw*gh;
     // floor seen in the pictures: a pixel on the ground of a level
     const seed=[]; for(let L=0;L<NL;L++) seed.push(new Uint8Array(N));
+    // (several levels can match one pixel: the same ground in two zones' files)
     for(const p of P){ if(!p.depth) continue; const dep=p.depth;
       for(let v=1;v<PH;v+=2){ const V=p.hr*PH+v;
         for(let u=1;u<PW;u+=2){ const d=dep[v*PW+u]; if(d===0xFFFF) continue; const z=M.zAt(V,d), q=at(M.xAt(p.hc*PW+u), M.yAt(V,z)); if(q<0) continue;
-          for(let L=0;L<NL;L++){ const h=H[L][q]; if(!isNaN(h) && Math.abs(z-h)<NEAR && ok[L][q]){ seed[L][q]=1; break; } } } } }
+          for(let L=0;L<NL;L++){ const h=H[L][q]; if(!isNaN(h) && Math.abs(z-h)<NEAR && ok[L][q]) seed[L][q]=1; } } } }
     const walk=[], Qe=new Int32Array(N), dist=new Int16Array(N), lab=new Int32Array(N), lim=Math.floor(GROW/G);
     for(let L=0;L<NL;L++){
       const bl=dilate(blk[L],gw,gh), free=new Uint8Array(N), wl=new Uint8Array(N), sd=seed[L];
@@ -121,7 +130,17 @@ const POR2W=(()=>{
         if(seeds>=0.25*area && seeds>=4) for(let k=0;k<t;k++) wl[Qe[k]]=1;
         nl++; }
       walk.push(wl); }
-    return {W, R, M, g, walk, seed, P, zlo, zhi};
+    // where a level is the ground the pictures show (near what is seen of it, or walkable): the rest of a file's
+    // surfaces (a zone's floor plane elsewhere) does not hide anything
+    const conf=[]; for(let L=0;L<NL;L++){ let c=seed[L]; for(let k=0;k<4;k++) c=dilate(c,gw,gh); for(let i=0;i<N;i++) if(walk[L][i]) c[i]=1; conf.push(c); }
+    // per cell, the (up to) two highest of those surfaces and whether one can walk there: what the line of sight meets
+    const TH=[new Float32Array(N).fill(NaN), new Float32Array(N).fill(NaN)], TW=[new Uint8Array(N), new Uint8Array(N)];
+    for(let i=0;i<N;i++){ let h0=NaN,w0=0,h1=NaN,w1=0;
+      for(let L=0;L<NL;L++){ if(!conf[L][i]) continue; const h=H[L][i]; if(isNaN(h)) continue; const w=walk[L][i];
+        if(!isNaN(h0) && Math.abs(h-h0)<2){ w0|=w; continue; } if(!isNaN(h1) && Math.abs(h-h1)<2){ w1|=w; continue; }
+        if(isNaN(h0) || h>h0){ h1=h0; w1=w0; h0=h; w0=w; } else if(isNaN(h1) || h>h1){ h1=h; w1=w; } }
+      TH[0][i]=h0; TW[0][i]=w0; TH[1][i]=h1; TW[1][i]=w1; }
+    return {W, R, M, g, walk, seed, conf, TH, TW, P, zlo, zhi};
   }
   // the ground hit by the line of sight through a pixel (behind what the pixel shows): {L, q, h} or null
   function hitBehind(st, U, V, z0, far){
@@ -131,35 +150,47 @@ const POR2W=(()=>{
       if(L0>=0) return {L:L0, q, h:top}; }
     return null;
   }
+  // can a character's feet be at this pixel? On the ground the pixel shows (walkable there), or — when the pixel shows
+  // something standing above the ground (a wall, a roof, a tree) — on walkable ground right behind it
+  function feetAt(st,U,V,z0){
+    const {M,g,TH,TW}=st, x=M.xAt(U), q0=g.at(x,M.yAt(V,z0));
+    if(q0>=0){ let seen=false; for(let k=0;k<2;k++){ const h=TH[k][q0]; if(!isNaN(h) && Math.abs(z0-h)<NEAR){ if(TW[k][q0]) return true; seen=true; } } if(seen) return false; }
+    for(let z=z0-3; z>=z0-900; z-=4){ const q=g.at(x, M.yAt(V,z)); if(q<0) continue; let under=false;
+      for(let k=0;k<2;k++){ const h=TH[k][q]; if(isNaN(h)) continue;
+        if(z<=h+3){ if(TW[k][q] && z0-h>=8) return true; under=true; } }
+      if(under) return false; }
+    return false;
+  }
   const pieceAt=(st,X,Y)=>{ const c=Math.floor(X/PW), r=Math.floor(Y/PH); for(const p of st.P) if(p.mc===c && p.mr===r) return p; return null; };
   // search map: the cells over these pieces (others are left as they are) — walkable where the feet would stand on walkable ground
-  function srFill(st, sr, gw, gh, cw, ch, matOf){
-    let n=0;
-    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){ const X=(x+0.5)*cw, Y=(y+0.5)*ch, p=pieceAt(st,X,Y); if(!p || !p.depth) continue;
+  // ox, oy: where the grid of pieces starts on the map (a map cut by «Recortar»)
+  function srFill(st, sr, gw, gh, cw, ch, matOf, ox, oy){
+    let n=0; ox=ox||0; oy=oy||0;
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){ const X=(x+0.5)*cw-ox, Y=(y+0.5)*ch-oy, p=pieceAt(st,X,Y); if(!p || !p.depth) continue;
       const u=Math.min(PW-1,Math.floor(X-p.mc*PW)), v=Math.min(PH-1,Math.floor(Y-p.mr*PH)), U=p.hc*PW+u, V=p.hr*PH+v, d=p.depth[v*PW+u];
       let walk=false;
-      if(d!==0xFFFF){ const hit=hitBehind(st,U,V,st.M.zAt(V,d),900); walk=!!(hit && st.walk[hit.L][hit.q]); }
+      if(d!==0xFFFF) walk=feetAt(st,U,V,st.M.zAt(V,d));
       sr[y*gw+x]= walk ? matOf(p,u,v) : 0; if(walk) n++; }
     return n;
   }
   // what hides walkable ground (a grid of CELL px over the map): G = 1 there, F = the row of its foot
-  function occFill(st, occ){
-    const {G:Gr,F,gw,gh,CELL}=occ, {M,g}=st;
-    for(const p of st.P){ if(!p.depth) continue;
-      for(let gy=Math.floor(p.mr*PH/CELL); gy<Math.ceil((p.mr+1)*PH/CELL) && gy<gh; gy++){
-        const Y=Math.min((p.mr+1)*PH-1, Math.floor((gy+0.5)*CELL)), v=Y-p.mr*PH, V=p.hr*PH+v;
-        for(let gx=Math.floor(p.mc*PW/CELL); gx<Math.ceil((p.mc+1)*PW/CELL) && gx<gw; gx++){
-          const X=Math.min((p.mc+1)*PW-1, Math.floor((gx+0.5)*CELL)), u=X-p.mc*PW, U=p.hc*PW+u, d=p.depth[v*PW+u]; if(d===0xFFFF) continue;
+  function occFill(st, occ, ox, oy){
+    const {G:Gr,F,gw,gh,CELL}=occ, {M,g}=st; ox=ox||0; oy=oy||0;
+    for(const p of st.P){ if(!p.depth) continue; const px0=p.mc*PW+ox, py0=p.mr*PH+oy;          // the piece on the map
+      for(let gy=Math.max(0,Math.floor(py0/CELL)); gy<Math.ceil((py0+PH)/CELL) && gy<gh; gy++){
+        const v=Math.min(PH-1, Math.max(0, Math.floor((gy+0.5)*CELL-py0))), Y=py0+v, V=p.hr*PH+v;
+        for(let gx=Math.max(0,Math.floor(px0/CELL)); gx<Math.ceil((px0+PW)/CELL) && gx<gw; gx++){
+          const u=Math.min(PW-1, Math.max(0, Math.floor((gx+0.5)*CELL-px0))), U=p.hc*PW+u, d=p.depth[v*PW+u]; if(d===0xFFFF) continue;
           const z0=M.zAt(V,d), x=M.xAt(U), y0=M.yAt(V,z0), q0=g.at(x,y0);
           // the pixel is ground (walkable or not): it hides nothing
           let onGround=false, gUnder=NaN;
-          if(q0>=0) for(let L=0;L<g.NL;L++){ const h=g.H[L][q0]; if(isNaN(h)) continue; if(Math.abs(z0-h)<NEAR) onGround=true; if(h<=z0+4 && !(h<gUnder)) gUnder=h; }
+          if(q0>=0) for(let k=0;k<2;k++){ const h=st.TH[k][q0]; if(isNaN(h)) continue; if(Math.abs(z0-h)<NEAR) onGround=true; if(h<=z0+4 && !(h<gUnder)) gUnder=h; }
           if(onGround) continue;
           // along the line of sight behind it: a person standing on walkable ground there?
           let found=-1;
           for(let z=z0-4; z>=z0-1400; z-=6){ const q=g.at(x, M.yAt(V,z)); if(q<0) continue; let under=false;
-            for(let L=0;L<g.NL;L++){ const h=g.H[L][q]; if(isNaN(h)) continue;
-              if(z>=h && z<=h+HUMAN && st.walk[L][q]){ found=h; break; }
+            for(let k=0;k<2;k++){ const h=st.TH[k][q]; if(isNaN(h)) continue;
+              if(z>=h && z<=h+HUMAN && st.TW[k][q]){ found=h; break; }
               if(z<h-4) under=true; }
             if(found>=0 || under) break; }
           if(found<0) continue;

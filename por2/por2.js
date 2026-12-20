@@ -92,17 +92,20 @@ const POR2=(()=>{
   async function depthOf(n){ if(!C.depth.has(n)) C.depth.set(n,(async()=>{ const b=await bytes(n+'.mcz'); return b? POR2F.mczDepth(b) : null; })()); return C.depth.get(n); }
   async function wmcOf(n){ if(!C.wmc.has(n)) C.wmc.set(n,(async()=>{ const b=await bytes(n+'.wmc'); return b? POR2F.wmc(b) : null; })()); return C.wmc.get(n); }
   async function edgesOf(n){ if(!C.edges.has(n)) C.edges.set(n,(async()=>{ const b=await bytes(n+'.mcz'); return b? POR2F.mczEdges(b) : null; })()); return C.edges.get(n); }
+  // where the grid of pieces starts on the map: 0,0 — or, on a map cut by «Recortar», where its old corner is now
+  const org=m=>{ m=m||state.map; const o=m&&m.p2o; return o? [+o.x||0, +o.y||0] : [0,0]; };
   // the pieces of a map: the top one of every grid cell
   function pieces(m){
-    m=m||state.map; const by=new Map();
-    for(const o of m.objects){ if(!effVisible(o) || !isPiece(o)) continue; const c=Math.round(o.x/PW), r=Math.round(o.y/PH); if(c<0||r<0) continue; by.set(c+','+r,{o,c,r,name:nameOf(o.path)}); }
+    m=m||state.map; const by=new Map(), [ox,oy]=org(m);
+    for(const o of m.objects){ if(!effVisible(o) || !isPiece(o)) continue; const c=Math.round((o.x-ox)/PW), r=Math.round((o.y-oy)/PH); if(c<0||r<0) continue; by.set(c+','+r,{o,c,r,name:nameOf(o.path)}); }
     return [...by.values()];
   }
   const has=m=>pieces(m).length>0;
   /* ---------- the grid */
   function snapObj(o){
-    const m=state.map, cmax=Math.max(0,Math.floor(mapPxW(m)/PW)-1), rmax=Math.max(0,Math.floor(mapPxH(m)/PH)-1);
-    o.w=PW; o.h=PH; o.x=Math.min(cmax,Math.max(0,Math.round(o.x/PW)))*PW; o.y=Math.min(rmax,Math.max(0,Math.round(o.y/PH)))*PH;
+    const m=state.map, [ox,oy]=org(m), cmin=Math.max(0,Math.floor(-ox/PW)), rmin=Math.max(0,Math.floor(-oy/PH));
+    const cmax=Math.max(cmin, ox? Math.ceil((mapPxW(m)-ox)/PW)-1 : Math.floor(mapPxW(m)/PW)-1), rmax=Math.max(rmin, oy? Math.ceil((mapPxH(m)-oy)/PH)-1 : Math.floor(mapPxH(m)/PH)-1);
+    o.w=PW; o.h=PH; o.x=Math.min(cmax,Math.max(cmin,Math.round((o.x-ox)/PW)))*PW+ox; o.y=Math.min(rmax,Math.max(rmin,Math.round((o.y-oy)/PH)))*PH+oy;
   }
   const dragLast=new WeakMap();
   function dragSnap(items){
@@ -127,14 +130,15 @@ const POR2=(()=>{
     c.save();
     // the grid of pieces
     c.strokeStyle='rgba(214,178,92,.35)'; c.lineWidth=1; c.setLineDash([6,6]); c.beginPath();
-    for(let x=0;x<=mw;x+=PW){ c.moveTo(w2sX(x),w2sY(0)); c.lineTo(w2sX(x),w2sY(mh)); }
-    for(let y=0;y<=mh;y+=PH){ c.moveTo(w2sX(0),w2sY(y)); c.lineTo(w2sX(mw),w2sY(y)); }
+    const [ox,oy]=org(m);
+    for(let x=ox%PW;x<=mw;x+=PW){ if(x<0) continue; c.moveTo(w2sX(x),w2sY(0)); c.lineTo(w2sX(x),w2sY(mh)); }
+    for(let y=oy%PH;y<=mh;y+=PH){ if(y<0) continue; c.moveTo(w2sX(0),w2sY(y)); c.lineTo(w2sX(mw),w2sY(y)); }
     c.stroke(); c.setLineDash([]);
     const lw=Math.max(3,Math.min(8,10*cam.zoom));
     for(const p of P){
       const R=by.get((p.c+1)+','+p.r), D=by.get(p.c+','+(p.r+1));
-      if(R){ const s=seamOf(p.name,R.name,'h'); if(s && COL[s.level]){ c.strokeStyle=COL[s.level]; c.lineWidth=lw; c.beginPath(); const x=w2sX((p.c+1)*PW); c.moveTo(x,w2sY(p.r*PH+6)); c.lineTo(x,w2sY((p.r+1)*PH-6)); c.stroke(); } }
-      if(D){ const s=seamOf(p.name,D.name,'v'); if(s && COL[s.level]){ c.strokeStyle=COL[s.level]; c.lineWidth=lw; c.beginPath(); const y=w2sY((p.r+1)*PH); c.moveTo(w2sX(p.c*PW+6),y); c.lineTo(w2sX((p.c+1)*PW-6),y); c.stroke(); } }
+      if(R){ const s=seamOf(p.name,R.name,'h'); if(s && COL[s.level]){ c.strokeStyle=COL[s.level]; c.lineWidth=lw; c.beginPath(); const x=w2sX((p.c+1)*PW+ox); c.moveTo(x,w2sY(p.r*PH+oy+6)); c.lineTo(x,w2sY((p.r+1)*PH+oy-6)); c.stroke(); } }
+      if(D){ const s=seamOf(p.name,D.name,'v'); if(s && COL[s.level]){ c.strokeStyle=COL[s.level]; c.lineWidth=lw; c.beginPath(); const y=w2sY((p.r+1)*PH+oy); c.moveTo(w2sX(p.c*PW+ox+6),y); c.lineTo(w2sX((p.c+1)*PW+ox-6),y); c.stroke(); } }
     }
     c.restore();
   }
@@ -318,11 +322,11 @@ const POR2=(()=>{
   // put the objects of these rooms on the map (doors are left for later)
   async function addObjects(pieceObjs){
     const cat=await catalog(), m=state.map, add=[];
-    for(const po of pieceObjs){ const name=nameOf(po.path), c=Math.round(po.x/PW), r=Math.round(po.y/PH), list=cat.get(name)||[];
+    for(const po of pieceObjs){ const name=nameOf(po.path), list=cat.get(name)||[];
       const gid= list.length? roomGroup(m,po) : po.groupId;
       for(const e of list){
         const path=objPath(e), me=await metaOf(path); if(!me) continue;
-        const fU=Math.round(c*PW+e.fu), fV=Math.round(r*PH+e.fv);
+        const fU=Math.round(po.x+e.fu), fV=Math.round(po.y+e.fv);
         const o={path, x:fU+me.box[0], y:fV+me.box[1], w:me.box[2]-me.box[0]+1, h:me.box[3]-me.box[1]+1, visible:true, groupId:gid??null, sortY:(me.ground? -1e8 : 0)+fV+KC*(e.z-POR2OBJ.FLOOR)};
         if(me.door){ o.seq='Closed'; o.door=true; }
         add.push(o); } }
@@ -352,12 +356,13 @@ const POR2=(()=>{
   async function renderObj(o){
     const me=await metaOf(o.path); if(!me) return null;
     const [fU,fV]=footOf(o), by=cellMap(), need=new Set();
-    for(let c=Math.floor(o.x/PW); c<=Math.floor((o.x+o.w)/PW); c++) for(let r=Math.floor(o.y/PH); r<=Math.floor((o.y+o.h)/PH); r++){ const p=by.get(c+','+r); if(p) need.add(p); }
-    for(const p of [...by.values()]) if(Math.abs((p.c+0.5)*PW-fU)<PW && Math.abs((p.r+0.5)*PH-fV)<PH) need.add(p);
+    const [ox,oy]=org();
+    for(let c=Math.floor((o.x-ox)/PW); c<=Math.floor((o.x+o.w-ox)/PW); c++) for(let r=Math.floor((o.y-oy)/PH); r<=Math.floor((o.y+o.h-oy)/PH); r++){ const p=by.get(c+','+r); if(p) need.add(p); }
+    for(const p of [...by.values()]) if(Math.abs((p.c+0.5)*PW+ox-fU)<PW && Math.abs((p.r+0.5)*PH+oy-fV)<PH) need.add(p);
     const D=new Map(), Lm=new Map();
     for(const p of need){ D.set(p.c+','+p.r, await depthOf(p.name)); Lm.set(p.c+','+p.r, await lightOf(p.name)); }
-    const depthAt=(U,V)=>{ const c=Math.floor(U/PW), r=Math.floor(V/PH), d=D.get(c+','+r); if(!d) return NaN; const v=d[(V-r*PH)*PW+(U-c*PW)]; return v===0xFFFF? NaN : v; };
-    const lightAt=(U,V)=>{ const c=Math.floor(U/PW), r=Math.floor(V/PH), l=Lm.get(c+','+r); return l? l.at(U-c*PW,V-r*PH) : 1; };
+    const depthAt=(U,V)=>{ U-=ox; V-=oy; const c=Math.floor(U/PW), r=Math.floor(V/PH), d=D.get(c+','+r); if(!d) return NaN; const v=d[Math.floor(V-r*PH)*PW+Math.floor(U-c*PW)]; return v===0xFFFF? NaN : v; };
+    const lightAt=(U,V)=>{ U-=ox; V-=oy; const c=Math.floor(U/PW), r=Math.floor(V/PH), l=Lm.get(c+','+r); return l? l.at(U-c*PW,V-r*PH) : 1; };
     const tex={}; for(const sg of me.M.segs) for(const q of sg.parts) if(!(q.tex in tex)) tex[q.tex]=await texLoad(q.tex);
     const R=POR2OBJ.render({M: isOpen(o)&&me.Mo? me.Mo : me.M, rot:me.P.rot, z:me.P.z, footU:Math.round(fU), footV:Math.round(fV)}, depthAt, lightAt, n=>tex[n]||null);
     const cv=document.createElement('canvas'); cv.width=R.w; cv.height=R.h; cv.getContext('2d').putImageData(new ImageData(R.rgba,R.w,R.h),0,0); cv._cov=R.cov;
@@ -395,7 +400,7 @@ const POR2=(()=>{
   /* ---------- objects one by one: from Files → «Pool of Radiance · Objetos», moved and turned freely */
   const FLOOR_Z=Math.round(POR2OBJ.FLOOR);
   // the folder of the room a point stands in (null when there is no room there)
-  function groupAt(m,U,V){ const p=pieces(m).find(q=>q.c===Math.floor(U/PW) && q.r===Math.floor(V/PH)); return p? roomGroup(m,p.o) : null; }
+  function groupAt(m,U,V){ const [ox,oy]=org(m), p=pieces(m).find(q=>q.c===Math.floor((U-ox)/PW) && q.r===Math.floor((V-oy)/PH)); return p? roomGroup(m,p.o) : null; }
   const isRoomGroup=(m,gid)=> gid==null || pieces(m).some(p=>p.o.groupId===gid);
   // after a move: drawn in front of / behind by its foot, and (when asked) into the folder of the room it now stands in
   function settle(o,regroup){
@@ -473,7 +478,7 @@ const POR2=(()=>{
     try{
       const PG=P.filter(p=>isG(p.name)); P=P.filter(p=>!isG(p.name));            // pieces of maps drawn as one picture / rooms
       toast(T(`⚙️ Automático: leyendo ${P.length+PG.length} piezas…`,`⚙️ Automatic: reading ${P.length+PG.length} pieces…`)); await tick();
-      const cols=Math.ceil(mapPxW(m)/PW), rows=Math.ceil(mapPxH(m)/PH), L={cols, rows, pieces:[]};
+      const [ox,oy]=org(m), cols=Math.ceil((mapPxW(m)-ox)/PW), rows=Math.ceil((mapPxH(m)-oy)/PH), L={cols, rows, pieces:[]};
       for(const p of P){ const [depth,wmc]=await Promise.all([depthOf(p.name),wmcOf(p.name)]);
         if(!C.floor.has(p.name) && depth){ C.floor.set(p.name, POR2AUTO.floorMask(depth)); await tick(); }
         L.pieces.push({c:p.c, r:p.r, depth, floor:C.floor.get(p.name)||null, wmc}); }
@@ -483,18 +488,20 @@ const POR2=(()=>{
       for(const o of objs) metas.set(o, await metaOf(o.path));
       const {K:k, C:cc, S:ss, FLOOR:fl}=POR2OBJ;
       const blockers=({mark,fill,rows})=>{ for(const o of objs){ const me=metas.get(o); if(!me || me.h<10) continue;
-        const [fU,fV]=footOf(o), wx=fU/k, wy=((rows*PH-fV)/k-cc*me.P.z)/ss;
+        const [fU,fV]=footOf(o), wx=(fU-ox)/k, wy=((rows*PH-(fV-oy))/k-cc*me.P.z)/ss;
         for(const zp of [fl+20, fl+50]){ const sg=POR2OBJ.slice(me.M,me.P.rot,me.P.z,zp); if(!sg.length) continue;
           const w=sg.map((v,i)=> i%2? v+wy : v+wx); for(let i=0;i<w.length;i+=4) mark(w[i],w[i+1],w[i+2],w[i+3]); fill(w); } } };
       toast(T('⚙️ Automático: zona transitable…','⚙️ Automatic: walkable area…')); await tick();
       const st= P.length? POR2AUTO.build(L,{blockers}) : null; await tick();
       toast(T('⚙️ Automático: muros…','⚙️ Automatic: walls…')); await tick();
-      const W= P.length? POR2AUTO.wallPolys(POR2AUTO.occGrid(st,L,4),32) : []; await tick();
+      const Wm=mapPxW(m), Hmm=mapPxH(m);
+      const W= P.length? POR2AUTO.wallPolys(POR2AUTO.occGrid(st,L,4),32).map(w=>({...w, pts:w.pts.map((v,i)=>i%2? v+oy : v+ox), base:[w.base[0]+ox,w.base[1]+oy,w.base[2]+ox,w.base[3]+oy]}))
+        .filter(w=>{ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; for(let i=0;i<w.pts.length;i+=2){ x0=Math.min(x0,w.pts[i]); x1=Math.max(x1,w.pts[i]); y0=Math.min(y0,w.pts[i+1]); y1=Math.max(y1,w.pts[i+1]); } return x1>0 && y1>0 && x0<Wm && y0<Hmm; }) : []; await tick();
       // walls of the objects: their outline as drawn (covered parts left out), baseline at their foot
       for(const o of objs){ const me=metas.get(o); if(!me || me.ground || me.h<40) continue; for(const w of objWalls(o)) W.push({...w, obj:true}); }
       const a=AREA.A(), d=AREA.dims();
       const mat= a.flags.dungeon || !a.flags.outdoor ? 4 : 7;
-      const sr= st? POR2AUTO.srGrid(st,a.gw,a.gh,d.cw,d.ch,mat,0) : new Uint8Array(a.gw*a.gh);
+      const sr= st? POR2AUTO.srGrid(st,a.gw,a.gh,d.cw,d.ch,mat,0,ox,oy) : new Uint8Array(a.gw*a.gh);
       // the maps drawn as one picture: their own collision, in the world they were drawn in
       if(PG.length){ const by=new Map();
         for(const p of PG){ const h=home.get(p.name); if(!by.has(h.W.id)) by.set(h.W.id,{W:h.W, R:h.R, list:[]}); by.get(h.W.id).list.push({name:p.name, mc:p.c, mr:p.r, hc:h.c, hr:h.r, p}); }
@@ -507,8 +514,8 @@ const POR2=(()=>{
           const sg=POR2W.build(Wd,R,list,wmcs); if(!sg) continue; await tick();
           // outdoors: grass where the ground is green, stone elsewhere
           const matOf=(q,u,v)=>{ if(!q.col) return mat; const i=((v>>3)*(PW>>3)+(u>>3))*4, r=q.col[i], g=q.col[i+1], b=q.col[i+2]; return g>r*1.04 && g>b*1.12 ? 5 : mat; };
-          POR2W.srFill(sg,sr,a.gw,a.gh,d.cw,d.ch,matOf); await tick();
-          POR2W.occFill(sg,occ); await tick(); }
+          POR2W.srFill(sg,sr,a.gw,a.gh,d.cw,d.ch,matOf,ox,oy); await tick();
+          POR2W.occFill(sg,occ,ox,oy); await tick(); }
         for(const w of POR2AUTO.wallPolys(occ,32,{fit:true, minCells:40})) W.push(w); }
       AREA.pushUndo();
       a.sr=sr;

@@ -127,6 +127,7 @@ function terrUndoApply(e){
     compositeTerrain(); renderTerrList(); markDirty(); renderMinimap(); return inv; }
   if(e.kind==='area') return AREA.undoApply(e);
   if(e.kind==='iearea') return (typeof IEAREA!=='undefined') ? IEAREA.undoApply(e) : null;
+  if(e.kind==='crop') return (typeof CROP!=='undefined') ? CROP.undoApply(e) : null;           // ✂ the whole map before / after the cut
   if(e.kind==='terr') return null;                                // pre-v18 entries: obsolete
   return null;
 }
@@ -362,6 +363,7 @@ function draw(){
   if(typeof IEAREA!=='undefined') IEAREA.drawOverlay(ctx,W,H);
   if(typeof AREA!=='undefined') AREA.drawOverlay(ctx,W,H);
   if(state.mode==='paint') PAINT.drawCursor(ctx);
+  if(typeof CROP!=='undefined') CROP.drawOverlay(ctx,W,H);
   // multi-selection rectangle (Shift+drag in object mode)
   if(marquee){
     const rx=w2sX(Math.min(marquee.x0,marquee.x1)), ry=w2sY(Math.min(marquee.y0,marquee.y1));

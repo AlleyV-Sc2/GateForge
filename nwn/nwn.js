@@ -109,11 +109,13 @@ const NWN1=(()=>{
     let tg=null; try{ tg=await moduleTargets(curMod); }catch(e){ console.warn('nwn targets',e); tg=new Set(); }
     if(state.map!==m) return null;
     const a=AREA.A(), d=AREA.dims();
+    // a map cut by «Recortar»: its picture starts (OX, OY) px into the area's picture
+    const NL=m.terrainLayers.find(x=>x.kind==='nwnground'), OX=NL&&NL.ox||0, OY=NL&&NL.oy||0;
     const out={walk:0, walls:0, exits:0, entr:0, notes:0};
     // --- search map and light map: each BG cell takes the grid cells inside it
     const L=r.light, flat=Math.SQRT1_2, sr=a.sr, lm=a.lm, cnt=new Uint16Array(16);
     for(let sy=0;sy<a.gh;sy++) for(let sx=0;sx<a.gw;sx++){
-      const gx0=Math.floor(sx*d.cw/G.cell), gx1=Math.max(gx0+1,Math.floor((sx+1)*d.cw/G.cell)), gy0=Math.floor(sy*d.ch/G.cell), gy1=Math.max(gy0+1,Math.floor((sy+1)*d.ch/G.cell));
+      const gx0=Math.floor((sx*d.cw+OX)/G.cell), gx1=Math.max(gx0+1,Math.floor(((sx+1)*d.cw+OX)/G.cell)), gy0=Math.floor((sy*d.ch+OY)/G.cell), gy1=Math.max(gy0+1,Math.floor(((sy+1)*d.ch+OY)/G.cell));
       cnt.fill(0); let lit=0, n=0;
       for(let gy=gy0;gy<gy1&&gy<G.gh;gy++) for(let gx=gx0;gx<gx1&&gx<G.gw;gx++){ const k=gy*G.gw+gx, mt=G.mat[k]; if(!mt) continue; cnt[tab[mt-1]]++; lit+=G.lit[k]; n++; }
       const i=sy*a.gw+sx;
@@ -145,10 +147,12 @@ const NWN1=(()=>{
       let zg= zhi[hk]<=z+0.3? zhi[hk] : zlo[hk]; if(isNaN(zg)) zg=z;
       F[k]=Math.max(py,(top-SE*y-CE*zg)*ppm); }
     const WP=POR2AUTO.wallPolys({G:occ, F, gw:G.gw, gh:G.gh, CELL:G.cell}, 32), Hm=mapPxH(m)-1, cy=v=>Math.max(0,Math.min(Hm,v));
-    a.walls=a.walls.filter(w=>!w.nwn).concat(WP.map(w=>({id:a.nextId++, pts:w.pts, base:[w.base[0],cy(w.base[1]),w.base[2],cy(w.base[3])], flags:13, auto:true, nwn:true})));
-    out.walls=WP.length;
+    const Wm=mapPxW(m), WPin=WP.map(w=>({...w, pts:w.pts.map((v,i)=>i%2? v-OY : v-OX), base:[w.base[0]-OX,w.base[1]-OY,w.base[2]-OX,w.base[3]-OY]}))
+      .filter(w=>{ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; for(let i=0;i<w.pts.length;i+=2){ x0=Math.min(x0,w.pts[i]); x1=Math.max(x1,w.pts[i]); y0=Math.min(y0,w.pts[i+1]); y1=Math.max(y1,w.pts[i+1]); } return x1>0 && y1>0 && x0<Wm && y0<=Hm; });
+    a.walls=a.walls.filter(w=>!w.nwn).concat(WPin.map(w=>({id:a.nextId++, pts:w.pts, base:[w.base[0],cy(w.base[1]),w.base[2],cy(w.base[3])], flags:13, auto:true, nwn:true})));
+    out.walls=WPin.length;
     // --- exits: transition triggers and doors; entrances: where the module's transitions lead; notes
-    const px=(x,y,z)=>[Math.round(x*ppm), Math.round((top-SE*y-CE*(z||0))*ppm)], git=sc.git||{};
+    const px=(x,y,z)=>[Math.round(x*ppm)-OX, Math.round((top-SE*y-CE*(z||0))*ppm)-OY], git=sc.git||{};
     const travel=a.travel.filter(t=>!t.nwn), entr=a.entr.filter(e=>!e.nwn), usedT=new Set(travel.map(t=>t.name)), usedE=new Set(entr.map(e=>e.name));
     const uniqIn=used=>b=>{ b=b||'Exit'; let n=b, i=2; while(used.has(n)) n=(b.slice(0,29)+i++); used.add(n); return n; };
     let uniq=uniqIn(usedT);
@@ -171,10 +175,13 @@ const NWN1=(()=>{
       for(const sd of [-1,1]){ const wx=dr.X+nx*1.6*sd, wy=dr.Y+ny*1.6*sd; if(standWorld(wx,wy)){ const [X,Y]=px(wx,wy,dr.Z); best={X,Y,dx:nx*sd,dy:ny*sd}; break; } }
       if(!best){ const [X,Y]=px(dr.X,dr.Y,dr.Z); best={X,Y,dx:0,dy:-1}; }
       entr.push({id:a.nextId++, name:uniq(nm(dr.Tag)||'Entry'), x:best.X, y:best.Y, orient:orient(best.dx,best.dy), nwn:true}); }
-    a.travel=travel; a.entr=entr; out.exits=travel.filter(t=>t.nwn).length; out.entr=entr.filter(e=>e.nwn).length;
+    // after «Recortar», what falls outside the map is left out
+    const inMap=(x,y)=>x>=0 && y>=0 && x<mapPxW(m) && y<mapPxH(m);
+    a.travel=travel.filter(t=>!t.nwn || t.pts.some((v,i)=>i%2===0 && inMap(v,t.pts[i+1]))); a.entr=entr.filter(e=>!e.nwn || inMap(e.x,e.y));
+    out.exits=a.travel.filter(t=>t.nwn).length; out.entr=a.entr.filter(e=>e.nwn).length;
     const rc=recs(a); rc.notes=rc.notes.filter(n=>!n.nwn);
     for(const w of (git.WaypointList||[])){ if(!w.HasMapNote) continue; const t=R.name(w.MapNote)||R.name(w.LocalizedName); if(!t) continue; const [X,Y]=px(w.XPosition,w.YPosition,w.ZPosition);
-      rc.notes.push({x:X, y:Y, text:U32, where:1, color:0, text_new:t, nwn:true}); }
+      if(inMap(X,Y)) rc.notes.push({x:X, y:Y, text:U32, where:1, color:0, text_new:t, nwn:true}); }
     out.notes=rc.notes.filter(n=>n.nwn).length;
     out.walkPct=Math.round(out.walk/Math.max(1,a.gw*a.gh)*100);
     return out;
@@ -213,8 +220,8 @@ const NWN1=(()=>{
     if(ex>sx && ey>sy) c.drawImage(L._cv, sx, sy, ex-sx, ey-sy, (sx-x0)/k, (sy-y0)/k, (ex-sx)/k, (ey-sy)/k);
     return out;
   }
-  function serialize(L){ return {kind:'nwnground', id:L.id, name:L.name, module:L.module, area:L.area, opt:{...L.opt}, w:L.w, h:L.h, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked}; }
-  function deserialize(d){ return {kind:'nwnground', id:d.id, name:d.name, module:d.module, area:d.area, opt:{...OPT_DEF, ...(d.opt||{})}, w:d.w, h:d.h, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked}; }
+  function serialize(L){ return {kind:'nwnground', id:L.id, name:L.name, module:L.module, area:L.area, opt:{...L.opt}, w:L.w, h:L.h, ox:L.ox||0, oy:L.oy||0, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked}; }
+  function deserialize(d){ return {kind:'nwnground', id:d.id, name:d.name, module:d.module, area:d.area, opt:{...OPT_DEF, ...(d.opt||{})}, w:d.w, h:d.h, ox:+d.ox||0, oy:+d.oy||0, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked}; }
 
   /* ---------- an area → a new map */
   async function openArea(file, a, o){

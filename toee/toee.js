@@ -109,8 +109,8 @@ const TOEE=(()=>{
       c.drawImage(bm, Math.round(dx), Math.round(dy), Math.round(dx1)-Math.round(dx), Math.round(dy1)-Math.round(dy)); }
     return out;
   }
-  function serialize(L){ return {kind:'toeeground', id:L.id, name:L.name, map:L.map, gname:L.gname, tx0:L.tx0, ty0:L.ty0, tw:L.tw, th:L.th, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked}; }
-  function deserialize(d){ return {kind:'toeeground', id:d.id, name:d.name, map:d.map, gname:d.gname, tx0:d.tx0, ty0:d.ty0, tw:d.tw, th:d.th, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked}; }
+  function serialize(L){ return {kind:'toeeground', id:L.id, name:L.name, map:L.map, gname:L.gname, tx0:L.tx0, ty0:L.ty0, tw:L.tw, th:L.th, ox:L.ox||0, oy:L.oy||0, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked}; }
+  function deserialize(d){ return {kind:'toeeground', id:d.id, name:d.name, map:d.map, gname:d.gname, tx0:d.tx0, ty0:d.ty0, tw:d.tw, th:d.th, ox:+d.ox||0, oy:+d.oy||0, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked}; }
 
   /* ---------- a part of a game map → a new map */
   function openRegion(mp,x0,y0,x1,y1){

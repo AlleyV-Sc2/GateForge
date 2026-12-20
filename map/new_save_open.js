@@ -25,7 +25,7 @@ function serializeMap(){
       for(const k of ['seq','rh','zi','sortY','ground','edOnly','coll','door']) if(o[k]!=null) r[k]=o[k];
       return r; }),
     groups:m.groups.map(g=>({id:g.id,name:g.name,collapsed:!!g.collapsed,visible:g.visible!==false})),
-    nextGroupId:m.nextGroupId, lhPolys:m.lhPolys||null, lhSpawns:m.lhSpawns||null,
+    nextGroupId:m.nextGroupId, lhPolys:m.lhPolys||null, lhSpawns:m.lhSpawns||null, p2o:m.p2o||null,
     area:(typeof AREA!=='undefined'? AREA.serialize(m) : (m.area||null)),
     ie:(typeof IEAREA!=='undefined'? IEAREA.serialize(m) : (m.ie||null)) };
 }
@@ -64,6 +64,7 @@ function loadMap(d){
   m.nextGroupId=d.nextGroupId||(m.groups.reduce((mx,g)=>Math.max(mx,g.id),0)+1);
   m.lhPolys=Array.isArray(d.lhPolys)? d.lhPolys : null;
   m.lhSpawns=Array.isArray(d.lhSpawns)? d.lhSpawns : null;
+  if(d.p2o && Number.isFinite(+d.p2o.x)) m.p2o={x:+d.p2o.x, y:+d.p2o.y};                 // a map cut by «Recortar»: where the Pool of Radiance grid starts
   m.nextId=id; state.map=m; state.undo.length=0; state.redo.length=0; deselect();
   // ---- terrain layers ----
   m.terrainLayers=[]; m.nextTerrId=d.nextTerrId||1; m.activeTerr=d.activeTerr??null;

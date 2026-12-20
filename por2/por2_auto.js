@@ -104,9 +104,10 @@ const POR2AUTO=(()=>{
     return i>=0&&j>=0&&i<st.nx&&j<st.ny ? st.walk[j*st.nx+i]===1 : false;
   }
   // search map on the engine grid: gw×gh cells of cw×ch map px
-  function srGrid(st,gw,gh,cw,ch,matWalk,matBlock){
-    const sr=new Uint8Array(gw*gh).fill(matBlock||0);
-    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++) if(walkAt(st,(x+0.5)*cw,(y+0.5)*ch)) sr[y*gw+x]=matWalk;
+  // ox, oy: where the grid of pieces starts on the map (a map cut by «Recortar»)
+  function srGrid(st,gw,gh,cw,ch,matWalk,matBlock,ox,oy){
+    const sr=new Uint8Array(gw*gh).fill(matBlock||0); ox=ox||0; oy=oy||0;
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++) if(walkAt(st,(x+0.5)*cw-ox,(y+0.5)*ch-oy)) sr[y*gw+x]=matWalk;
     return sr;
   }
   /* ---- what hides walkable floor: a grid of CELL px over the map */

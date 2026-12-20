@@ -549,9 +549,11 @@ const AREA = (()=>{
       h+=`<span class="bb-hint" id="abWalkInfo"></span>`; }
     if(tool==='select') h+=`<span class="bb-hint">${t('ar_h_select')}</span>`;
     if(tool==='tile') h+=`<span class="bb-hint">${t('ar_h_tile')}</span>`;
-    h+=`<label class="bb-ctl" style="margin-left:auto"><span>${t('ar_ovl')}</span><input type="range" id="abOv" min="0" max="100" value="${Math.round(ovAlpha*100)}"></label>`;
+    if(!state.map.ie) h+=`<button class="mini-btn" id="abCrop" style="margin-left:auto" title="${en()? 'Cut the map to the size of a BG area (BG1\'s largest: 5120×3840 px, at the export scale)' : 'Recorta el mapa al tamaño de un área de BG (la mayor de BG1: 5120×3840 px, a la escala de exportación)'}">✂ ${en()? 'Crop to BG size' : 'Recortar a tamaño BG'}</button>`;
+    h+=`<label class="bb-ctl" style="${state.map.ie? 'margin-left:auto' : ''}"><span>${t('ar_ovl')}</span><input type="range" id="abOv" min="0" max="100" value="${Math.round(ovAlpha*100)}"></label>`;
     bar.innerHTML=h;
     bar.querySelectorAll('[data-atool]').forEach(b=>b.onclick=()=>setTool(b.dataset.atool));
+    { const cb=$('abCrop'); if(cb) cb.onclick=()=>{ if(typeof CROP!=='undefined') CROP.start(); }; }
     const on=(id,ev,fn)=>{ const el=$(id); if(el) el[ev]=fn; };
     on('abMat','onchange',e=>srVal=+e.target.value); on('abHt','oninput',e=>{ htVal=+e.target.value; $('abHtV').textContent=htVal; });
     on('abLm','oninput',e=>lmCol=e.target.value); on('abSize','oninput',e=>{ size=+e.target.value; $('abSizeV').textContent=size; markDirty(); });
@@ -953,6 +955,7 @@ PARA LLEGAR AL ÁREA
   // for the game-area inspector (ie/ie_area.js)
   const selInfo=()=>{ const it=item(sel); return it? {kind:sel.kind, it} : null; };
   function setSel(s){ sel=s; if(s) VIEW[s.kind==='wall'?'walls':s.kind]=true; renderPanel(); markDirty(); }
-  return { refImage:refImg, A, dims, serialize, load, undoApply, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
+  function refresh(){ sel=null; draft=null; gridDirty=true; syncBar(); renderPanel(); markDirty(); }
+  return { refImage:refImg, A, dims, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
     get tool(){ return tool; } };
 })();
