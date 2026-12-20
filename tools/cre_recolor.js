@@ -68,7 +68,7 @@ const CRECOL=(()=>{
   async function scan(){
     if(typeof IERES==='undefined' || !IERES.loaded) return [];
     if(G.gen===IERES.gen) return G.anims;
-    G.gen=IERES.gen; G.anims=[]; G.cre=new Map(); G.creDone=false;
+    G.gen=IERES.gen; G.anims=[]; G.cre=new Map(); G.creDone=false; TH.clear();
     const ib=await IERES.get('ANIMATE','IDS'); G.ids= ib? parseIds(new TextDecoder('latin1').decode(ib)) : new Map();
     G.bams=IERES.list('BAM').map(n=>n.toUpperCase()).sort();
     const out=[];
@@ -361,6 +361,43 @@ const CRECOL=(()=>{
   }
   function regroup(K){ S.K=K; S.grp=groups(S.A, K); for(const v of S.v) v.groups=S.grp.list.map(()=>NEUTRAL()); S.sel=0; draw(); }
 
+  /* ---------------------------------------------------------------- thumbnails for the list */
+  // the creature standing, facing the camera, with the colours the game shows (its own palette, the variant's
+  // new_palette, or — recolourable — the colours of the first creature that uses it); loaded as rows scroll into view
+  const TH=new Map(); let thQ=[], thBusy=0, thGen=0;
+  const STAND=['1G1','G1','SD','SC','G11','G12','G1E','WK','1A1','A1'];
+  async function thumbOf(a){
+    if(TH.has(a.id)) return TH.get(a.id);
+    let out=null;
+    try{
+      const pick=STAND.map(s=>a.files.find(n=>n.slice(a.res.length)===s)).find(Boolean) || a.files.find(n=>!/E$/.test(n.slice(a.res.length))) || a.files[0];
+      let b=await IERES.get(pick,'BAM'); if(b && IEF.str(b,0,4)==='BAMC') b=await inflateZ(b.subarray(12));
+      const B=b && IEWMP.parseBam(b);
+      if(B && B.v===1){
+        let fi=-1; for(let c=0;c<B.cycles.length && fi<0;c++){ const cy=B.cycles[c]; for(let k=0;k<cy.n;k++){ const f=B.frames[cy.list[k]]; if(f && f.w>1 && f.h>1){ fi=cy.list[k]; break; } } }
+        const ix= fi>=0? decode(B,fi) : null;
+        if(ix){
+          let P=palOf(B.d,B.po);
+          if(a.np){ const np=await bmpPal(a.np); if(np) P=np; }
+          if(a.fc){ const rows=await gradRows(); const cr=(G.cre.get(a.idn)||[])[0]; if(rows){ const GP=gradPalette(rows, cr? cr.col : [30,37,57,12,23,28,2]); for(let i=4;i<256;i++) P[i]=GP[i]; } }
+          const f=B.frames[fi], im=new ImageData(f.w,f.h), D=im.data, shadow=P[1][0]+P[1][1]+P[1][2]<30;
+          for(let j=0;j<ix.length;j++){ const v=ix[j]; if(v===0 || v===B.ck) continue; const c=P[v];
+            if(v===1 && shadow){ D[j*4+3]=90; continue; } if(c[0]===0 && c[1]===255 && c[2]===0) continue;
+            D[j*4]=c[0]; D[j*4+1]=c[1]; D[j*4+2]=c[2]; D[j*4+3]=255; }
+          const cv=document.createElement('canvas'); cv.width=f.w; cv.height=f.h; cv.getContext('2d').putImageData(im,0,0); out=cv;
+        }
+      }
+    }catch(e){ out=null; }
+    TH.set(a.id,out); return out;
+  }
+  function thPump(){ while(thBusy<3 && thQ.length){ const j=thQ.shift(); thBusy++; thumbOf(j.a).then(cv=>{ thBusy--; if(j.g===thGen) j.done(cv); thPump(); }); } }
+  // a thumbnail into its box: smaller ones up to 2×, big ones down to fit, crisp pixels
+  function putThumb(box, cv){
+    if(!box || !cv) return; const W=box.clientWidth||64, H=box.clientHeight||64, k=Math.min(2, (W-4)/cv.width, (H-4)/cv.height);
+    const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(cv.width*k)); c.height=Math.max(1,Math.round(cv.height*k));
+    const x=c.getContext('2d'); x.imageSmoothingEnabled=k<1; x.drawImage(cv,0,0,c.width,c.height); box.innerHTML=''; box.appendChild(c);
+  }
+
   /* ---------------------------------------------------------------- the dialog */
   let box=null, timer=null;
   async function open(){
@@ -375,7 +412,8 @@ const CRECOL=(()=>{
     if(typeof IERES==='undefined' || !IERES.loaded){ drawNoGame(); return; }
     box.innerHTML=`<div class="iex-hint">⏳ ${T('Leyendo las animaciones del juego…','Reading the game\'s animations…')}</div>`;
     await scan(); draw();
-    scanCre((i,n)=>{ const el=box && box.querySelector('#crCre'); if(el) el.textContent= i<n? T(`Leyendo criaturas… ${i} / ${n}`,`Reading creatures… ${i} / ${n}`) : T(`${n} criaturas leídas`,`${n} creatures read`); if(i>=n) drawList(); });
+    scanCre((i,n)=>{ const el=box && box.querySelector('#crCre'); if(el) el.textContent= i<n? T(`Leyendo criaturas… ${i} / ${n}`,`Reading creatures… ${i} / ${n}`) : T(`${n} criaturas leídas`,`${n} creatures read`);
+      if(i>=n){ for(const a of G.anims) if(a.fc) TH.delete(a.id); drawList(); } });   // recolourable ones: now with a creature's colours
   }
   function drawNoGame(){
     box.innerHTML=`<h2 style="margin:0 0 12px"><img class="bgi inl" src="assets/icons/crerecolor.png" alt="">${T('Recolorear criatura','Recolour a creature')}</h2>
@@ -394,14 +432,24 @@ const CRECOL=(()=>{
   }
   function drawList(){
     const el=box && box.querySelector('#crList'); if(!el) return;
-    const M=matches(), max=300;
-    el.innerHTML=M.slice(0,max).map(({a,cre})=>{ const cr=G.cre.get(a.idn)||[], names=[...new Set(cr.map(x=>x.name).filter(Boolean))];
-      return `<div class="cr-row${S.a===a?' on':''}" data-crid="${a.id}" data-crcre="${cre? esc(cre.res) : ''}">
+    const M=matches();
+    el.innerHTML=M.map(({a,cre})=>{ const cr=G.cre.get(a.idn)||[], names=[...new Set(cr.map(x=>x.name).filter(Boolean))];
+      return `<div class="cr-row${S.a===a?' on':''}" data-crid="${a.id}" data-crcre="${cre? esc(cre.res) : ''}" title="${esc((a.sym||a.name)+' · 0x'+a.id+' · '+a.res)}">
+        <span class="cr-th"></span><div class="cr-rt">
         <div><b>${esc(a.sym||a.name||'—')}</b> <span class="mono">0x${a.id}</span></div>
         <div class="cr-sub"><span class="mono">${esc(a.res)}</span> · ${esc(a.type)} · ${a.fc? T('colores del CRE','CRE colours') : T('paleta fija','fixed palette')}${a.np? ' · '+esc(a.np) : ''}</div>
-        ${cre? `<div class="cr-sub">👤 ${esc(cre.name)} (${esc(cre.res)})</div>` : names.length? `<div class="cr-sub">${esc(names.slice(0,3).join(', '))}${names.length>3?'…':''}</div>` : ''}</div>`; }).join('')
-      + (M.length>max? `<div class="iex-hint">${T(`… y ${M.length-max} más: escribe para buscar`,`… and ${M.length-max} more: type to search`)}</div>` : '')
+        ${cre? `<div class="cr-sub">👤 ${esc(cre.name)} (${esc(cre.res)})</div>` : names.length? `<div class="cr-sub">${esc(names.slice(0,3).join(', '))}${names.length>3?'…':''}</div>` : ''}</div></div>`; }).join('')
       + (!M.length? `<div class="iex-hint">${T('Nada con ese nombre','Nothing by that name')}</div>` : '');
+    const cnt=box.querySelector('#crCount'); if(cnt) cnt.textContent=`${M.length} / ${G.anims.length}`;
+    el.scrollTop=S.listTop||0; el.onscroll=()=>{ S.listTop=el.scrollTop; };
+    // pictures as the rows come into view
+    thGen++; thQ.length=0; const g=thGen;
+    const io=new IntersectionObserver(ents=>{ for(const e of ents){ if(!e.isIntersecting) continue; io.unobserve(e.target);
+        const row=e.target, a=G.anims.find(x=>x.id===row.dataset.crid); if(!a) continue;
+        const th=row.querySelector('.cr-th'); if(TH.has(a.id)){ putThumb(th, TH.get(a.id)); continue; }
+        thQ.push({g, a, done:cv=>putThumb(th,cv)}); }
+      thPump(); }, {root:el, rootMargin:'120px'});
+    el.querySelectorAll('.cr-row').forEach(r=>io.observe(r));
     el.querySelectorAll('[data-crid]').forEach(r=>r.onclick=()=>{ const a=G.anims.find(x=>x.id===r.dataset.crid); const c=r.dataset.crcre? (G.cre.get(a.idn)||[]).find(x=>x.res===r.dataset.crcre) : null; choose(a, c); });
   }
   function draw(){
@@ -410,8 +458,8 @@ const CRECOL=(()=>{
     box.innerHTML=`<h2 style="margin:0 0 12px"><img class="bgi inl" src="assets/icons/crerecolor.png" alt="">${T('Recolorear criatura','Recolour a creature')}</h2>
     <div class="iex cr">
       <div class="cr-left">
-        <input class="iex-in" id="crQ" placeholder="${T('Buscar: Elminster, slime, MSLI, 0x7900…','Search: Elminster, slime, MSLI, 0x7900…')}" value="${esc(S.q)}" spellcheck="false">
-        <div class="cr-cre" id="crCre">${G.creDone? T(`${[...G.cre.values()].reduce((s,x)=>s+x.length,0)} criaturas leídas`,`${[...G.cre.values()].reduce((s,x)=>s+x.length,0)} creatures read`) : T('Leyendo criaturas…','Reading creatures…')}</div>
+        <input class="iex-in" id="crQ" type="search" placeholder="${T('Filtrar (opcional): Elminster, slime, MSLI…','Filter (optional): Elminster, slime, MSLI…')}" value="${esc(S.q)}" spellcheck="false">
+        <div class="cr-cre"><span id="crCount"></span> · <span id="crCre">${G.creDone? T(`${[...G.cre.values()].reduce((s,x)=>s+x.length,0)} criaturas leídas`,`${[...G.cre.values()].reduce((s,x)=>s+x.length,0)} creatures read`) : T('Leyendo criaturas…','Reading creatures…')}</span></div>
         <div class="cr-list" id="crList"></div>
       </div>
       <div class="cr-mid">
@@ -439,7 +487,7 @@ const CRECOL=(()=>{
       <div class="cr-right">${a && A? editor() + exportCard() : ''}</div>
     </div>`;
     const q=s=>box.querySelector(s), on=(s,ev,fn)=>{ const el=q(s); if(el) el[ev]=fn; };
-    let qt=0; on('#crQ','oninput',e=>{ S.q=e.target.value; clearTimeout(qt); qt=setTimeout(drawList,120); });
+    let qt=0; on('#crQ','oninput',e=>{ S.q=e.target.value; S.listTop=0; clearTimeout(qt); qt=setTimeout(drawList,120); });
     drawList();
     if(!a || !A){ return; }
     on('#crPlay','onclick',()=>{ S.play=!S.play; draw(); });

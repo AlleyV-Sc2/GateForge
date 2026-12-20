@@ -1,5 +1,9 @@
 # Changelog — GateForge
 
+## v11.1 — Recolour a creature: the list with pictures
+- The animation list shows **a picture of each creature** (standing, facing the camera, with the colours the game shows: its own palette, the variant's palette — the blue Elminster is blue — or, for recolourable ones, the colours of a creature that uses it), so there is no need to know its name: scroll and pick. Pictures load as the rows come into view.
+- The whole list is shown (no 300 limit); the search box is now an optional filter; choosing one keeps the list where it was.
+
 ## v11 — Recolour a creature (new animations from BG1, BG2, IWD1, IWD2)
 - **New tool, «Recolorear criatura»** (Herramientas, and in the game's menu): new creature animations made from the game's own with other colours — a green Elminster, a blue cyclops, a purple slime… Load the game (EET) first.
 - **Pick the animation** from the list (its ANIMATE.IDS name, its ID, resource and type) or **search by creature**: the game's CREs are read in the background, so «Arghain» finds HALF_OGRE. Every BAM of the animation comes in (resource + the suffixes of its type: G1, G1E, 1A2E, WKE…); an item icon or another animation with the same first letters is left out.
