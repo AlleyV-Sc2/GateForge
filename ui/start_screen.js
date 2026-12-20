@@ -14,11 +14,11 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v8.1';
+  const VERSION='v9';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
-      tagline:'Crea y edita mapas para los juegos del Infinity Engine con piezas de Lionheart, Pool of Radiance, The Temple of Elemental Evil y Planescape: Torment.',
+      tagline:'Crea y edita mapas para los juegos del Infinity Engine con piezas de Lionheart, Pool of Radiance, The Temple of Elemental Evil, Planescape: Torment y Neverwinter Nights 2.',
       newMap:'Nuevo mapa', openMap:'Abrir mapa…', openArea:'Abrir un área del juego…', needIe:'Necesita un juego del Infinity Engine en', deps:'Dependencias',
       games:'Juegos', loaded:(n,t)=>`${n} de ${t} cargados`, dest:'Destino', version:`GateForge ${VERSION} · F1: atajos de teclado`, close:'Cerrar',
       intro:'Los juegos de los que GateForge saca sus piezas. Todo se lee en tu equipo: no se sube nada.',
@@ -35,10 +35,10 @@ const GFSTART=(()=>{
       auto:'Cargar los juegos al abrir GateForge', autoHelp:'La primera vez el navegador pide permiso para cada carpeta. Si eliges «Permitir siempre», ya no vuelve a preguntar.',
       loadAll:'Cargar todo ahora', back:'Pantalla de inicio', backHint:'Abre o crea un mapa, o vuelve a la pantalla de inicio.',
       ieName:'Juego del Infinity Engine', subIe:'Áreas, tiles, objetos BAM y mapa del mundo (BG, EET, IWD…)', subLh:'Suelos, edificios y objetos (carpeta Data descomprimida)',
-      subP2:'Salas y objetos para montar áreas (carpeta Data)', subTe:'Áreas, árboles, muebles, puertas y agua', subPst:'Áreas a escala BG y criaturas para BG2 EE',
+      subP2:'Salas y objetos para montar áreas (carpeta Data)', subTe:'Áreas, árboles, muebles, puertas y agua', subPst:'Áreas a escala BG y criaturas para BG2 EE', subNwn2:'Tus renders de edificios y objetos (carpeta NWN2-Renders): variaciones con «,» «.», giros con R', groups:'grupos', models:'modelos',
       game:'juego', exported:'carpeta exportada', areas:'áreas', files:'archivos' },
     en:{ lang:'Language', eyebrow:'Map editor · Infinity Engine',
-      tagline:'Build and edit maps for Infinity Engine games with pieces from Lionheart, Pool of Radiance, The Temple of Elemental Evil and Planescape: Torment.',
+      tagline:'Build and edit maps for Infinity Engine games with pieces from Lionheart, Pool of Radiance, The Temple of Elemental Evil, Planescape: Torment and Neverwinter Nights 2.',
       newMap:'New map', openMap:'Open map…', openArea:'Open a game area…', needIe:'Needs an Infinity Engine game in', deps:'Dependencies',
       games:'Games', loaded:(n,t)=>`${n} of ${t} loaded`, dest:'Target', version:`GateForge ${VERSION} · F1: keyboard shortcuts`, close:'Close',
       intro:'The games GateForge takes its pieces from. Everything is read on your computer: nothing is uploaded.',
@@ -55,12 +55,12 @@ const GFSTART=(()=>{
       auto:'Load the games when GateForge opens', autoHelp:'The first time, the browser asks permission for each folder. Choose “Allow on every visit” and it won’t ask again.',
       loadAll:'Load all now', back:'Start screen', backHint:'Open or create a map, or go back to the start screen.',
       ieName:'Infinity Engine game', subIe:'Areas, tiles, BAM objects and the world map (BG, EET, IWD…)', subLh:'Grounds, buildings and objects (unpacked Data folder)',
-      subP2:'Rooms and objects to build areas (Data folder)', subTe:'Areas, trees, furniture, doors and water', subPst:'Areas at BG scale and creatures for BG2 EE',
+      subP2:'Rooms and objects to build areas (Data folder)', subTe:'Areas, trees, furniture, doors and water', subPst:'Areas at BG scale and creatures for BG2 EE', subNwn2:'Your renders of buildings and objects (NWN2-Renders folder): variations with «,» «.», turns with R', groups:'groups', models:'models',
       game:'game', exported:'exported folder', areas:'areas', files:'files' } };
   const T=()=> TX[en()?'en':'es'];
   const LS={ get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null? d : JSON.parse(v); }catch(_e){ return d; } }, set:(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_e){} } };
   const HAS_FS= typeof window!=='undefined' && typeof window.showDirectoryPicker==='function';
-  const SKIP=/^(movies|music|save|mpsave|temp|tempsave|cache2|screenshots|portraits|characters|scripts\.bak|\.git)$/i;
+  const SKIP=/^(movies|music|save|mpsave|temp|tempsave|cache2|screenshots|portraits|characters|scripts\.bak|\.git|_diagnosticos)$/i;
 
   /* ---------------------------------------------------------------- the games */
   const loadedLH=()=>{ if(typeof state==='undefined') return false; for(const v of state.files.values()) if(!v.mcz && !v.p2m && !v.tem && !v.por2) return true; return false; };
@@ -83,7 +83,11 @@ const GFSTART=(()=>{
     { id:'pst', icon:'assets/start/dep_pst.png', name:()=>'Planescape: Torment EE', short:'Planescape', sub:()=>T().subPst,
       loaded:()=> typeof PSTRES!=='undefined' && PSTRES.loaded,
       detail:()=>{ try{ return ` · ${PSTRES.list('ARE').length} ${T().areas}`; }catch(_e){ return ''; } },
-      keep:p=>!/\.(mve|wbm|bik|mp4|exe|dll|pdb|ogg|acm)$/i.test(p), load:async files=>{ await PSTIMP.loadFolder(files,true); }, pick:()=>PSTIMP.pickFolder(()=>draw()) } ];
+      keep:p=>!/\.(mve|wbm|bik|mp4|exe|dll|pdb|ogg|acm)$/i.test(p), load:async files=>{ await PSTIMP.loadFolder(files,true); }, pick:()=>PSTIMP.pickFolder(()=>draw()) },
+    { id:'nwn2', icon:'assets/start/dep_nwn2.png', name:()=>'Neverwinter Nights 2 · renders', short:'NWN2', sub:()=>T().subNwn2,
+      loaded:()=> typeof NWN2!=='undefined' && NWN2.ready,
+      detail:()=>{ try{ const c=NWN2.counts; return ` · ${c.groups} ${T().groups} · ${c.models} ${T().models}`; }catch(_e){ return ''; } },
+      keep:p=>/\.png$/i.test(p) && !/\/_[^\/]*\//.test(p), load:async files=>{ NWN2.load(files); }, pick:()=>$('nwn2Input').click() } ];
   const G=id=>GAMES.find(g=>g.id===id);
 
   /* ---------------------------------------------------------------- remembered folders (IndexedDB) */
@@ -160,6 +164,8 @@ const GFSTART=(()=>{
     }
     else if(dir('are') && dir('wed') && dir('tis')) hits.push({id: /pst|torment|planescape/.test(nm)? 'pst' : 'ie', h:dh, label:dh.name, rank:0});
     if(has('toee.exe') || has('toee1.dat')) hits.push({id:'te', h:dh, label:dh.name});
+    { const plc=[...N.keys()].filter(k=>/^plc_/.test(k)).length;                      // NWN2-Renders: PLC_… folders (+ grupos.csv)
+      if(plc>=20 || (plc && has('grupos.csv'))) hits.push({id:'nwn2', h:dh, label:dh.name}); }
     if(has('pool_ii.exe') && dir('data')) hits.push({id:'p2', h:dir('data'), label:dh.name+'/Data'});
     else if(nm==='data' && [...N.keys()].some(k=>/\.(mcz|wmd)$/.test(k))) hits.push({id:'p2', h:dh, label:dh.name});
     if(dir('cache') && (nm==='data' || dir('levels'))) hits.push({id:'lh', h:dh, label:dh.name});

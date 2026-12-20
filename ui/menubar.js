@@ -35,7 +35,10 @@ const GFMENU=(()=>{
     { id:'pst', btn:'btnPst', name:()=>'Planescape: Torment EE', short:'Planescape', main:()=>X('Abrir sus áreas a escala BG','Open its areas at BG scale'),
       items:()=>[ {l:X('Abrir sus áreas a escala BG…','Open its areas at BG scale…'), icon:DEP('pst'), act:()=>PSTIMP.dialog()},
                   {l:X('Sus criaturas → BAM…','Its creatures → BAM…'), icon:ICO('crebam'), act:()=>click('btnCreBam')},
-                  {sep:1}, {l: gameOk('pst')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('pst')} ] } ];
+                  {sep:1}, {l: gameOk('pst')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('pst')} ] },
+    { id:'nwn2', btn:'btnNwn2', name:()=>'Neverwinter Nights 2 · renders', short:'NWN2', main:()=> gameOk('nwn2')? X('Ver sus modelos en Archivos','Show its models in Files') : X('Cargar la carpeta de renders','Load the renders folder'),
+      items:()=>[ {l:X('Ver sus modelos en Archivos','Show its models in Files'), icon:DEP('nwn2'), en:()=>gameOk('nwn2'), act:()=>NWN2.reveal()},
+                  {sep:1}, {l: gameOk('nwn2')? X('Cambiar la carpeta de renders…','Change the renders folder…') : X('Cargar la carpeta de renders…','Load the renders folder…'), act:()=>loadGame('nwn2')} ] } ];
   function loadGame(id){ if((typeof GFSTART!=='undefined') && GFSTART.choose) GFSTART.choose(id); }
   function deps(){ if((typeof GFSTART!=='undefined') && GFSTART.openDeps) GFSTART.openDeps(); }
 
@@ -117,7 +120,7 @@ const GFMENU=(()=>{
         {l:X('Pantalla de inicio','Start screen'), act:()=> (typeof GFSTART!=='undefined') && GFSTART.show()} ]} ];
   }
   function setBg(m){ bgMode=m; markDirty(); if(VIEW()) VIEW().sync(); }
-  function flipSel(axis){ const sel=selection(); if(!sel.length) return; pushUndo(); for(const s of sel) if(axis==='h') s.flipH=!s.flipH; else s.flipV=!s.flipV; markDirty(); renderMinimap(); }
+  function flipSel(axis){ const sel=selection().filter(s=>!(typeof NWN2!=='undefined' && NWN2.isObj(s))); if(!sel.length) return; pushUndo(); for(const s of sel) if(axis==='h') s.flipH=!s.flipH; else s.flipV=!s.flipV; markDirty(); renderMinimap(); }
   function duplicate(){ if(!placeSel()) return; const cb=state.clipboard; $('btnCopy').onclick(); $('btnPaste').onclick(); state.clipboard=cb; }
   function targetName(){ const t=(()=>{ try{ return JSON.parse(localStorage.getItem('gf.target')||'"eet"'); }catch(_e){ return 'eet'; } })();
     return ({eet:'EET', bg2ee:'BG2 EE', bg2:'BG2', bgt:'BGT', tutu:'Tutu'})[t]||'EET'; }

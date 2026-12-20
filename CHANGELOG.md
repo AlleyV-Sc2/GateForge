@@ -1,5 +1,12 @@
 # Changelog — GateForge
 
+## v9 — Neverwinter Nights 2 renders
+- **NWN2 as a dependency** (sixth game, with the icon of `nwloader.exe`): load the folder of renders (the NWN2-Renders repository: one folder per group, each model in 8 pictures `_00`…`_07`, turned 45° at a time). Dependencias remembers it, and «Buscar en una carpeta» recognises it.
+- **Files → NWN2**, sorted by kind (city buildings, village and country buildings, walls and fences, doors and gates, city objects, nature, snow, world-map miniatures…): **one entry per group** — its first model, first turn — with how many variations it has (`HouseRW (14)`); the preview shows the group, its variations and turns. 18 374 pictures make ~700 rows.
+- **On the map**: **«,» / «.»** previous / next variation of the group, **R / Shift+R** turn it 45°. The object keeps its foot where it is (the renders put the centre of the model's base in the centre of every picture) and its size if you resized it. The next one dragged from the list comes with the last variation and turn used.
+- Drawn in order by its foot, so it goes behind or in front of other objects; a click picks it only on its picture (not on its wide transparent margins), the one in front when several overlap. Not mirrored with H / V: its shadow would fall the other way (turn it with R). Layers named by model (`HouseRW03`); status bar: model · variation · turn.
+- Saved in the map like any object (path `NWN2\<model>_<turn>`), baked into the exported area like the rest.
+
 ## v8.1 — Less lag with a lot of data
 - **Files list**: it drew every file of every folder, hidden or not — with Lionheart's 23 000 files the page kept ~90 000 elements, and every change of mode or search rebuilt them all (0.35–0.5 s each; everything else got slower too). Now it draws only what you see: a folder's rows are made when it opens, big folders show 300 at a time (**Mostrar más**), a search draws at most 400 matches (with a note to type more) and waits for the last key, «open all» opens level by level while the list stays small. The page stays at ~700 elements; changing mode takes ~0.03 s.
 - **Saving**: the PNG of every painted terrain mask is made by the browser in the background, one after another, instead of freezing the page (5 painted layers: one 1.25 s freeze → pieces of 0.15 s at most). The file format doesn't change.

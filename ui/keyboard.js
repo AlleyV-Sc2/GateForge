@@ -18,6 +18,11 @@ window.addEventListener('keydown', e=>{
   if(state.mode==='area'){ if(AREA.key(e)) e.preventDefault(); return; }       // objects are not edited in area mode
   const o=obj(state.selObj);
   if(o){
+    // --- NWN2 renders: «,» «.» previous / next variation of the group · R / Shift+R turn 45° ---
+    if(typeof NWN2!=='undefined' && NWN2.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key===','||e.key==='.'||e.key==='r'||e.key==='R')){
+      if(!e.repeat) pushUndo(); const sel=selection().filter(NWN2.isObj);
+      if(e.key===','||e.key==='.') NWN2.cycle(sel, e.key==='.'? 1 : -1); else NWN2.rotate(sel, e.shiftKey? -1 : 1);
+      e.preventDefault(); return; }
     // --- MDL16 objects: «,» «.» change the STATE (Idle, Open, Closed…) · «D» sequence table in the console ---
     if(isMdlKey(o.path) && (e.key===','||e.key==='.'||e.key==='d'||e.key==='D')){
       const md=mdlData.get(o.path);
@@ -50,7 +55,7 @@ window.addEventListener('keydown', e=>{
     const P2=typeof POR2!=='undefined'? POR2 : null, sx=s=>P2&&P2.isPiece(s)? P2.PW : step, sy=s=>P2&&P2.isPiece(s)? P2.PH : step;   // rooms move a whole room
     const was=new Map(P2? sel.filter(s=>P2.isPiece(s)).map(s=>[s,[s.x,s.y]]) : []), selSet=new Set(sel);
     const snap=()=>{ if(P2){ for(const s of sel) if(P2.isPiece(s)){ P2.snapObj(s); const [fx,fy]=was.get(s); P2.pieceMoved(s,fx,fy,selSet); } P2.objsMoved(sel); } };
-    const p2=s=>(P2 && (P2.isPiece(s) || P2.isObj(s))) || (typeof TOEE!=='undefined' && TOEE.isObj(s));   // drawn in 3D: not mirrored
+    const p2=s=>(P2 && (P2.isPiece(s) || P2.isObj(s))) || (typeof TOEE!=='undefined' && TOEE.isObj(s)) || (typeof NWN2!=='undefined' && NWN2.isObj(s));   // drawn in 3D (or with its own light): not mirrored
     if(e.key==='ArrowUp'){ for(const s of sel) s.y-=sy(s); snap(); mv=true; } else if(e.key==='ArrowDown'){ for(const s of sel) s.y+=sy(s); snap(); mv=true; }
     else if(e.key==='ArrowLeft'){ for(const s of sel) s.x-=sx(s); snap(); mv=true; } else if(e.key==='ArrowRight'){ for(const s of sel) s.x+=sx(s); snap(); mv=true; }
     else if((e.key==='h'||e.key==='H') && !e.ctrlKey && !e.metaKey){ pushUndo(); for(const s of sel) if(!p2(s)) s.flipH=!s.flipH; mv=true; }

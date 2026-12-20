@@ -32,7 +32,7 @@ $('btnAddColor').onclick=()=>addColorLayer();
 $('btnAddCurb').onclick=()=>addCurbLayer();
 $('btnDupTerr').onclick=()=>duplicateTerrLayer();
 $('btnDelTerr').onclick=()=>{ const L=activeTerrLayer(); if(L) delTerr(L.id); };
-function flipSel(axis){ const o=obj(state.selObj); if(!o) return; pushUndo(); if(axis==='h') o.flipH=!o.flipH; else o.flipV=!o.flipV; markDirty(); renderMinimap(); }
+function flipSel(axis){ const o=obj(state.selObj); if(!o) return; if(typeof NWN2!=='undefined' && NWN2.isObj(o)){ toast(state.lang==='en'? 'NWN2 renders are not mirrored (the shadow would fall the other way): turn them with R' : 'Los renders de NWN2 no se voltean (la sombra caería al otro lado): gíralos con R',true); return; } pushUndo(); if(axis==='h') o.flipH=!o.flipH; else o.flipV=!o.flipV; markDirty(); renderMinimap(); }
 $('btnFlipH').onclick=()=>flipSel('h');
 $('btnBg').onclick=()=>{ bgMode = bgMode==='dark'?'checker':(bgMode==='checker'?'light':'dark'); markDirty(); };
 

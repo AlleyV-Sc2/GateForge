@@ -3,6 +3,7 @@
 function buildTree(){
   const root={name:'Cache',dirs:new Map(),files:[],path:'Cache'};
   for(const [key,info] of state.files){
+    if(info.hide) continue;                                   // e.g. NWN2: only the first picture of each group is listed
     const parts=(info.treePath||key).split('\\'); let node=root;
     for(let i=1;i<parts.length-1;i++){
       const seg=parts[i];
@@ -12,7 +13,7 @@ function buildTree(){
     // what each mode shows, worked out once (it was redone for every file on every redraw)
     const lp='/'+key.replace(/\\/g,'/').toLowerCase(), name=parts[parts.length-1];
     node.files.push({name, key, kind:info.kind, lname:name.toLowerCase(), label:name.replace(/\.(png|mcz)$/i,''),
-      tex:lp.includes('/textures/'), env:lp.includes('/environments/'), sp:!!(info.mcz || info.p2m || info.tem)});
+      tex:lp.includes('/textures/'), env:lp.includes('/environments/'), sp:!!(info.mcz || info.p2m || info.tem || info.nwn)});
   }
   for(const n of allNodes(root)) n.files.sort((a,b)=>a.name.localeCompare(b.name));
   state.tree=root;
@@ -129,6 +130,7 @@ function showPreview(key){
   const info=state.files.get(key); if(!info) return;
   const box=$('preview'); box.innerHTML='';
   $('previewName').textContent = info.kind==='tex' ? t('prev_tex',{n:info.name}) : t('prev_obj',{n:info.name});
+  if(info.nwn && typeof NWN2!=='undefined' && NWN2.preview(key, box)) return;   // NWN2: the variation and turn the next drop brings
   if(info.tem && typeof TOEE!=='undefined'){                     // ToEE model: drawn with the game's camera
     box.textContent='…'; TOEE.libPreview(key).then(cv=>{ if(state.selectedPath!==key) return; box.innerHTML='';
       if(!cv){ box.textContent=TOEE.ready? (state.lang==='en'? 'Nothing to see' : 'No se ve nada') : (state.lang==='en'? 'Load the ToEE folder' : 'Carga la carpeta de ToEE'); return; }

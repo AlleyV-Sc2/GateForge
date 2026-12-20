@@ -153,9 +153,9 @@ body.gfs-on #toast{z-index:10250}
 :where(.modal,.gf-dlg) :where(input[type=text],input[type=search],input:not([type])):focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,181,75,.18)}
 
 /* ---------- narrow windows: what is also in the menus leaves the toolbar first, so it stays one row ---------- */
-@media (max-width:1340px){ .tb-sec[data-sec="help"]{display:none} }
-@media (max-width:1160px){ .tb-sec[data-sec="obj"]{display:none} }
-@media (max-width:1020px){ .tb-cap{display:none} .tb-sec[data-sec="tools"]{display:none} }
+@media (max-width:1400px){ .tb-sec[data-sec="help"]{display:none} }
+@media (max-width:1220px){ .tb-sec[data-sec="obj"]{display:none} }
+@media (max-width:1160px){ .tb-cap{display:none} .tb-sec[data-sec="tools"]{display:none} }
 
 /* toolbar buttons that can't do anything right now (still clickable) */
 .tb-btn.off img.bgi{opacity:.32;filter:grayscale(1)}
