@@ -18,7 +18,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v12.2';
+  const VERSION='v12.3';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -38,7 +38,7 @@ const GFSTART=(()=>{
       choose:'Elegir carpeta…', change:'Cambiar…', permit:'Dar permiso', remove:'Quitar', load:'Cargar',
       auto:'Cargar los juegos', autoNeed:'Solo los que usa el mapa que abres (recomendado)', autoAll:'Todos, al abrir GateForge', autoOff:'Ninguno: los cargo yo',
       autoHelp:'Con «solo los que usa», al abrir un mapa se cargan solo sus juegos: va más ligero. La primera vez el navegador pide permiso para cada carpeta; si eliges «Permitir siempre», ya no vuelve a preguntar.',
-      needLoad:'Cargando lo que usa este mapa', needPerm:'Este mapa usa {g}: pulsa su botón en Dependencias para darle permiso', needMissing:'Este mapa usa {g}: cárgalo en Dependencias',
+      needLoad:'Cargando lo que usa este mapa', useLoad:'Cargando {g}…', useNeed:'Para esto hace falta {g}: cárgalo en Dependencias', zaxBare:'Lionheart no está cargado: el .zax saldrá sin sus piezas hasta que lo cargues (en Dependencias)', needPerm:'Este mapa usa {g}: pulsa su botón en Dependencias para darle permiso', needMissing:'Este mapa usa {g}: cárgalo en Dependencias',
       loadAll:'Cargar todo ahora', back:'Pantalla de inicio', backHint:'Abre o crea un mapa, o vuelve a la pantalla de inicio.',
       ieName:'Juego del Infinity Engine', subIe:'Áreas, tiles, objetos BAM y mapa del mundo (BG, EET, IWD…)', subLh:'Suelos, edificios y objetos (carpeta Data descomprimida)',
       subP2:'Salas y objetos para montar áreas (carpeta Data)', subTe:'Áreas, árboles, muebles, puertas y agua', subPst:'Áreas a escala BG y criaturas para BG2 EE', subNwn:'Sus áreas convertidas en mapas 2D con la cámara de BG', subNwn2:'Tus renders de edificios y objetos (carpeta NWN2-Renders): variaciones con «,» «.», giros con R', groups:'grupos', models:'modelos',
@@ -70,7 +70,7 @@ const GFSTART=(()=>{
       choose:'Choose folder…', change:'Change…', permit:'Allow', remove:'Remove', load:'Load',
       auto:'Load the games', autoNeed:'Only those the map you open uses (recommended)', autoAll:'All of them, when GateForge opens', autoOff:'None: I load them myself',
       autoHelp:'With «only those it uses», opening a map loads only its games: lighter. The first time, the browser asks permission for each folder; choose “Allow on every visit” and it won’t ask again.',
-      needLoad:'Loading what this map uses', needPerm:'This map uses {g}: press its button in Dependencies to allow it', needMissing:'This map uses {g}: load it in Dependencies',
+      needLoad:'Loading what this map uses', useLoad:'Loading {g}…', useNeed:'This needs {g}: load it in Dependencies', zaxBare:'Lionheart is not loaded: the .zax will come in without its pieces until you load it (in Dependencies)', needPerm:'This map uses {g}: press its button in Dependencies to allow it', needMissing:'This map uses {g}: load it in Dependencies',
       loadAll:'Load all now', back:'Start screen', backHint:'Open or create a map, or go back to the start screen.',
       ieName:'Infinity Engine game', subIe:'Areas, tiles, BAM objects and the world map (BG, EET, IWD…)', subLh:'Grounds, buildings and objects (unpacked Data folder)',
       subP2:'Rooms and objects to build areas (Data folder)', subTe:'Areas, trees, furniture, doors and water', subPst:'Areas at BG scale and creatures for BG2 EE', subNwn:'Its areas turned into 2D maps with the BG camera', subNwn2:'Your renders of buildings and objects (NWN2-Renders folder): variations with «,» «.», turns with R', groups:'groups', models:'models',
@@ -389,23 +389,52 @@ const GFSTART=(()=>{
   async function init(){
     backPanel();
     // remembered folders: load them again (if «load on open» and the browser still allows it)
-    const queue=[];
+    const queue=[], ask=[];
     if(typeof indexedDB!=='undefined') for(const g of GAMES){
       const r=await getH(g.id); if(!r || !r.h) continue;
       S.handles[g.id]=r.h; S.path[g.id]=r.path||r.h.name; S.status[g.id]='perm';
-      if(await permitted(r.h,false)){ S.status[g.id]='saved'; if(S.load==='all' || g.custom) queue.push([g.id, r.h]); }
-      else if(g.custom) askMine(r.h);
+      const always= !!g.custom;                              // my folder: its music plays here
+      if(await permitted(r.h,false)){ S.status[g.id]='saved'; if(S.load==='all' || always) queue.push([g.id, r.h]); }
+      else if(always) ask.push([g.id, r.h]);
     }
+    if(ask.length) askOnClick(ask);
     draw();
+    wrapTools();
     // one game after another (all five at once fought for the page), once the start screen has shown
     queue.sort((a,b)=>(b[0]==='cus')-(a[0]==='cus'));
     if(queue.length){ await new Promise(r=>setTimeout(r, queue[0][0]==='cus'? 0 : 700)); for(const [id,h] of queue){ if(!G(id).loaded()) await loadHandle(id,h); } }
   }
-  // my folder remembered but the browser wants a click to read it again: on the first click or key, ask once
-  function askMine(h){
-    const go=()=>{ removeEventListener('pointerdown',go,true); removeEventListener('keydown',go,true);
-      permitted(h,true).then(ok=>{ if(ok && !G('cus').loaded()) loadHandle('cus',h); }); };
+  // remembered, but the browser wants a click to read them again: on the first click or key, ask (once)
+  function askOnClick(list){
+    const go=async()=>{ removeEventListener('pointerdown',go,true); removeEventListener('keydown',go,true);
+      for(const [id,h] of list){ if(G(id).loaded()) continue; if(await permitted(h,true)) await loadHandle(id,h); else { S.status[id]='perm'; draw(); } } };
     addEventListener('pointerdown',go,true); addEventListener('keydown',go,true);
+  }
+  /* A game's tool is opened (importing a .zax, building with Pool of Radiance rooms, a ToEE map…) and the game is
+     remembered but not loaded — GateForge loads only what a map uses when it opens: load it now (the click lets
+     the browser ask). True when the game is loaded. */
+  async function use(id){
+    const g=G(id); if(!g || g.loaded()) return true;
+    for(let i=0;i<900 && S.status[id]==='loading';i++) await new Promise(r=>setTimeout(r,100));
+    if(g.loaded()) return true;
+    if(!HAS_FS) return false;
+    const h=S.handles[id] || ((await getH(id))||{}).h; if(!h) return false;
+    S.handles[id]=h;
+    if(!(await permitted(h,false)) && !(await permitted(h,true))){ S.status[id]='perm'; draw(); return false; }
+    toast('🎲 '+T().useLoad.replace('{g}',g.short)); await loadHandle(id,h); return g.loaded();
+  }
+  // every tool that needs a game goes through use() first
+  function wrapTools(){
+    const W=(obj,fn,id)=>{ if(!obj || typeof obj[fn]!=='function' || obj[fn]._gf) return; const f=obj[fn];
+      const w=async function(...a){ if(!G(id).loaded()) await use(id); return f.apply(this,a); }; w._gf=true; obj[fn]=w; };
+    if(typeof POR2!=='undefined') W(POR2,'dialog','p2'); if(typeof TOEE!=='undefined') W(TOEE,'dialog','te');
+    if(typeof NWN1!=='undefined') W(NWN1,'dialog','nwn'); if(typeof PSTIMP!=='undefined') W(PSTIMP,'dialog','pst');
+    if(typeof IEAREA!=='undefined') W(IEAREA,'openDialog','ie');
+    // buttons: a .zax without Lionheart comes in without its pieces (they appear once it is loaded); the others ask for their folder themselves
+    for(const [b,id,warn] of [['btnZax','lh','zaxBare'],['btnWorldmap','ie'],['btnCreRecolor','ie'],['btnCreBam','pst']]){
+      const el=$(b); if(!el || el._gf || typeof el.onclick!=='function') continue; const f=el.onclick;
+      el.onclick=async function(e){ if(!G(id).loaded() && !(await use(id)) && warn) toast('🎲 '+T()[warn], true); return f.call(this,e); };
+      el._gf=true; }
   }
   function start(){
     const skip= /[?&]nostart\b/.test(location.search) || LS.get('gf.nostart',false);
@@ -445,6 +474,6 @@ const GFSTART=(()=>{
       draw(); return done; })();
     forBusy=run.finally(()=>{ forBusy=null; }); return run;
   }
-  return { start, needs, forMap, show, hide, draw, lang, choose, openDeps, closeDeps, scan, sniff, filesOf, loadHandle, useFound, get visible(){ return visible(); }, get state(){ return S; }, GAMES, VERSION };
+  return { start, needs, forMap, use, show, hide, draw, lang, choose, openDeps, closeDeps, scan, sniff, filesOf, loadHandle, useFound, get visible(){ return visible(); }, get state(){ return S; }, GAMES, VERSION };
 })();
 if(typeof document!=='undefined'){ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>GFSTART.start()); else GFSTART.start(); }

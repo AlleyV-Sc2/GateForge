@@ -156,7 +156,7 @@ const NWN2=(()=>{
     $('nwn2Input').addEventListener('change', e=>{ const f=[...e.target.files]; e.target.value=''; if(!load(f)) toast(X('No hay renders de NWN2 en esa carpeta (carpetas con modelo_00.png … _07.png)','No NWN2 renders in that folder (folders with model_00.png … _07.png)'),true); if(typeof GFMENU!=='undefined') GFMENU.tick(); });
   // the toolbar button: show its models, or load the folder the first time
   if(typeof document!=='undefined' && document.getElementById('btnNwn2'))
-    $('btnNwn2').onclick=()=>{ if(S.ready) reveal(); else if(typeof GFSTART!=='undefined') GFSTART.choose('nwn2'); else $('nwn2Input').click(); };
+    $('btnNwn2').onclick=()=>{ if(S.ready) reveal(); else if(typeof GFSTART!=='undefined') GFSTART.use('nwn2').then(ok=> ok? reveal() : GFSTART.choose('nwn2')); else $('nwn2Input').click(); };
   return { load, isObj, cycle, rotate, drop, label, preview, reveal, dims, keyOf, where, get ready(){ return S.ready; }, get groups(){ return S.groups; },
     get counts(){ return {groups:S.groups.size, models:S.nModels, pics:S.nPics}; }, S };
 })();

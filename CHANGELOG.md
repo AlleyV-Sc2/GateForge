@@ -1,5 +1,12 @@
 # Changelog — GateForge
 
+## v12.3 — A game's tool loads its game
+- **Fix: «Importar un mapa .zax…» found no maps, and the .zax came in without its pieces.** Since v11.2 GateForge loads at start only what a map uses, so Lionheart was not loaded when the .zax import opened.
+  - Now the click loads it from the remembered folder first (the browser may ask once). Then the dialog lists the maps of Data/Levels, and they come in with their pieces.
+  - If Lionheart is not set up, a message says so and the dialog still opens. The pieces appear as soon as Lionheart is loaded.
+- The same for the other games' tools: Pool of Radiance (rooms), ToEE (maps), Planescape (areas, creatures → BAM), NWN (areas), NWN2 (renders) and the Infinity Engine tools (game area, world map, creature recolour).
+- If a game is not remembered, its tool asks for the folder as before.
+
 ## v12.2 — Required BG game, «Carpeta propia», menu music that survives updates
 - **The Infinity Engine game is marked required**: GateForge makes BG areas.
   - On the start screen, its chip says **OBLIGATORIO**. Until it is loaded, a framed line under the buttons says it is required and the rest optional.
