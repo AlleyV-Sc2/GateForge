@@ -26,6 +26,7 @@ function serializeMap(){
       return r; }),
     groups:m.groups.map(g=>({id:g.id,name:g.name,collapsed:!!g.collapsed,visible:g.visible!==false})),
     nextGroupId:m.nextGroupId, lhPolys:m.lhPolys||null, lhSpawns:m.lhSpawns||null, p2o:m.p2o||null,
+    nwnStyles:(typeof NWNSTYLE!=='undefined'? NWNSTYLE.forMap(m) : (m.nwnStyles||null)),   // the NWN texture styles it uses (v12.5)
     area:(typeof AREA!=='undefined'? AREA.serialize(m) : (m.area||null)),
     ie:(typeof IEAREA!=='undefined'? IEAREA.serialize(m) : (m.ie||null)) };
 }
@@ -44,6 +45,7 @@ $('mapInput').addEventListener('change', e=>{
 });
 function loadMap(d){
   if(d.format!=='lionheart-map'){ toast(t('t_notMap'), true); return; }
+  if(d.nwnStyles && typeof NWNSTYLE!=='undefined') NWNSTYLE.adopt(d.nwnStyles);           // its NWN texture styles join the library
   setTimeout(()=>{ if(typeof GFSTART!=='undefined' && GFSTART.forMap) GFSTART.forMap(state.map); }, 0);   // load only the games this map uses
   const gw=d.gridW, gh=d.gridH, m=newMap(gw,gh); m.tileSize=d.tileSize||TILE;
   if(d.pxW) m.pxW=d.pxW; if(d.pxH) m.pxH=d.pxH; if(d.source) m.source=d.source;

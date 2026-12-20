@@ -45,6 +45,7 @@ const KEY_SECTIONS=[
     ['W|Shift+W','Pieza de interior de NWN: pared de delante a media altura → entera → quitada','NWN interior piece: front wall at half height → whole → taken away',12],
     ['F|Shift+F','Pieza de interior de NWN: suelo automático (lo dejan las cuevas y lo hundido) → puesto → quitado','NWN interior piece: floor by itself (caves and sunken tiles keep it) → kept → left out',12],
     ['Arrows','Piezas de interior de NWN: saltan una casilla entera (Shift: 1 px)','NWN interior pieces: jump a whole tile (Shift: 1 px)',12],
+    ['E','Pieza de interior de NWN: estilos de texturas (cambiar texturas o colores; se ponen a las elegidas)','NWN interior piece: texture styles (change textures or colours; put on the chosen ones)',12],
     ['Drag','Mover lo elegido','Move the selection'],
     ['Drag(Empty)','Desplazar el lienzo y quitar la selección','Pan the canvas and clear the selection'],
     ['Arrows','Mover 8 px','Move 8 px'],

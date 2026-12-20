@@ -23,6 +23,8 @@ window.addEventListener('keydown', e=>{
       if(!e.repeat) pushUndo(); const sel=selection().filter(NWN2.isObj);
       if(e.key===','||e.key==='.') NWN2.cycle(sel, e.key==='.'? 1 : -1); else NWN2.rotate(sel, e.shiftKey? -1 : 1);
       e.preventDefault(); return; }
+    // --- NWN interior pieces: E the texture styles window ---
+    if(typeof NWNI!=='undefined' && NWNI.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key==='e'||e.key==='E')){ NWNI.styles(); e.preventDefault(); return; }
     // --- NWN interior pieces: «,» «.» / R / Shift+R turn 90° · W / Shift+W the front wall (half · whole · taken away) · F / Shift+F the floor ---
     if(typeof NWNI!=='undefined' && NWNI.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key===','||e.key==='.'||e.key==='r'||e.key==='R'||e.key==='w'||e.key==='W'||e.key==='f'||e.key==='F')){
       if(!e.repeat) pushUndo(); const sel=selection().filter(NWNI.isObj);

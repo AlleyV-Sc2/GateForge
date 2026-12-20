@@ -39,6 +39,7 @@ const GFMENU=(()=>{
                   {sep:1}, {l: gameOk('pst')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('pst')} ] },
     { id:'nwn', btn:'btnNwn', name:()=>'Neverwinter Nights: Enhanced Edition', short:'NWN', main:()=>X('Convertir un área en mapa 2D','Turn an area into a 2D map'),
       items:()=>[ {l:X('Convertir un área en mapa 2D…','Turn an area into a 2D map…'), icon:DEP('nwn'), act:()=>NWN1.dialog()},
+                  {l:X('Estilos de texturas…','Texture styles…'), icon:DEP('nwn'), act:async()=>{ if(typeof NWN1==='undefined') return; if(!NWN1.ready && typeof GFSTART!=='undefined' && GFSTART.use) await GFSTART.use('nwn'); if(NWN1.ready && typeof NWNI!=='undefined' && !NWNI.ready) await new Promise(r=>setTimeout(r,400)); NWN1.styles(); }},
                   {l:X('Interiores como piezas sueltas','Interiors as loose pieces'), icon:DEP('nwn'), act:async()=>{ if(typeof NWNI==='undefined') return; if(!NWNI.ready && typeof GFSTART!=='undefined' && GFSTART.use) await GFSTART.use('nwn'); NWNI.reveal(); }},
                   {sep:1}, {l: gameOk('nwn')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('nwn')} ] },
     { id:'nwn2', btn:'btnNwn2', name:()=>'Neverwinter Nights 2 · renders', short:'NWN2', main:()=> gameOk('nwn2')? X('Ver sus modelos en Archivos','Show its models in Files') : X('Cargar la carpeta de renders','Load the renders folder'),

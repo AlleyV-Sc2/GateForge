@@ -16,7 +16,7 @@
 const NWN1=(()=>{
   const T=(es,en)=>state.lang==='en'? en : es;
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const OPT_KEY='gf.nwnopt', OPT_DEF={ppm:40, shadows:true, obj:true, lowWalls:true, northTop:false, auto:true};
+  const OPT_KEY='gf.nwnopt', OPT_DEF={ppm:40, shadows:true, obj:true, lowWalls:true, northTop:false, auto:true, style:''};
   const SE=Math.sin(48.6*Math.PI/180), CE=Math.cos(48.6*Math.PI/180), U32=0xFFFFFFFF;
   const opts=()=>{ try{ return {...OPT_DEF, ...JSON.parse(localStorage.getItem(OPT_KEY)||'{}')}; }catch(_e){ return {...OPT_DEF}; } };
   const saveOpts=o=>{ try{ localStorage.setItem(OPT_KEY, JSON.stringify(o)); }catch(_e){} };
@@ -72,7 +72,8 @@ const NWN1=(()=>{
     return job(async()=>{
       await useModule(file);
       const sc=await NWNSCENE.build(R, res, {placeables:o.obj, doors:o.obj, hideFade: o.lowWalls? null : false});
-      const r=await NWNRENDER.render(sc, R, {ppm:o.ppm, shadows:o.shadows, northTop:o.northTop, ...(extra||{})});
+      const st= o.style && typeof NWNSTYLE!=='undefined'? NWNSTYLE.get(o.style) : null;    // a texture style (v12.5)
+      const r=await NWNRENDER.render(sc, R, {ppm:o.ppm, shadows:o.shadows, northTop:o.northTop, ...(st? {tex:n=>NWNSTYLE.tex(R,n,st)} : {}), ...(extra||{})});
       r.scene=sc; return r;
     });
   }
@@ -204,6 +205,29 @@ const NWN1=(()=>{
     finally{ busy=false; }
   }
 
+  /* ---------- texture styles (v12.5): an area as a source for the window, the open map's style, redraw on change */
+  function areaSource(file, res, label, w){
+    let W=w||0;
+    return { id:'area', label,
+      tex: async()=>{ const o=opts(); const sc=await job(async()=>{ await useModule(file); return NWNSCENE.build(R, res, {placeables:o.obj, doors:o.obj, hideFade: o.lowWalls? null : false}); });
+        W=W||sc.W||8; return [...new Set(sc.groups.map(g=>String(g.tex||'').toLowerCase()).filter(Boolean))].sort(); },
+      sample: async(st)=>{ const k=Math.min(6, 420/((W||8)*10)); const r=await render(file, res, {...opts(), ppm:k, style: st? st.id : ''}, {bg:'#000000', shadowMax:1024, chunk:1024}); return r.canvas; } };
+  }
+  // Games ▸ NWN ▸ Texture styles: the open NWN map (when no interior piece is chosen), else the interior pieces
+  function styles(){
+    if(typeof NWNI==='undefined' || typeof NWNSTYLE==='undefined') return;
+    const m=state.map, L=m && (m.terrainLayers||[]).find(x=>x.kind==='nwnground'), sel=(typeof selection==='function'? selection() : []).filter(o=>NWNI.isObj(o));
+    if(!L || sel.length) return NWNI.styles();
+    const set=id=>{ L.opt.style=id||''; redraw(L); markDirty(); };
+    NWNI.styles({ first:[areaSource(L.module, L.area, T('Este mapa: ','This map: ')+L.name.replace(/^👁\s*/,''), Math.round(L.w/((L.opt.ppm||40)*10)))], style:L.opt.style||null,
+      apply:{label:T('✔ Poner este estilo a este mapa','✔ Put this style on this map'), fn:async id=>set(id)},
+      clear:{label:T('Quitar el estilo del mapa','Take the style off the map'), fn:async()=>set('')} });
+  }
+  function redraw(L){ if(L._pend){ L._pend.then(()=>redraw(L)); return; } L._ready=false; L._warned=false; NWN_ensure(L); }
+  if(typeof NWNSTYLE!=='undefined') NWNSTYLE.onChange((id, how)=>{
+    if(how==='name' || how==='new' || typeof state==='undefined' || !state.map) return;
+    for(const L of state.map.terrainLayers||[]) if(L.kind==='nwnground' && L.opt && L.opt.style && (id==null || L.opt.style===id)){ if(how==='gone') L.opt.style=''; if(ready) redraw(L); } });
+
   /* ---------- the ground layer ('nwnground') */
   async function ensure(L){
     if(!ready) throw new Error(T('Carga Neverwinter Nights para ver este mapa','Load Neverwinter Nights to see this map'));
@@ -237,7 +261,7 @@ const NWN1=(()=>{
     state.map=m; state.undo.length=0; state.redo.length=0; deselect();
     if(typeof AREA!=='undefined') AREA.load(m,null);
     if(typeof IEAREA!=='undefined') IEAREA.load(m,null);
-    const L={id:m.nextTerrId++, kind:'nwnground', name:'👁 '+a.name, module:file, area:a.res, opt:{ppm:o.ppm, shadows:o.shadows, obj:o.obj, lowWalls:o.lowWalls, northTop:o.northTop},
+    const L={id:m.nextTerrId++, kind:'nwnground', name:'👁 '+a.name, module:file, area:a.res, opt:{ppm:o.ppm, shadows:o.shadows, obj:o.obj, lowWalls:o.lowWalls, northTop:o.northTop, style:o.style||''},
       w:W, h:H, opacity:1, visible:true, blend:'source-over', locked:true, _cv:r.canvas, _ready:true};
     m.terrainLayers.push(L); m.activeTerr=L.id;
     if(typeof AREA!=='undefined'){ const A=AREA.A(), fl=a.flags|0, inside=!!(fl&1), under=!!(fl&2), natural=!!(fl&4);
@@ -302,12 +326,18 @@ const NWN1=(()=>{
           <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="${esc(T('Sin marcar, el dibujo acaba en el borde norte del área, como en BG','Unticked, the picture ends at the north edge of the area, as in BG'))}"><input type="checkbox" id="nwTop" ${o.northTop?'checked':''}> ${T('Ver lo alto del borde norte','Show what rises above the north edge')}</label>
           <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="${esc(T('Al abrirla: mapa de búsqueda, mapa de luz, muros, salidas, entradas y notas sacados del juego','When opened: search map, light map, walls, exits, entrances and notes from the game'))}"><input type="checkbox" id="nwAuto" ${o.auto?'checked':''}> ${T('Mapa de búsqueda, muros y salidas','Search map, walls and exits')}</label>
         </div></div>
+        <div class="iex-row"><label>${T('Estilo de texturas','Texture style')}</label><div class="iex-val" style="display:flex;gap:6px"><select class="iex-in" id="nwStyle"></select><button class="iex-btn" id="nwStyleEd" title="${esc(T('Cambiar texturas o colores de esta área','Change textures or colours of this area'))}">🎨 ${T('Estilos…','Styles…')}</button></div></div>
         <div class="iex-btns"><button class="iex-btn" id="nwOpen" disabled>🗺 ${T('Abrir como mapa nuevo','Open as a new map')}</button><button class="iex-btn" id="nwPng" disabled>💾 ${T('Guardar PNG','Save PNG')}</button></div>
       </div>`;
     const selM=box.querySelector('#nwMod'), selA=box.querySelector('#nwArea'), cv=box.querySelector('#nwPrev'), info=box.querySelector('#nwInfo');
     const ppm=box.querySelector('#nwPpm'), bOpen=box.querySelector('#nwOpen'), bPng=box.querySelector('#nwPng');
     ppm.value=String(o.ppm);
-    const cur=()=>({ppm:+ppm.value||40, shadows:box.querySelector('#nwSh').checked, obj:box.querySelector('#nwObj').checked, lowWalls:box.querySelector('#nwLow').checked, northTop:box.querySelector('#nwTop').checked, auto:box.querySelector('#nwAuto').checked});
+    const selS=box.querySelector('#nwStyle');
+    const fillStyles=v=>{ const L= typeof NWNSTYLE!=='undefined'? NWNSTYLE.list() : [];
+      selS.innerHTML=`<option value="">${T('Ninguno (las del juego)','None (the game\'s own)')}</option>`+L.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+      selS.value= L.some(s=>s.id===v)? v : ''; };
+    fillStyles(o.style);
+    const cur=()=>({ppm:+ppm.value||40, shadows:box.querySelector('#nwSh').checked, obj:box.querySelector('#nwObj').checked, lowWalls:box.querySelector('#nwLow').checked, northTop:box.querySelector('#nwTop').checked, auto:box.querySelector('#nwAuto').checked, style:selS.value||''});
     const area=()=>D.list.find(a=>a.res===selA.value)||null;
     const showInfo=()=>{ const a=area(); bOpen.disabled=bPng.disabled=!a; if(!a){ info.textContent=''; return; }
       const s=sizeOf(a,cur().ppm), big=s.w*s.h>60e6;
@@ -334,6 +364,11 @@ const NWN1=(()=>{
     selA.onchange=()=>{ D.area=selA.value; preview(); };
     for(const id of ['nwSh','nwObj','nwLow','nwTop']) box.querySelector('#'+id).onchange=()=>{ saveOpts(cur()); preview(); };
     box.querySelector('#nwAuto').onchange=()=>saveOpts(cur());
+    selS.onchange=()=>{ saveOpts(cur()); preview(); };
+    box.querySelector('#nwStyleEd').onclick=()=>{ const a=area(); if(!a || typeof NWNI==='undefined') return;
+      NWNI.styles({ first:[areaSource(D.file, a.res, T('Esta área: ','This area: ')+a.name, a.w)], style:selS.value||null,
+        apply:{label:T('✔ Usar este estilo en esta área','✔ Use this style on this area'), fn:async id=>{ fillStyles(id); saveOpts(cur()); NWNSTYLE.close(); preview(); }},
+        onClose:()=>{ if(!box.isConnected) return; const v=selS.value; fillStyles(v); preview(); } }); };
     ppm.onchange=()=>{ saveOpts(cur()); showInfo(); };
     bOpen.onclick=()=>{ const a=area(); if(a){ saveOpts(cur()); openArea(D.file, a, cur()); } };
     bPng.onclick=()=>{ const a=area(); if(a){ saveOpts(cur()); savePng(D.file, a, cur()); } };
@@ -342,7 +377,7 @@ const NWN1=(()=>{
     (async()=>{ for(const m of mods){ const n=await modName(m); const op=[...selM.options].find(x=>x.value===m.file); if(op && n!==m.file) op.textContent=`${n} — ${m.file}`; } })();
   }
 
-  return { load, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP,
+  return { load, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
     get ready(){ return ready; }, get R(){ return R; }, has:m=>!!(m && m.source && m.source.kind==='nwn'),
     get counts(){ return {modules:modules().length}; } };
 })();

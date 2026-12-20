@@ -18,7 +18,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v12.4';
+  const VERSION='v12.5';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -455,6 +455,7 @@ const GFSTART=(()=>{
       if(L.texKey && String(L.texKey).startsWith('Custom\\')) n.add('cus');
       if(L.kind==='lhground') n.add('lh'); else if(L.kind==='ietiles') n.add(L.src==='pst'? 'pst' : 'ie');
       else if(L.kind==='toeeground') n.add('te'); else if(L.kind==='nwnground') n.add('nwn'); }
+    if(typeof NWNSTYLE!=='undefined' && NWNSTYLE.mapUsesCus(m)) n.add('cus');            // a texture style takes pictures from «Mi carpeta»
     if(src.ie) n.add('ie'); if(src.pst) n.add('pst');
     ({toee:'te', por2:'p2', nwn:'nwn', zax:'lh'})[src.kind] && n.add(({toee:'te', por2:'p2', nwn:'nwn', zax:'lh'})[src.kind]);
     return [...n].filter(id=>GAMES.some(g=>g.id===id));

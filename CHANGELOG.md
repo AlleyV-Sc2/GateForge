@@ -1,5 +1,17 @@
 # Changelog — GateForge
 
+## v12.5 — NWN texture styles
+- **Estilos de texturas** for Neverwinter Nights: a named set of changes, one per texture of the game. Each change can be:
+  - **another texture**: one of NWN's (scenery only by default: tiles and placeables, no icons or portraits; untick to search all 31,000) or a picture of your **Mi carpeta / Texturas**;
+  - **a colour change** for that part: hue, saturation, brightness;
+  - or both.
+- **Interior pieces**: E (or 🎨 in the preview) opens the window. «Poner este estilo a las piezas elegidas» puts it on them, and «Quitar el estilo» takes it off. With nothing chosen, the next pieces you drop carry it. The preview in Files also has a style list.
+- **Areas turned into maps**: the NWN window has **Estilo de texturas** with 🎨 Estilos…. An open NWN map changes style from Juegos ▸ NWN ▸ Estilos de texturas….
+- Change a style later and every piece and NWN map that carries it is drawn again by itself.
+- The window lists the textures to change: those of the chosen pieces, of a kind of interior, or of the area. Each one shows original → with the style, and a sample is drawn with the style.
+- A changed texture keeps how the game draws that part (see-through, glowing…).
+- Styles are kept in the browser for every map, and inside each map that uses them, so the map opens the same on another computer. A map whose style takes pictures from Mi carpeta needs it (Dependencias).
+
 ## v12.4 — NWN interiors as loose pieces
 - **Neverwinter Nights → «Interiores como piezas sueltas»**: every tile of NWN:EE's interior tilesets becomes an object to place on any ground. That is 10 kinds and 1,730 tiles: city interior, castle, crypt, dungeon, mines and caverns, ruins, sewers, beholder caves, drow and illithid.
   - In Files under **NWN · Interiores**, one folder per kind. Each tile is drawn from the game when you look at it or place it, with the same camera and light as the NWN maps and the NWN2 renders.
