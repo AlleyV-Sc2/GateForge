@@ -46,9 +46,9 @@ const TV = (()=>{
     for(const L of (opts.only?[opts.only]:m.terrainLayers)){
       if(L.visible===false && !opts.only) continue;
       const op=(L.opacity==null?1:L.opacity), blend=L.blend||'source-over';
-      if(L.kind==='ietiles' || L.kind==='toeeground'){
-        // Infinity Engine tiles / ToEE picture squares: they load once; without the game folder the layer is simply not drawn
-        const ens= L.kind==='ietiles'? IET_ensure : TOEE_ensure, tc= L.kind==='ietiles'? IETILES.toCanvas : TOEE.toCanvas;
+      if(L.kind==='ietiles' || L.kind==='toeeground' || L.kind==='nwnground'){
+        // Infinity Engine tiles / ToEE picture squares / NWN area picture: they load once; without the game folder the layer is simply not drawn
+        const ens= L.kind==='ietiles'? IET_ensure : L.kind==='nwnground'? NWN_ensure : TOEE_ensure, tc= L.kind==='ietiles'? IETILES.toCanvas : L.kind==='nwnground'? NWN1.toCanvas : TOEE.toCanvas;
         if(!L._ready){ const p=ens(L); if(!p || opts.allowPending) continue; return null; }
         let g;
         if(opts.lhKey){ const key=`${lhUid(L)}|${L._ver||0}|${opts.lhKey.join('|')}`; const hit=lru(lh,key); g=hit&&hit.cv; if(!g){ g=tc(L,x0,y0,ow,oh,k); put(lh,key,g,true); } }
@@ -131,6 +131,7 @@ const TV = (()=>{
     for(const L of state.map.terrainLayers) if(L.kind==='lhground' && !L._tex) await LHG_ensure(L);
     for(const L of state.map.terrainLayers) if(L.kind==='ietiles' && !L._ready){ const p=IET_ensure(L); if(p) await p; }
     for(const L of state.map.terrainLayers) if(L.kind==='toeeground' && !L._ready){ const p=TOEE_ensure(L); if(p) await p; }
+    for(const L of state.map.terrainLayers) if(L.kind==='nwnground' && !L._ready){ const p=NWN_ensure(L); if(p) await p; }
     const mw=mapPxW(), mh=mapPxH(), S=512, n=Math.ceil(mw/S)*Math.ceil(mh/S); let i=0;
     for(let y=0;y<mh;y+=S) for(let x=0;x<mw;x+=S){
       const cvs=renderRegion(x,y,Math.min(S,mw-x),Math.min(S,mh-y),1,{}); if(cvs) ctx.drawImage(cvs,x,y);

@@ -48,8 +48,9 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
 - Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
 - **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
+- **Neverwinter Nights: EE → 2D maps (v10)**: the game folder as a dependency (read where it is); 👁 pick a module and an area, and it is drawn in 3D from the game's files with the BG camera (orthographic, 48.6°, 40 px/m, sun from the upper left, shadows) into a new map's ground or a PNG.
 - **Neverwinter Nights 2 renders (v9)**: the NWN2-Renders folder as a dependency; Files → NWN2 lists one entry per group by kind; on the map «,» / «.» change the variation and R / Shift+R turn it 45°, keeping its foot; drawn by its foot, picked on its picture.
-- **Interface (v8)**: menu bar (Archivo · Editar · Ver · Juegos · Herramientas · Ayuda) with every command and its shortcut; toolbar in named sections, with the five games shown by the icon of their .exe (green dot = loaded, ▾ = its options); Guardar / Guardar como / Abrir / Recientes with the browser's file dialog; autosave and recovery; new map window with ready sizes; zoom up to 400 %, grid, side panels (Tab); status bar; right-click menu on the map; Ctrl+D.
+- **Interface (v8)**: menu bar (Archivo · Editar · Ver · Juegos · Herramientas · Ayuda) with every command and its shortcut; toolbar in named sections, with the games shown by the icon of their .exe (green dot = loaded, ▾ = its options); Guardar / Guardar como / Abrir / Recientes with the browser's file dialog; autosave and recovery; new map window with ready sizes; zoom up to 400 %, grid, side panels (Tab); status bar; right-click menu on the map; Ctrl+D.
 - **Start screen and dependencies (v7)**: full-screen start screen (BG backgrounds, languages, new map / open map / open a game area) and the **Dependencias** panel: the five games GateForge reads (Infinity Engine game, Lionheart, Pool of Radiance, ToEE, Planescape: Torment) with their folders remembered and loaded on start (Chrome / Edge), a search that finds them inside a folder of games, and the target game (EET recommended; BG2 EE, BG2, BGT, Tutu with a warning).
 - **Menu music**: only under the start screen, low, no controls — your own copy in `assets/music/menu.ogg` (or `.mp3` / `.wav`, or `menu1.wav`, `menu2.wav`…); see `assets/music/LEEME.txt`. No game music is shipped.
 - **Planescape: Torment (v6)**: 🌀 loads PST:EE (game folder or NearInfinity export) apart from the BG game; its areas open as new maps (PST tiles, kept by reference) and export at BG size with «Escala BG» 0.67: TIS, WED, ARE, MOS, SR/HT/LM, doors (tiles, polygons, outlines, blocked cells), walls, exits (destination cleared), entrances, info points with PST's texts, containers, notes, sounds and area animations (their BAMs scaled); creatures, items and scripts only if asked.
@@ -154,6 +155,12 @@ toee/             The Temple of Elemental Evil: toee_dat.js (Troika .dat archive
                   toee_auto.js (search map, walls) · toee_fields.js (object fields) ·
                   toee_models.js (objects, prototypes, SKM/MDF/TGA, 3D drawing) ·
                   toee.js (folder, dialog, ground layer «toeeground», objects, Automatic)
+nwn/              Neverwinter Nights: EE: nwn_formats.js (KEY/BIF, ERF, GFF, 2DA, SET, TLK) ·
+                  nwn_res.js (the game folder, modules, haks, override, lookup order) ·
+                  nwn_mdl.js (binary / text MDL) · nwn_tex.js (DDS, TGA, PLT, TXI) ·
+                  nwn_scene.js (an area as a 3D scene: tiles, placeables, doors) ·
+                  nwn_render.js (WebGL, BG camera, sun and shadow map) ·
+                  nwn.js (dependency, 👁 dialog, ground layer «nwnground», PNG)
 nwn2/             Neverwinter Nights 2 renders: nwn2.js (folder, groups / variations / turns, Files
                   entries, «,» «.» and R, drop, drawing order, picking)
 pst/              Planescape: Torment: pst.js (PST folder, area list, area → new map at BG

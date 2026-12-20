@@ -36,6 +36,9 @@ const GFMENU=(()=>{
       items:()=>[ {l:X('Abrir sus áreas a escala BG…','Open its areas at BG scale…'), icon:DEP('pst'), act:()=>PSTIMP.dialog()},
                   {l:X('Sus criaturas → BAM…','Its creatures → BAM…'), icon:ICO('crebam'), act:()=>click('btnCreBam')},
                   {sep:1}, {l: gameOk('pst')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('pst')} ] },
+    { id:'nwn', btn:'btnNwn', name:()=>'Neverwinter Nights: Enhanced Edition', short:'NWN', main:()=>X('Convertir un área en mapa 2D','Turn an area into a 2D map'),
+      items:()=>[ {l:X('Convertir un área en mapa 2D…','Turn an area into a 2D map…'), icon:DEP('nwn'), act:()=>NWN1.dialog()},
+                  {sep:1}, {l: gameOk('nwn')? X('Cambiar la carpeta del juego…','Change the game folder…') : X('Cargar el juego…','Load the game…'), act:()=>loadGame('nwn')} ] },
     { id:'nwn2', btn:'btnNwn2', name:()=>'Neverwinter Nights 2 · renders', short:'NWN2', main:()=> gameOk('nwn2')? X('Ver sus modelos en Archivos','Show its models in Files') : X('Cargar la carpeta de renders','Load the renders folder'),
       items:()=>[ {l:X('Ver sus modelos en Archivos','Show its models in Files'), icon:DEP('nwn2'), en:()=>gameOk('nwn2'), act:()=>NWN2.reveal()},
                   {sep:1}, {l: gameOk('nwn2')? X('Cambiar la carpeta de renders…','Change the renders folder…') : X('Cargar la carpeta de renders…','Load the renders folder…'), act:()=>loadGame('nwn2')} ] } ];

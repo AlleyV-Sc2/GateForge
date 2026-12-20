@@ -1,5 +1,13 @@
 # Changelog — GateForge
 
+## v10 — Neverwinter Nights: Enhanced Edition → 2D maps
+- **NWN:EE as a dependency** (seventh game, with the game's eye emblem): choose the game folder (the one with `data`, `lang` and `ovr`). Nothing is copied: only what is needed is read where it is — the keys and BIFs, the campaigns (`data/nwm`), the premium modules (`data/mod`), their haks, `ovr` and the texts of your language. Dependencias remembers it and «Buscar en una carpeta» recognises it.
+- **👁 Convertir un área en mapa 2D**: pick a module (with its own name: *Chapter One*…) and one of its areas (🌲 outdoor / 🏠 indoor, with its size); a small picture of it; then **Abrir como mapa nuevo** or **Guardar PNG**.
+- **The BG camera**: the area is drawn in 3D from the game's own files — tiles, the area's furniture and doors — with an orthographic camera at 48.6°, **40 px per metre** (BG size, the same camera and sun as the NWN2 renders and the curbs), the sun 45° high from the upper left and soft shadows. A 16 × 12 tile area makes a 6400 × 3600 px picture. Options: 40 / 30 / 20 px per metre, shadows, furniture and doors, low walls indoors (as NWN shows them), and whether to show what rises above the north edge (by default the picture ends there, as in BG).
+- **The new map**: its ground is the area's picture (a locked layer «👁 name»), the map exactly the picture's size, the area flags set from the game (outdoor, indoor, underground, natural). The map file keeps only which area and which options: the picture is drawn again from the game when the map is opened (load NWN first).
+- Read from the game's formats: KEY/BIF, ERF (MOD/NWM/HAK), GFF (ARE, GIT, IFO), 2DA, SET, TLK, binary and text MDL, the game's DDS (DXT1/DXT5), TGA, PLT, TXI.
+- Not yet: grass, water movement and fog are left out; the search map, walls, doors and exits from the game come in a later tool.
+
 ## v9 — Neverwinter Nights 2 renders
 - **NWN2 as a dependency** (sixth game, with the icon of `nwloader.exe`): load the folder of renders (the NWN2-Renders repository: one folder per group, each model in 8 pictures `_00`…`_07`, turned 45° at a time). Dependencias remembers it, and «Buscar en una carpeta» recognises it.
 - **Files → NWN2**, sorted by kind (city buildings, village and country buildings, walls and fences, doors and gates, city objects, nature, snow, world-map miniatures…): **one entry per group** — its first model, first turn — with how many variations it has (`HouseRW (14)`); the preview shows the group, its variations and turns. 18 374 pictures make ~700 rows.

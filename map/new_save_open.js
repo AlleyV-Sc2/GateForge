@@ -16,7 +16,7 @@ function serializeMap(){
   return { format:'lionheart-map', version:9, tileSize:TILE, gridW:m.gridW, gridH:m.gridH,
     pxW:m.pxW||null, pxH:m.pxH||null, source:m.source||null, bgColor:m.bgColor||'#000000', develop:m.develop||null,
     maskScale:maskScaleFor(m),
-    terrainLayers:m.terrainLayers.map(L=> L.type==='curb' ? CURB.serialize(L) : L.kind==='lhground' ? LHG.serialize(L) : L.kind==='ietiles' ? IETILES.serialize(L) : L.kind==='toeeground' ? TOEE.serialize(L)
+    terrainLayers:m.terrainLayers.map(L=> L.type==='curb' ? CURB.serialize(L) : L.kind==='lhground' ? LHG.serialize(L) : L.kind==='ietiles' ? IETILES.serialize(L) : L.kind==='toeeground' ? TOEE.serialize(L) : L.kind==='nwnground' ? NWN1.serialize(L)
       : ({ id:L.id, type:L.type||'texture', name:L.name, visible:L.visible!==false, locked:!!L.locked, opacity:(L.opacity==null?1:L.opacity), blend:L.blend||'source-over',
            texKey:L.texKey||null, tex:L.tex||null, adj:L.adj||null, color:L.color||null, mask:L.mask?L.mask.serialize():'full' })),
     activeTerr:m.activeTerr, nextTerrId:m.nextTerrId,
@@ -74,6 +74,7 @@ function loadMap(d){
       if(sl.type==='curb'){ m.terrainLayers.push(CURB.deserialize(sl)); done(); continue; }
       if(sl.kind==='lhground'){ const G=LHG.deserialize(sl, resolve); m.terrainLayers.push(G); LHG_ensure(G).then(done); continue; }
       if(sl.kind==='ietiles'){ const G=IETILES.deserialize(sl); m.terrainLayers.push(G); done(); continue; }
+      if(sl.kind==='nwnground'){ const G=NWN1.deserialize(sl); m.terrainLayers.push(G); done(); continue; }          // picture drawn again from the NWN folder (NWN_ensure on first draw)
       if(sl.kind==='toeeground'){ const G=TOEE.deserialize(sl); m.terrainLayers.push(G); done(); continue; }       // squares come from the ToEE folder (TOEE_ensure on first draw)        // tiles come from the game folder (IET_ensure on first draw)
       // v6 layer, or v4/v5 texture layer (low-res white×alpha mask → upscaled into the full-resolution mask)
       const L={ id:sl.id, type:sl.type||'texture', texKey:resolve(sl.texKey), name:sl.name||texLabel(sl.texKey), visible:sl.visible!==false, locked:!!sl.locked,
