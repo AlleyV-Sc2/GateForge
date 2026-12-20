@@ -8,6 +8,8 @@
        assets/music/menu1.wav, menu2.wav…   (e.g. Icewind Dale's theme, music/theme/themea…themed
                                              exported to WAV with NearInfinity)
    A file picked with GateForge v6.3 (kept in this browser) is used too.
+   First of all, the «Música» folder of «Mi carpeta» (Dependencias, loader/custom_folder.js): it lives outside
+   GateForge, so a new version doesn't lose it; any file names, played in name order.
    Browsers only let sound start after a click or a key: it waits for the first one. */
 const MENUMUSIC=(()=>{
   const VOL=0.15, EXTS=['ogg','mp3','wav'], DIR='assets/music/';   // few names: a missing one is a console line each
@@ -22,6 +24,7 @@ const MENUMUSIC=(()=>{
   const probe=src=>new Promise(ok=>{ const a=new Audio(); let done=false; const end=v=>{ if(done) return; done=true; a.oncanplay=a.onloadedmetadata=a.onerror=null; a.removeAttribute('src'); try{ a.load(); }catch(_e){} ok(v); };
     a.preload='metadata'; a.oncanplay=a.onloadedmetadata=()=>end(true); a.onerror=()=>end(false); setTimeout(()=>end(false),4000); a.src=src; });
   async function find(){
+    if(typeof MYDEP!=='undefined' && MYDEP.music.length) return MYDEP.music;
     const old=await oldPick(); if(old.length) return old.map(x=>({name:x.name, src:URL.createObjectURL(x.blob)}));
     for(const e of EXTS) if(await probe(DIR+'menu.'+e)) return [{name:'menu', src:DIR+'menu.'+e}];
     for(const e of ['wav']) if(await probe(DIR+'menu1.'+e)){
@@ -59,11 +62,14 @@ const MENUMUSIC=(()=>{
   let finding=null;
   const ensure=()=> finding || (finding=find().then(l=>{ list=l; },e=>{ console.warn('menu music',e); list=[]; }));
   function sync(){ if(!ready) return; if(shown()) ensure().then(()=>{ if(shown()) play(); }); else stop(); }
+  // my folder was loaded (or changed): look again, and change to its music if the screen shows
+  function refresh(){ const had=list.length; finding=null; if(au){ clearInterval(fadeT); au.pause(); au.onended=null; au=null; } idx=0; list=[]; cont=false;
+    if(ready) ensure().then(()=>{ if(shown()) play(); }); return had; }
   function init(){
     ready=true;
     document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); else sync(); });
     sync();
   }
-  return { init, sync, play, stop, draw(){}, get list(){ return list; }, get audio(){ return au; }, get volume(){ return VOL; } };
+  return { init, sync, play, stop, refresh, draw(){}, get list(){ return list; }, get audio(){ return au; }, get volume(){ return VOL; } };
 })();
 if(typeof document!=='undefined'){ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>MENUMUSIC.init()); else MENUMUSIC.init(); }

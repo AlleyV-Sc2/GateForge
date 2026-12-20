@@ -12,8 +12,8 @@ function buildTree(){
     }
     // what each mode shows, worked out once (it was redone for every file on every redraw)
     const lp='/'+key.replace(/\\/g,'/').toLowerCase(), name=parts[parts.length-1];
-    node.files.push({name, key, kind:info.kind, lname:name.toLowerCase(), label:name.replace(/\.(png|mcz)$/i,''),
-      tex:lp.includes('/textures/'), env:lp.includes('/environments/'), sp:!!(info.mcz || info.p2m || info.tem || info.nwn)});
+    node.files.push({name, key, kind:info.kind, lname:name.toLowerCase(), label:name.replace(/\.(png|mcz|jpe?g|webp|gif|bmp)$/i,''),
+      tex:lp.includes('/textures/'), env:lp.includes('/environments/'), sp:!!(info.mcz || info.p2m || info.tem || info.nwn || info.cusObj)});
   }
   for(const n of allNodes(root)) n.files.sort((a,b)=>a.name.localeCompare(b.name));
   state.tree=root;
@@ -30,7 +30,7 @@ const TREE={ open:new Set(), shut:new Set(), budget:Infinity };     // opened fo
 const treeKey=()=> state.mode==='paint'? 'p' : 'o';
 function shows(fl){ return state.mode==='paint'? fl.tex : (fl.sp || fl.env); }
 function modeShows(fl){ return fl && fl.tex!==undefined? shows(fl) : (()=>{ const p='/'+(fl.key||'').replace(/\\/g,'/').toLowerCase();
-  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m || i.tem) return true; }
+  if(state.mode!=='paint'){ const i=state.files.get(fl.key)||{}; if(i.mcz || i.p2m || i.tem || i.cusObj) return true; }
   return state.mode==='paint' ? p.includes('/textures/') : p.includes('/environments/'); })(); }
 function countFiles(node){
   const k=treeKey(); if(!node._c) node._c={};

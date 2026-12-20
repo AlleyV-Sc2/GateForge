@@ -1,5 +1,23 @@
 # Changelog — GateForge
 
+## v12.2 — Required BG game, «Carpeta propia», menu music that survives updates
+- **The Infinity Engine game is marked required**: GateForge makes BG areas.
+  - On the start screen, its chip says **OBLIGATORIO**. Until it is loaded, a framed line under the buttons says it is required and the rest optional.
+  - In **Dependencias** the cards are split into **Obligatoria** (the IE game, with its badge and why it is needed), **Opcionales** (Lionheart, Pool of Radiance, ToEE, Planescape, NWN, NWN2 renders) and **Carpeta propia**.
+  - A note says that **painting the ground** needs Lionheart's textures or your own.
+- **Carpeta propia** (my own folder), a new dependency: a folder of yours, chosen and remembered like the games, outside GateForge, so nothing is lost when you update. Inside it:
+  - **Texturas/**: pictures to paint the ground (PNG, JPG, WebP…). They show in Terrain mode.
+  - **Objetos/**: pictures to place on the map (PNG with transparency). They show in Objects and Area mode. Loose pictures elsewhere in the folder count as objects too.
+  - **Música/**: the start screen's music (OGG, MP3, WAV…). Any names, played in name order, looped.
+  - Sub-folders are kept.
+  - In Files it shows as **★ Mi carpeta · <name>**. Its card explains what goes where and counts what it found (textures, objects, music tracks).
+  - In an empty folder, **📁 Crear las carpetas** makes the three folders and a LEEME.txt.
+  - It is loaded when GateForge opens (if the browser allows it; otherwise at the first click). Maps that use its pictures load it when opened.
+  - Also in **Juegos ▸ Mi carpeta (texturas, objetos, música)…**.
+- **Menu music**: GateForge ships no game music, and `assets/music/` comes back empty with every new version, so the start screen was silent after an update. The music now comes first from **Mi carpeta → Música**; `assets/music/` still works. As before, browsers only let it start after the first click or key.
+- Loading Lionheart no longer drops the NWN2 renders' entries (nor my folder's) from Files.
+- The empty Files messages say where pieces and textures come from.
+
 ## v12.1 — ✂ Crop the map to BG size
 - **New tool, «Recortar a tamaño BG»**: a button in Area mode's bar and *Herramientas → Recortar el mapa al tamaño BG…*. Maps from other games (Lionheart, Pool of Radiance, ToEE, Neverwinter Nights…) are far bigger than any BG area.
   - **The frame**: it starts at the largest size BG1 has, **5120 × 3840 px (80 × 60 tiles)**, counted at the size the area is exported («Escala BG»; a Pool of Radiance map at 70 % lets 7314 × 5486 px of the original in), or the whole map if it is smaller.

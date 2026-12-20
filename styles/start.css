@@ -129,3 +129,27 @@ body.gfs-on #toast{position:fixed;z-index:10050}
 .gfs-opt[aria-checked="true"]{border-color:#e3b45a;background:rgba(227,180,90,.10)}
 .gfs-opt[aria-checked="true"] i{border-color:#e3b45a;background:radial-gradient(#e3b45a 45%,transparent 50%)}
 .gfs-opt:hover{border-color:rgba(227,180,90,.6)}
+
+/* Dependencias: the required game (BG / IE), the optional ones, my own folder */
+.gfs-secth{margin-top:6px;font:700 11.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#a39c8e;display:flex;align-items:center;gap:8px}
+.gfs-secth::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
+.gfs-secth.req{color:#ecc877}
+.gfs-secth.mine{color:#d9b56f}
+.gfs-badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#e3b45a;color:#1b1408;font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
+.gfs-card.req{border-color:rgba(236,200,119,.6);background:rgba(232,181,75,.07);box-shadow:inset 3px 0 0 #e3b45a}
+.gfs-card.mine{border-color:rgba(217,181,111,.35)}
+.gfs-note.paint{background:rgba(120,170,255,.06);border-color:rgba(120,170,255,.3);color:#cdd6e6}
+.gfs-note.paint b{color:#bcd6ff}
+.gfs-mine{margin-top:6px;border-top:1px solid rgba(255,255,255,.07);padding-top:9px;display:flex;flex-direction:column;gap:5px;font-size:12px;line-height:1.45;color:#b3ac9e}
+.gfs-mine .h{color:#d6d0c3}
+.gfs-mine .row{display:grid;grid-template-columns:96px 1fr;gap:8px}
+.gfs-mine .row .d{font-family:ui-monospace,Consolas,monospace;color:#ecc877;white-space:nowrap}
+.gfs-mine .w{color:#8f897c}
+.gfs-mine .empty{color:#ecc877}
+.gfs-mine .gfs-btn2{align-self:flex-start;margin-top:2px}
+/* the start screen: the required game */
+.gfs-need.req{display:flex;gap:8px;align-items:flex-start;max-width:520px;padding:9px 12px;border-radius:8px;border:1px solid rgba(232,181,75,.55);background:rgba(232,181,75,.1);color:#e6dcc4;font-size:13px;line-height:1.45}
+.gfs-need.req b{color:#ecc877}
+.gfs-chip.req{border-color:rgba(236,200,119,.55)}
+.gfs-chip .gfs-reqmark{font:700 9.5px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#1b1408;background:#e3b45a;border-radius:999px;padding:1px 6px}
+.gfs-chip.mine{border-style:dashed}

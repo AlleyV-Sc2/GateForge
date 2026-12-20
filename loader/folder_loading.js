@@ -10,7 +10,7 @@ function loadFolder(fileList){
   if(zax.length){ state.zaxFiles=new Map(); for(const f of zax){ let rel=(f.webkitRelativePath||f.name).replace(/\\/g,'/'); const i=rel.toLowerCase().indexOf('levels/'); if(i>=0) rel=rel.slice(i+7); state.zaxFiles.set(rel.replace(/\.zax$/i,''), f); } }
   const files=[...fileList].filter(f=>/\.(png|mdl16|frm16|seq16)$/i.test(f.name));
   if(!files.length){ toast(t('t_noPng'), true); return; }
-  for(const [k,v] of [...state.files]) if(!v.mcz && !v.p2m && !v.tem){ state.files.delete(k); state.imgCache.delete(k); }   // Pool of Radiance rooms and objects, ToEE models stay
+  for(const [k,v] of [...state.files]) if(!v.mcz && !v.p2m && !v.tem && !v.nwn && !v.cus && !v.por2){ state.files.delete(k); state.imgCache.delete(k); }   // Pool of Radiance rooms and objects, ToEE models, NWN2 renders and my folder stay
   mdlData.clear(); mdlPix.clear();
   for(const f of files){
     let rel=f.webkitRelativePath||f.name;

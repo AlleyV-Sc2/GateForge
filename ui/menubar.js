@@ -109,6 +109,7 @@ const GFMENU=(()=>{
         ...GAMES.flatMap(g=>[ {grp:g.name(), gicon:g.id, ok:gameOk(g.id)}, ...g.items().filter(i=>!i.sep) ]),
         {sep:1},
         {l:X('Dependencias…','Dependencies…'), k:'', act:deps},
+        {l:X('Mi carpeta (texturas, objetos, música)…','My folder (textures, objects, music)…'), act:()=>{ deps(); setTimeout(()=>{ const c=document.querySelector('[data-card="cus"]'); if(c) c.scrollIntoView({block:'center'}); },60); }},
         {l:X('Juego de destino…','Target game…'), sub:targetName(), act:deps} ]},
       { id:'tools', l:X('Herramientas','Tools'), items:[
         {l:X('Visualizador de contenido','Content viewer'), icon:ICO('viewer'), act:()=>click('btnViewer')},

@@ -48,6 +48,7 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
 - Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
 - **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
+- **Dependencies (v12.2)**: the Infinity Engine game is required (marked on the start screen and in Dependencias); Lionheart, Pool of Radiance, ToEE, Planescape, NWN and the NWN2 renders are optional; **Carpeta propia** is a folder of your own (outside GateForge, kept across updates) with Texturas/ (paint the ground), Objetos/ (pictures to place) and Música/ (the start screen's music).
 - **✂ Crop to BG size (v12.1)**: a frame up to BG1's largest area (5120×3840 px at the export scale) dragged over the map; the picture, objects, search / height / light maps, walls, exits, entrances and records are cut to it in one undoable step (Area mode bar, or Herramientas).
 - **Every Pool of Radiance map (v12)**: besides the dungeon rooms, the maps the game draws as one picture (the outdoors of Myth Drannor with its nine game maps, the castle caves, the tower, the interiors, the House by the Speculum Grounds, the shrine, the cave, the tutorial) open from 🏰 Part of a game map, and ⚙️ Automatic makes their search map (grass / stone outdoors) and walls from the game's own collision (one mesh per map, several floor levels).
 - **Heavy maps (v11.2)**: big pictures are drawn from smaller copies that match the zoom (full size at 100 % and in exports) and pictures off screen are skipped, so a town of NWN2 buildings moves smoothly; Dependencias can load only the games the opened map uses (default), all of them on start, or none.
@@ -124,7 +125,7 @@ python -m http.server 8000   # then open http://localhost:8000
 index.html        skeleton + script loading order
 styles/           CSS
 core/             state, i18n (EN/ES), constants
-loader/           Cache folder loading + file tree
+loader/           Cache folder loading + file tree; my own folder (custom_folder.js)
 decoder/          FRM16, image cache, Python spec of the decoder
 objects/          MDL16: sequences (mdl_seq.js), sprites + shadows, render loop; smaller copies of big pictures (img_mips.js)
 terrain/          masks.js (tiled masks) · terrain.js (layers, panel) ·

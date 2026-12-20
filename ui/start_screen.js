@@ -6,6 +6,10 @@
      ie  an Infinity Engine game (BG / EET… game folder with chitin.key, or a NearInfinity export)
      lh  Lionheart (unpacked Data folder)        p2  Pool of Radiance: Ruins of Myth Drannor (Data)
      te  The Temple of Elemental Evil (folder)    pst Planescape: Torment EE (game folder or export)
+     nwn Neverwinter Nights EE · nwn2 renders of NWN2 models
+     cus «Mi carpeta»: the user's own folder — textures, objects, menu music (loader/custom_folder.js)
+   The Infinity Engine game is required (GateForge makes BG areas) and marked so; the others are optional.
+   To paint the ground: Lionheart's textures or the user's own (Mi carpeta → Texturas).
    Each one is loaded by its own module (IEAREA / loadFolder / POR2 / TOEE / PSTIMP). With the browser's
    folder access (showDirectoryPicker) the folders are remembered (IndexedDB) and, with «load the games
    when GateForge opens», loaded again on start — the browser asks once for permission ("Allow on every
@@ -14,7 +18,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v12.1';
+  const VERSION='v12.2';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -38,7 +42,17 @@ const GFSTART=(()=>{
       loadAll:'Cargar todo ahora', back:'Pantalla de inicio', backHint:'Abre o crea un mapa, o vuelve a la pantalla de inicio.',
       ieName:'Juego del Infinity Engine', subIe:'Áreas, tiles, objetos BAM y mapa del mundo (BG, EET, IWD…)', subLh:'Suelos, edificios y objetos (carpeta Data descomprimida)',
       subP2:'Salas y objetos para montar áreas (carpeta Data)', subTe:'Áreas, árboles, muebles, puertas y agua', subPst:'Áreas a escala BG y criaturas para BG2 EE', subNwn:'Sus áreas convertidas en mapas 2D con la cámara de BG', subNwn2:'Tus renders de edificios y objetos (carpeta NWN2-Renders): variaciones con «,» «.», giros con R', groups:'grupos', models:'modelos',
-      game:'juego', exported:'carpeta exportada', areas:'áreas', files:'archivos' },
+      game:'juego', exported:'carpeta exportada', areas:'áreas', files:'archivos',
+      req:'Obligatoria', reqBadge:'Obligatorio', chipReq:'obligatorio',
+      reqHelp:'GateForge hace áreas para Baldur’s Gate y los juegos del Infinity Engine: sin uno no puedes abrir áreas del juego, ver sus objetos ni comprobar tu mod. Elige su carpeta (EET, recomendado).',
+      opt:'Opcionales', optHelp:'Juegos de los que sacar piezas para tus mapas. Ninguno es necesario: carga solo los que vayas a usar.',
+      paintNote:'Para <b>pintar el terreno</b> necesitas <b>Lionheart</b> (sus texturas) o <b>tus propias texturas</b> en la carpeta <b>Texturas</b> de tu carpeta propia.',
+      mine:'Carpeta propia', mineName:'Mi carpeta', mineSub:'Tus texturas, objetos y música en una carpeta tuya, fuera de GateForge: no se pierde al actualizar.',
+      mineHow:'Elige una carpeta cualquiera de tu equipo y pon dentro estas tres:', mineTex:'para pintar el terreno (PNG, JPG)', mineObj:'imágenes para colocar en el mapa (PNG con transparencia)',
+      mineMus:'la música de la pantalla de inicio (OGG, MP3, WAV), por orden de nombre', mineWhere:'En Archivos salen bajo «★ Mi carpeta»: las texturas en modo Terreno; los objetos, en modo Objetos y Área.',
+      mineEmpty:'Aún no hay nada en Texturas, Objetos ni Música.', makeDirs:'Crear las carpetas', made:'Carpetas creadas: pon tus archivos dentro y pulsa «Cargar»',
+      tex:'texturas', obj:'objetos', mus:'pistas de música', noMus:'sin música del menú',
+      needIeStrong:'<b>Obligatorio:</b> un juego del Infinity Engine (BG, EET…). Cárgalo en', othersOpt:'Los demás son opcionales.' },
     en:{ lang:'Language', eyebrow:'Map editor · Infinity Engine',
       tagline:'Build and edit maps for Infinity Engine games with pieces from Lionheart, Pool of Radiance, The Temple of Elemental Evil, Planescape: Torment and Neverwinter Nights 1 and 2.',
       newMap:'New map', openMap:'Open map…', openArea:'Open a game area…', needIe:'Needs an Infinity Engine game in', deps:'Dependencies',
@@ -60,14 +74,24 @@ const GFSTART=(()=>{
       loadAll:'Load all now', back:'Start screen', backHint:'Open or create a map, or go back to the start screen.',
       ieName:'Infinity Engine game', subIe:'Areas, tiles, BAM objects and the world map (BG, EET, IWD…)', subLh:'Grounds, buildings and objects (unpacked Data folder)',
       subP2:'Rooms and objects to build areas (Data folder)', subTe:'Areas, trees, furniture, doors and water', subPst:'Areas at BG scale and creatures for BG2 EE', subNwn:'Its areas turned into 2D maps with the BG camera', subNwn2:'Your renders of buildings and objects (NWN2-Renders folder): variations with «,» «.», turns with R', groups:'groups', models:'models',
-      game:'game', exported:'exported folder', areas:'areas', files:'files' } };
+      game:'game', exported:'exported folder', areas:'areas', files:'files',
+      req:'Required', reqBadge:'Required', chipReq:'required',
+      reqHelp:'GateForge makes areas for Baldur’s Gate and the Infinity Engine games: without one you can’t open the game’s areas, see its objects or check your mod. Choose its folder (EET, recommended).',
+      opt:'Optional', optHelp:'Games to take pieces from for your maps. None is needed: load only the ones you will use.',
+      paintNote:'To <b>paint the ground</b> you need <b>Lionheart</b> (its textures) or <b>your own textures</b> in the <b>Textures</b> folder of your own folder.',
+      mine:'My own folder', mineName:'My folder', mineSub:'Your textures, objects and music in a folder of yours, outside GateForge: nothing is lost when you update.',
+      mineHow:'Choose any folder on your computer and put these three in it:', mineTex:'to paint the ground (PNG, JPG)', mineObj:'pictures to place on the map (PNG with transparency)',
+      mineMus:'the start screen’s music (OGG, MP3, WAV), in name order', mineWhere:'In Files they are under «★ My folder»: textures in Terrain mode; objects in Objects and Area mode.',
+      mineEmpty:'Nothing in Textures, Objects or Music yet.', makeDirs:'Make the folders', made:'Folders made: put your files in them and press «Load»',
+      tex:'textures', obj:'objects', mus:'music tracks', noMus:'no menu music',
+      needIeStrong:'<b>Required:</b> an Infinity Engine game (BG, EET…). Load it in', othersOpt:'The others are optional.' } };
   const T=()=> TX[en()?'en':'es'];
   const LS={ get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null? d : JSON.parse(v); }catch(_e){ return d; } }, set:(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_e){} } };
   const HAS_FS= typeof window!=='undefined' && typeof window.showDirectoryPicker==='function';
   const SKIP=/^(movies|music|save|mpsave|temp|tempsave|cache2|screenshots|portraits|characters|scripts\.bak|\.git|_diagnosticos)$/i;
 
   /* ---------------------------------------------------------------- the games */
-  const loadedLH=()=>{ if(typeof state==='undefined') return false; for(const v of state.files.values()) if(!v.mcz && !v.p2m && !v.tem && !v.por2 && !v.nwn) return true; return false; };
+  const loadedLH=()=>{ if(typeof state==='undefined') return false; for(const v of state.files.values()) if(!v.mcz && !v.p2m && !v.tem && !v.por2 && !v.nwn && !v.cus) return true; return false; };
   const GAMES=[
     { id:'ie', icon:'assets/start/dep_ie.png', name:()=>T().ieName, short:'Infinity Engine', sub:()=>T().subIe,
       loaded:()=> typeof IERES!=='undefined' && IERES.loaded,
@@ -95,7 +119,16 @@ const GFSTART=(()=>{
     { id:'nwn2', icon:'assets/start/dep_nwn2.png', name:()=>'Neverwinter Nights 2 · renders', short:'NWN2', sub:()=>T().subNwn2,
       loaded:()=> typeof NWN2!=='undefined' && NWN2.ready,
       detail:()=>{ try{ const c=NWN2.counts; return ` · ${c.groups} ${T().groups} · ${c.models} ${T().models}`; }catch(_e){ return ''; } },
-      keep:p=>/\.png$/i.test(p) && !/\/_[^\/]*\//.test(p), load:async files=>{ NWN2.load(files); }, pick:()=>$('nwn2Input').click() } ];
+      keep:p=>/\.png$/i.test(p) && !/\/_[^\/]*\//.test(p), load:async files=>{ NWN2.load(files); }, pick:()=>$('nwn2Input').click() },
+    // my own folder (loader/custom_folder.js): textures, objects, menu music — not a game
+    { id:'cus', custom:true, icon:'assets/start/dep_custom.png', name:()=>T().mineName, get short(){ return T().mineName; }, sub:()=>T().mineSub,
+      loaded:()=> typeof MYDEP!=='undefined' && MYDEP.ready,
+      detail:()=>{ try{ const c=MYDEP.counts; return ` · ${c.tex} ${T().tex} · ${c.obj} ${T().obj} · ${c.mus? c.mus+' '+T().mus : T().noMus}`; }catch(_e){ return ''; } },
+      keep:p=> typeof MYDEP!=='undefined' && MYDEP.keep(p), load:async files=>{ MYDEP.load(files); }, pick:()=>pickMine() } ];
+  const GAMESONLY=()=>GAMES.filter(g=>!g.custom);
+  // without folder access: a folder dialog of the browser
+  function pickMine(){ const i=document.createElement('input'); i.type='file'; i.webkitdirectory=true; i.multiple=true;
+    i.onchange=()=>{ const f=[...i.files].filter(x=>MYDEP.keep(x.webkitRelativePath||x.name)); MYDEP.load(f); draw(); }; i.click(); }
   const G=id=>GAMES.find(g=>g.id===id);
 
   /* ---------------------------------------------------------------- remembered folders (IndexedDB) */
@@ -212,6 +245,7 @@ const GFSTART=(()=>{
     sliders:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
     x:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     search:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+    brush:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9fc8ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M14.5 4.5l5 5L11 18l-5-5z"/><path d="M6 13c-2 0-3 1.5-3 3.2C3 18 2 19 2 19s3.5 1 5.3-.8C8.6 16.9 8 15 8 15"/></svg>',
     warn:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e8b54b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v4.5M12 17.6v.1"/></svg>' };
   const FLAGS={ es:'<svg width="20" height="14" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#c60b1e"/><rect y="5" width="30" height="10" fill="#ffc400"/></svg>',
     en:'<svg width="20" height="14" viewBox="0 0 60 30" aria-hidden="true"><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" stroke="#c8102e" stroke-width="2.5"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#c8102e" stroke-width="6"/></svg>' };
@@ -231,8 +265,8 @@ const GFSTART=(()=>{
   }
   function draw(){
     if(!S.el) return; const t=T(), ui=S.el.querySelector('.gfs-ui');
-    const L=en()?'en':'es', n=GAMES.filter(g=>statusOf(g)==='ok').length, ieOk=G('ie').loaded();
-    const chip=g=>{ const s=statusOf(g); return `<button class="gfs-chip${s==='ok'?' ok':''}" data-a="deps" title="${esc(g.name())} · ${esc(stText(g,s))}"><img src="${g.icon}" alt="">${esc(g.short)}<span class="gfs-dot ${s}"></span></button>`; };
+    const L=en()?'en':'es', n=GAMESONLY().filter(g=>statusOf(g)==='ok').length, ieOk=G('ie').loaded();
+    const chip=g=>{ const s=statusOf(g), req=g.id==='ie'; return `<button class="gfs-chip${s==='ok'?' ok':''}${req?' req':''}${g.custom?' mine':''}" data-a="deps" title="${esc(g.name())}${req? ' · '+esc(t.chipReq) : ''} · ${esc(stText(g,s))}"><img src="${g.icon}" alt="">${esc(g.short)}${req? `<span class="gfs-reqmark" aria-label="${esc(t.chipReq)}">${esc(t.chipReq)}</span>` : ''}<span class="gfs-dot ${s}"></span></button>`; };
     ui.innerHTML=`
       <header class="gfs-head"><span class="gfs-lang-l">${t.lang}</span>
         <button class="gfs-lang" data-a="lang" data-l="es" aria-pressed="${L==='es'}">${FLAGS.es}Español</button>
@@ -246,10 +280,10 @@ const GFSTART=(()=>{
           <button class="gfs-new" data-a="new">${ICON.plus}${t.newMap}</button>
           <button class="gfs-sec" data-a="open">${ICON.folder}${t.openMap}</button>
           <button class="gfs-sec" data-a="area">${ICON.map}${t.openArea}</button>
-          ${ieOk? '' : `<div class="gfs-need">${t.needIe} <button data-a="deps">${t.deps}</button>.</div>`}
+          ${ieOk? '' : `<div class="gfs-need req">${ICON.warn}<span>${t.needIeStrong} <button data-a="deps">${t.deps}</button>. ${t.othersOpt}</span></div>`}
         </div><div id="gfsExtra"></div></div></main>
       <footer class="gfs-foot">
-        <div><div class="gfs-games-h"><b>${t.games}</b><span>${t.loaded(n,GAMES.length)} · ${t.dest}: <span style="color:${S.target==='eet'?'#d6d0c3':'#ecc877'}">${SHORT[S.target]||'EET'}</span></span></div>
+        <div><div class="gfs-games-h"><b>${t.games}</b><span>${t.loaded(n,GAMESONLY().length)} · ${t.dest}: <span style="color:${S.target==='eet'?'#d6d0c3':'#ecc877'}">${SHORT[S.target]||'EET'}</span></span></div>
           <div class="gfs-chips">${GAMES.map(chip).join('')}<button class="gfs-depsbtn" data-a="deps">${ICON.sliders}${t.deps}</button></div></div>
         <div class="gfs-right"><div class="n">${t.footNote}</div><div class="v">${t.version}</div></div>
       </footer>
@@ -272,10 +306,19 @@ const GFSTART=(()=>{
     const card=g=>{ const s=statusOf(g), has=!!S.handles[g.id];
       const act= s==='ok'? `<button data-a="choose" data-g="${g.id}">${t.change}</button>` : s==='perm'? `<button class="pri" data-a="permit" data-g="${g.id}">${t.permit}</button>`
         : s==='saved'? `<button class="pri" data-a="permit" data-g="${g.id}">${t.load}</button>` : s==='loading'? '' : `<button class="pri" data-a="choose" data-g="${g.id}">${t.choose}</button>`;
-      return `<div class="gfs-card" data-card="${g.id}"><img src="${g.icon}" alt=""><div class="b"><div class="nm">${esc(g.name())}</div><div class="sub">${esc(g.sub())}</div>
+      const badge= g.id==='ie' ? `<span class="gfs-badge">${t.reqBadge}</span>` : '';
+      // my folder: what to put in it, and the folders made for you when it is empty
+      const mine= !g.custom ? '' : `<div class="gfs-mine"><div class="h">${t.mineHow}</div>
+          <div class="row"><span class="d">📁 ${en()?'Textures':'Texturas'}</span><span>${t.mineTex}</span></div>
+          <div class="row"><span class="d">📁 ${en()?'Objects':'Objetos'}</span><span>${t.mineObj}</span></div>
+          <div class="row"><span class="d">📁 ${en()?'Music':'Música'}</span><span>${t.mineMus}</span></div>
+          <div class="w">${t.mineWhere}</div>
+          ${s==='ok' && typeof MYDEP!=='undefined' && !MYDEP.counts.tex && !MYDEP.counts.obj && !MYDEP.counts.mus ? `<div class="empty">${t.mineEmpty}</div>` : ''}
+          ${HAS_FS && has && s==='ok' && typeof MYDEP!=='undefined' && (!MYDEP.counts.tex || !MYDEP.counts.obj || !MYDEP.counts.mus) ? `<button class="gfs-btn2" data-a="makeDirs">📁 ${t.makeDirs}</button>` : ''}</div>`;
+      return `<div class="gfs-card${g.id==='ie'?' req':''}${g.custom?' mine':''}" data-card="${g.id}"><img src="${g.icon}" alt=""><div class="b"><div class="nm">${esc(g.name())}${badge}</div><div class="sub">${esc(g.sub())}</div>
         <div class="st ${s}"><span class="gfs-dot ${s}"></span>${esc(stText(g,s))}</div>
         ${S.path[g.id]? `<div class="path" title="${esc(S.path[g.id])}">${esc(S.path[g.id])}</div>` : ''}
-        <div class="acts">${act}${has && s!=='loading'? `<button class="rm" data-a="remove" data-g="${g.id}">${t.remove}</button>` : ''}</div></div></div>`; };
+        <div class="acts">${act}${has && s!=='loading'? `<button class="rm" data-a="remove" data-g="${g.id}">${t.remove}</button>` : ''}</div>${mine}</div></div>`; };
     return `<button class="gfs-veil" data-a="close" aria-label="${t.close}"></button>
       <aside class="gfs-deps" role="dialog" aria-label="${t.deps}">
         <div class="gfs-deps-h"><h2>${t.deps}</h2><button class="gfs-x" data-a="close" aria-label="${t.close}">${ICON.x}</button></div>
@@ -286,10 +329,16 @@ const GFSTART=(()=>{
         <section class="gfs-scan"><div class="gfs-lab">${t.scanTitle}</div><div class="gfs-help">${HAS_FS? t.scanText : t.noApi}</div>
           ${HAS_FS? `<button class="gfs-btn" data-a="scan" ${S.scanning?'disabled':''}>${ICON.search}${S.scanning? t.scanning : t.scanBtn}</button>` : ''}
           ${F? `<div class="gfs-found"><div class="w">${t.foundIn} <span>${esc(S.scan.root)}</span></div>
-            ${GAMES.map(g=> F[g.id] ? `<div class="f"><i>✓</i>${esc(g.name())} <span>· ${esc(F[g.id].label)}</span></div>` : `<div class="f no"><i>–</i>${esc(g.name())} — ${t.notThere}</div>`).join('')}
+            ${GAMESONLY().map(g=> F[g.id] ? `<div class="f"><i>✓</i>${esc(g.name())} <span>· ${esc(F[g.id].label)}</span></div>` : `<div class="f no"><i>–</i>${esc(g.name())} — ${t.notThere}</div>`).join('')}
             ${Object.keys(F).length? `<button class="gfs-btn2" data-a="useFound">${t.useFound}</button>` : ''}</div>` : ''}
         </section>
-        <div class="gfs-cards">${GAMES.map(card).join('')}</div>
+        <div class="gfs-secth req">${t.req}</div><div class="gfs-help">${t.reqHelp}</div>
+        <div class="gfs-cards">${card(G('ie'))}</div>
+        <div class="gfs-secth">${t.opt}</div><div class="gfs-help">${t.optHelp}</div>
+        <div class="gfs-note paint" role="note">${ICON.brush}<div>${t.paintNote}</div></div>
+        <div class="gfs-cards">${GAMESONLY().filter(g=>g.id!=='ie').map(card).join('')}</div>
+        <div class="gfs-secth mine">${t.mine}</div>
+        <div class="gfs-cards">${card(G('cus'))}</div>
         ${HAS_FS? `<div class="gfs-auto"><div class="gfs-lab">${t.auto}</div>
           <div class="gfs-opts" role="radiogroup">${[['need',t.autoNeed],['all',t.autoAll],['off',t.autoOff]].map(([k,l])=>`<button class="gfs-opt" data-a="load" data-k="${k}" role="radio" aria-checked="${S.load===k}"><i></i>${l}</button>`).join('')}</div>
           <div class="gfs-help">${t.autoHelp}</div><button class="gfs-btn2" data-a="loadAll">${t.loadAll}</button></div>` : ''}
@@ -312,6 +361,7 @@ const GFSTART=(()=>{
     if(a==='scan') return void scan();
     if(a==='useFound') return void useFound();
     if(a==='loadAll') return void loadAll();
+    if(a==='makeDirs') return void (async()=>{ const h=S.handles.cus; if(!h) return; if(await MYDEP.makeDirs(h)){ toast('📁 '+T().made); await loadHandle('cus',h); } })();
     if(a==='load'){ S.load=b.dataset.k; LS.set('gf.deps.load',S.load); draw(); return; }
   }
   function onChange(e){ if(e.target.id==='gfsTarget'){ S.target=e.target.value; LS.set('gf.target',S.target); draw(); } }
@@ -343,11 +393,19 @@ const GFSTART=(()=>{
     if(typeof indexedDB!=='undefined') for(const g of GAMES){
       const r=await getH(g.id); if(!r || !r.h) continue;
       S.handles[g.id]=r.h; S.path[g.id]=r.path||r.h.name; S.status[g.id]='perm';
-      if(await permitted(r.h,false)){ S.status[g.id]='saved'; if(S.load==='all') queue.push([g.id, r.h]); }
+      if(await permitted(r.h,false)){ S.status[g.id]='saved'; if(S.load==='all' || g.custom) queue.push([g.id, r.h]); }
+      else if(g.custom) askMine(r.h);
     }
     draw();
     // one game after another (all five at once fought for the page), once the start screen has shown
-    if(queue.length){ await new Promise(r=>setTimeout(r,700)); for(const [id,h] of queue){ if(!G(id).loaded()) await loadHandle(id,h); } }
+    queue.sort((a,b)=>(b[0]==='cus')-(a[0]==='cus'));
+    if(queue.length){ await new Promise(r=>setTimeout(r, queue[0][0]==='cus'? 0 : 700)); for(const [id,h] of queue){ if(!G(id).loaded()) await loadHandle(id,h); } }
+  }
+  // my folder remembered but the browser wants a click to read it again: on the first click or key, ask once
+  function askMine(h){
+    const go=()=>{ removeEventListener('pointerdown',go,true); removeEventListener('keydown',go,true);
+      permitted(h,true).then(ok=>{ if(ok && !G('cus').loaded()) loadHandle('cus',h); }); };
+    addEventListener('pointerdown',go,true); addEventListener('keydown',go,true);
   }
   function start(){
     const skip= /[?&]nostart\b/.test(location.search) || LS.get('gf.nostart',false);
@@ -355,15 +413,17 @@ const GFSTART=(()=>{
     draw(); init();
     if(typeof MENUMUSIC!=='undefined') MENUMUSIC.sync();
   }
-  function lang(){ draw(); backText(); }
+  function lang(){ draw(); backText(); if(typeof MYDEP!=='undefined') MYDEP.relabel(); }
 
   /* ---------------------------------------------------------------- the games a map uses */
   function needs(m){
     const n=new Set(), src=m && m.source || {};
     for(const o of (m&&m.objects)||[]){ const p=String(o.path||'');
       if(p.startsWith('NWN2\\')) n.add('nwn2'); else if(p.startsWith('PoR2\\')) n.add('p2'); else if(p.includes('🏛 ToEE')) n.add('te');
+      else if(p.startsWith('Custom\\')) n.add('cus');
       else if(/^(Cache|Data)\\/i.test(p) || (typeof isMdlKey==='function' && isMdlKey(p))) n.add('lh'); }
     for(const L of (m&&m.terrainLayers)||[]){
+      if(L.texKey && String(L.texKey).startsWith('Custom\\')) n.add('cus');
       if(L.kind==='lhground') n.add('lh'); else if(L.kind==='ietiles') n.add(L.src==='pst'? 'pst' : 'ie');
       else if(L.kind==='toeeground') n.add('te'); else if(L.kind==='nwnground') n.add('nwn'); }
     if(src.ie) n.add('ie'); if(src.pst) n.add('pst');
