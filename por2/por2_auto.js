@@ -156,8 +156,9 @@ const POR2AUTO=(()=>{
   // is cut again where the foot of a wall bends (a corner), so every polygon's baseline follows its foot.
   // The foot of a pixel is where the thing it shows meets the floor (straight below it in the world):
   // over a doorway the lintel's foot is the floor line of the wall, not the lintel's lower edge.
-  function wallPolys(occ,STRIP){
-    STRIP=STRIP||32; const {G,F,gw,gh,CELL}=occ, out=[], TOL=3.5, MINW=6;
+  // opt.fit: the baseline is the line that best follows the foot (for ragged feet: trees, rocks); opt.minCells: smaller ones are left out
+  function wallPolys(occ,STRIP,opt){
+    STRIP=STRIP||32; opt=opt||{}; const {G,F,gw,gh,CELL}=occ, out=[], TOL=opt.tol||3.5, MINW=6, MINC=opt.minCells||6;
     const todo=[]; for(let s0=0;s0<gw;s0+=STRIP) todo.push([s0,Math.min(gw,s0+STRIP)]);
     while(todo.length){
       const [s0,s1]=todo.pop(), w=s1-s0, lab=new Int32Array(w*gh).fill(-1), comps=[];
@@ -175,11 +176,18 @@ const POR2AUTO=(()=>{
         const xa=xs[0], xb=xs[xs.length-1], ya=sm(xa), yb=sm(xb);
         for(const x of xs){ const d=Math.abs(sm(x)-(ya+(yb-ya)*(x-xa)/Math.max(1,xb-xa))); if(d>worst && x-xa>=MINW && xb-x>=MINW){ worst=d; cut=x; } } }
       if(cut>0){ todo.push([s0,s0+cut],[s0+cut,s1]); continue; }
-      for(const C0 of comps){ if(C0.cells.length<6) continue;
+      for(const C0 of comps){ if(C0.cells.length<MINC) continue;
         const sub=new Uint8Array(w*gh); for(const k of C0.cells) sub[k]=1;
         const xs=[]; for(let x=0;x<w;x++) if(C0.bot[x]>=0) xs.push(x);
         const xa=xs[0], xb=xs[xs.length-1];
-        const base=[(s0+xa)*CELL,Math.round(C0.bot[xa]*CELL),(s0+xb+1)*CELL,Math.round(C0.bot[xb]*CELL)];
+        let ba=C0.bot[xa], bb=C0.bot[xb];
+        if(opt.fit){ // a robust line: the middle foot, and the slope between the feet of its left and right thirds (not steeper than a stair)
+          const med=a=>{ const v=a.slice().sort((p,q)=>p-q); return v[v.length>>1]; }, ym=med(xs.map(x=>C0.bot[x]));
+          if(xs.length<16){ ba=bb=ym; }
+          else { const k=Math.floor(xs.length/3), Lx=xs.slice(0,k), Rx=xs.slice(-k), xm=med(xs);
+            const sl=Math.max(-0.6,Math.min(0.6,(med(Rx.map(x=>C0.bot[x]))-med(Lx.map(x=>C0.bot[x])))/Math.max(1,med(Rx)-med(Lx))));
+            ba=ym+sl*(xa-xm); bb=ym+sl*(xb+1-xm); } }
+        const base=[(s0+xa)*CELL,Math.round(ba*CELL),(s0+xb+1)*CELL,Math.round(bb*CELL)];
         for(const loop of contours(sub,w,gh)){
           let ar=0; for(let i=0,j=loop.length-2;i<loop.length;j=i,i+=2) ar+=loop[j]*loop[i+1]-loop[i]*loop[j+1];
           if(Math.abs(ar)/2<6) continue;

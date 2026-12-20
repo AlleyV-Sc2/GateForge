@@ -59,14 +59,20 @@ const POR2F=(()=>{
     for(let i=0;i<p.length;i+=4){ const r=p[i]; p[i]=p[i+2]; p[i+2]=r; }       // the JPEGs keep blue where red goes
     x.putImageData(im,0,0); cv._por2=true; return cv;
   }
-  // collision: {name, box:[x0,y0,z0,x1,y1,z1], cols, rows, tris: Float32Array (13 per triangle)}
+  // collision: {name, box:[x0,y0,z0,x1,y1,z1], cols, rows, ver, tris: Float32Array (13 per triangle), layer: Uint8Array}
+  // A whole map's collision (version 2 or 3) keeps one triangle list per floor level in each bucket:
+  // the ground and an upper level (a castle wall walk, a raised platform…). Rooms have one list.
   function wmc(d){
     const V=dv(d), f=o=>V.getFloat32(o,true), name=str(d,4,0x80);
     const xs=[],ys=[],zs=[]; for(let i=0;i<8;i++){ xs.push(f(0x84+i*12)); ys.push(f(0x88+i*12)); zs.push(f(0x8c+i*12)); }
-    const cols=u32(d,0x22c), rows=u32(d,0x230), seen=new Set(), T=[];
-    for(let c=0;c<cols*rows;c++){ const n=u32(d,0x238+c*8), o=u32(d,0x23c+c*8);
-      for(let k=0;k<n;k++){ const a=o+k*52; if(seen.has(a) || a+52>d.length) continue; seen.add(a); for(let j=0;j<13;j++) T.push(f(a+j*4)); } }
-    return { name, box:[Math.min(...xs),Math.min(...ys),Math.min(...zs),Math.max(...xs),Math.max(...ys),Math.max(...zs)], cols, rows, tris:new Float32Array(T) };
+    const cols=u32(d,0x22c), rows=u32(d,0x230), v0=u32(d,0x234), ver= v0>=1 && v0<=4 ? v0 : 1, seen=new Set(), T=[], Ly=[];
+    // a big triangle is stored again in every bucket it crosses: keep one
+    const same=new Set();
+    for(let c=0;c<cols*rows;c++) for(let L=0;L<ver;L++){ const b=0x238+(c*ver+L)*8; if(b+8>d.length) break; const n=u32(d,b), o=u32(d,b+4);
+      for(let k=0;k<n;k++){ const a=o+k*52; if(seen.has(a) || a+52>d.length) continue; seen.add(a);
+        let key=L+':'; for(let j=0;j<9;j++) key+=f(a+j*4).toFixed(1)+','; if(same.has(key)) continue; same.add(key);
+        for(let j=0;j<13;j++) T.push(f(a+j*4)); Ly.push(L); } }
+    return { name, box:[Math.min(...xs),Math.min(...ys),Math.min(...zs),Math.max(...xs),Math.max(...ys),Math.max(...zs)], cols, rows, ver, tris:new Float32Array(T), layer:new Uint8Array(Ly) };
   }
   // layout of a game map: {cols, rows, names[], cells Int32Array (index into names or −1)}
   function wmd(d){

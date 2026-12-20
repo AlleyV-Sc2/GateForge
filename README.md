@@ -48,6 +48,7 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Area settings: name (6 chars), type flags, rain/snow/lightning, day/night music, optional **night version** (N files).
 - Export: ZIP with `ARE V1.0`, `WED V1.3`, `TIS V1` (256 colours per tile), `MOS V1` minimap, `SR`/`HT`/`LM` BMPs (+ `N.TIS`, `N.WED`, `N.MOS`, `LN.BMP`), reference PNGs, a WeiDU `.tp2` and instructions. Layouts follow IESDP and real BG2 EE files; every file is checked by independent parsers.
 - **BG scale**: new maps are exported at a scale (10–150 %) because Lionheart is drawn bigger than BG; a BG reference character (default: a 27×63 BG1 template) is drawn at its exported size and can be dragged next to Lionheart characters or doors to set the scale by eye. Picture (halving-step reduction), walls + baselines, exits, entrances and the SR/HT/LM grids all follow; the on-screen grid shows the real BG 16×12 cells.
+- **Every Pool of Radiance map (v12)**: besides the dungeon rooms, the maps the game draws as one picture (the outdoors of Myth Drannor with its nine game maps, the castle caves, the tower, the interiors, the House by the Speculum Grounds, the shrine, the cave, the tutorial) open from 🏰 Part of a game map, and ⚙️ Automatic makes their search map (grass / stone outdoors) and walls from the game's own collision (one mesh per map, several floor levels).
 - **Heavy maps (v11.2)**: big pictures are drawn from smaller copies that match the zoom (full size at 100 % and in exports) and pictures off screen are skipped, so a town of NWN2 buildings moves smoothly; Dependencias can load only the games the opened map uses (default), all of them on start, or none.
 - **Recolour a creature (v11)**: pick a BG1/BG2/IWD animation (or a creature by name), tint its colour groups (or choose the CRE colours of a recolourable one), keep variations and export them as new animations: WeiDU mod with a free slot or override, as a new palette (new_palette BMP) or new BAMs.
 - **Neverwinter Nights: EE → 2D maps (v10)**: the game folder as a dependency (read where it is); 👁 pick a module and an area, and it is drawn in 3D from the game's files with the BG camera (orthographic, 48.6°, 40 px/m, sun from the upper left, shadows) into a new map's ground or a PNG; search map, light map, walls, exits, entrances and map notes come from its walk meshes and transitions (v10.1).
@@ -149,6 +150,7 @@ ie/               ie_formats.js (KEY/BIF/TLK/ARE/WED/TIS/PVRZ/MOS/BMP readers) �
                   map editor) · bpbgt_lib.js (BP-BGT-Worldmap's WeiDU functions)
 por2/             Pool of Radiance: por2_formats.js (MCZ/WMC/WMD/INK/Rand readers) ·
                   por2_auto.js (walkable map, search map, wall polygons, seams) ·
+                  por2_world.js (the maps drawn as one picture: world camera, collision levels, search map, walls) ·
                   por2_objects.js (NAT models, INK textures, CNB/NAB animations,
                   LMM/MRK objects, renderer) · por2.js (folder, rooms on the grid,
                   objects and doors, dialog, Automatic)

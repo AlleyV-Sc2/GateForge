@@ -21,7 +21,21 @@ const POR2=(()=>{
     {p:'elv1', es:'Elfos · nivel 1', en:'Elves · level 1'}, {p:'elv2', es:'Elfos · nivel 2', en:'Elves · level 2'},
     {p:'elv3', es:'Elfos · nivel 3', en:'Elves · level 3'}, {p:'elv4', es:'Elfos · nivel 4', en:'Elves · level 4'},
     {p:'cstl', es:'Castillo', en:'Castle'}, {p:'kche', es:'Escondite', en:'Hideout'}, {p:'lztn', es:'Túneles de los lagartos', en:'Lizard tunnels'},
-    {p:'trap', es:'Trampas', en:'Traps'}, {p:'tmbl', es:'Derrumbe', en:'Tumble'}, {p:'drbr', es:'Túmulo', en:'Barrow'} ];
+    {p:'trap', es:'Trampas', en:'Traps'}, {p:'tmbl', es:'Derrumbe', en:'Tumble'}, {p:'drbr', es:'Túmulo', en:'Barrow'},
+    {p:'tut1', es:'Tutorial · sala 1', en:'Tutorial · room 1'}, {p:'tut2', es:'Tutorial · sala 2', en:'Tutorial · room 2'} ];
+  /* the maps drawn as one picture (por2/por2_world.js): the surface of Myth Drannor and the places under or in it.
+     Their pieces go in folders by map; names from the game's own texts where they are sure. */
+  const GMAPS={
+    surface:{es:'Myth Drannor · exterior', en:'Myth Drannor · outdoors'},
+    cc1:{es:'Cuevas del castillo · 1', en:'Castle caves · 1'}, cc2:{es:'Cuevas del castillo · 2', en:'Castle caves · 2'}, cc3:{es:'Cuevas del castillo · 3', en:'Castle caves · 3'},
+    h_twr1:{es:'Torre · planta 1', en:'Tower · floor 1'}, h_twr2:{es:'Torre · planta 2', en:'Tower · floor 2'}, h_twr3:{es:'Torre · planta 3', en:'Tower · floor 3'},
+    hgint1:{es:'Interior (hgint1)', en:'Interior (hgint1)'}, hgint2:{es:'Interior (hgint2)', en:'Interior (hgint2)'},
+    how:{es:'Junto a Speculum Grounds (how)', en:'By the Speculum Grounds (how)'}, nr_shrine:{es:'Santuario (nr_shrine)', en:'Shrine (nr_shrine)'},
+    pcav:{es:'Cueva (pcav)', en:'Cave (pcav)'}, tut:{es:'Tutorial · exterior', en:'Tutorial · outside'} };
+  // the game maps of the surface: the part of it each one is (names from the game's own texts)
+  const ZONES={castle:'Castle Cormanthor', cp:'Windrider Glade', spec:'Speculum Grounds', swruins:'Nightingale Court', marshes:'Sullymarsh'};
+  const home=new Map();                     // piece of a one-picture map → {W (world), R (layout rows), cols, c, r}
+  let nGp=0;                                // how many of those pieces are in the user's folder
   const famOf=n=>FAMS.find(f=>n.startsWith(f.p))||null;
   const files=new Map();                    // lower-case file name → File
   const keyOf=new Map();                    // piece name → key in state.files
@@ -30,6 +44,7 @@ const POR2=(()=>{
   const keyFor=n=>'PoR2\\'+n+'.mcz';
   const isKey=k=>{ const i=state.files.get(k); return !!(i && i.mcz); };
   const isPiece=o=>!!(o && isKey(o.path));
+  const isG=n=>home.has(n) && !(famOf(n) && files.has(n+'.wmc'));       // a piece of a map drawn as one picture
   const nameOf=k=>{ const i=state.files.get(k); return i && i.por2 || null; };
   const bytes=async name=>{ const f=files.get(name); return f? new Uint8Array(await f.arrayBuffer()) : null; };
 
@@ -39,12 +54,20 @@ const POR2=(()=>{
     files.clear(); keyOf.clear(); for(const k of Object.keys(C)) C[k].clear(); objReset();
     for(const [k,v] of [...state.files]) if(v.mcz || v.p2m){ state.files.delete(k); state.imgCache.delete(k); }
     for(const f of L){ const n=f.name.toLowerCase(); if(/\.(mcz|wmc|wmd|ink|cnk|txt|nfo|nat|lmm|mrk|cnb)$/.test(n)) files.set(n,f); }
-    let n=0;
-    for(const [fn,f] of files){ const m=fn.match(/^(.+)\.mcz$/); if(!m) continue; const name=m[1], F=famOf(name);
-      if(!F || !files.has(name+'.wmc')) continue;                    // only pieces that join: same camera + their own collision
-      const key=keyFor(name), lab=state.lang==='en'? F.en : F.es;
-      state.files.set(key,{file:f, kind:'obj', name, rel:key, mcz:true, por2:name, treePath:'PoR2\\Pool of Radiance\\'+lab+'\\'+name+'.mcz'});
-      keyOf.set(name,key); n++; }
+    let n=0, nG=0; home.clear();
+    for(const W of Object.values(POR2W.WORLDS)){ const f=files.get(W.layout+'.wmd'); if(!f || !W.wmc.some(x=>files.has(x+'.wmc'))) continue;
+      try{ const L=POR2F.wmd(new Uint8Array(await f.arrayBuffer())); C.wmd.set(W.layout,L);
+        for(let r=0;r<L.rows;r++) for(let c=0;c<L.cols;c++){ const nm=L.at(c,r); if(nm && !home.has(nm)) home.set(nm,{W, R:L.rows, cols:L.cols, c, r}); } }catch(_e){} }
+    for(const [fn,f] of files){ const m=fn.match(/^(.+)\.mcz$/); if(!m) continue; const name=m[1], F=famOf(name), key=keyFor(name);
+      if(F && files.has(name+'.wmc')){                                 // rooms that join: same camera + their own collision
+        const lab=state.lang==='en'? F.en : F.es;
+        state.files.set(key,{file:f, kind:'obj', name, rel:key, mcz:true, por2:name, treePath:'PoR2\\Pool of Radiance\\'+lab+'\\'+name+'.mcz'});
+        keyOf.set(name,key); n++; continue; }
+      const h=home.get(name); if(!h) continue;                         // a piece of a map drawn as one picture
+      const g=GMAPS[h.W.id]||{es:h.W.id,en:h.W.id}, lab=T('Mapas del juego','Game maps')+'\\'+(state.lang==='en'? g.en : g.es);
+      state.files.set(key,{file:f, kind:'obj', name, rel:key, mcz:true, por2:name, p2g:true, treePath:'PoR2\\Pool of Radiance\\'+lab+'\\'+name+'.mcz'});
+      keyOf.set(name,key); nG++; }
+    n+=nG; nGp=nG;
     if(!n){ toast(T('⚠ No encuentro salas de Pool of Radiance: elige la carpeta Data del juego (la que tiene MCZ y WMC dentro)','⚠ No Pool of Radiance rooms found: pick the game\'s Data folder (the one with MCZ and WMC inside)'),true); return; }
     ready=true;
     // the objects of the game, one by one (dragged onto the map like any other object)
@@ -54,11 +77,17 @@ const POR2=(()=>{
     OBJ.nModels=nM;
     try{ const t=files.get('unit.nfo'); nfo= t? POR2F.unitNfo(await t.text()) : null; }catch(_e){ nfo=null; }
     buildTree(); renderTree($('search')?$('search').value:''); const em=$('empty'); if(em) em.style.display='none';
-    toast(T(`Pool of Radiance: ${n} salas y ${nM} objetos listos · Archivos → Pool of Radiance`,`Pool of Radiance: ${n} rooms and ${nM} objects ready · Files → Pool of Radiance`));
+    toast(T(`Pool of Radiance: ${n-nG} salas, ${nG} piezas de mapas del juego (exterior de Myth Drannor, cuevas, torres…) y ${nM} objetos · Archivos → Pool of Radiance`,`Pool of Radiance: ${n-nG} rooms, ${nG} pieces of game maps (Myth Drannor outdoors, caves, towers…) and ${nM} objects · Files → Pool of Radiance`));
     markDirty(); renderMinimap();
     if($('mdlToolModal') && $('mdlToolModal').classList.contains('show') && $('p2Body')) dialog();
   }
   /* ---------- pieces: picture, depth, collision */
+  async function colorsOf(n){
+    if(!C.col) C.col=new Map(); if(C.col.has(n)) return C.col.get(n);
+    try{ const key=keyOf.get(n); let cv=state.imgCache.get(key); if(!cv){ cv=await decode(key); if(cv) state.imgCache.set(key,cv); } if(!cv) return null;
+      const s=document.createElement('canvas'); s.width=PW>>3; s.height=PH>>3; const x=s.getContext('2d',{willReadFrequently:true}); x.drawImage(cv,0,0,s.width,s.height);
+      const d=x.getImageData(0,0,s.width,s.height).data; C.col.set(n,d); return d; }catch(_e){ return null; }
+  }
   async function decode(key){ const n=nameOf(key); const b=n&&await bytes(n+'.mcz'); return b? POR2F.mczCanvas(b) : null; }
   async function depthOf(n){ if(!C.depth.has(n)) C.depth.set(n,(async()=>{ const b=await bytes(n+'.mcz'); return b? POR2F.mczDepth(b) : null; })()); return C.depth.get(n); }
   async function wmcOf(n){ if(!C.wmc.has(n)) C.wmc.set(n,(async()=>{ const b=await bytes(n+'.wmc'); return b? POR2F.wmc(b) : null; })()); return C.wmc.get(n); }
@@ -84,6 +113,7 @@ const POR2=(()=>{
   }
   /* ---------- seams: drawn over the map in Objects mode */
   function seamOf(a,b,dir){
+    if(isG(a) || isG(b)) return null;                                 // the pieces of a game map are not joined by hand
     const k=a+'|'+b+'|'+dir; if(C.seam.has(k)) return C.seam.get(k);
     C.seam.set(k,null);
     Promise.all([edgesOf(a),edgesOf(b)]).then(([ea,eb])=>{ C.seam.set(k, ea&&eb? POR2AUTO.seamInfo(ea,eb,dir) : {level:'none'}); markDirty(); }).catch(()=>C.seam.set(k,{level:'none'}));
@@ -111,7 +141,7 @@ const POR2=(()=>{
   /* ---------- new maps */
   function fitCam(){ const m=state.map, W=cv.clientWidth||1200, H=cv.clientHeight||800, z=Math.min(1,0.92*Math.min(W/mapPxW(m),H/mapPxH(m)));
     cam.zoom=Math.max(0.05,z); cam.x=mapPxW(m)/2-W/cam.zoom/2; cam.y=mapPxH(m)/2-H/cam.zoom/2; }
-  function makeMap(cols,rows,cells,title){
+  function makeMap(cols,rows,cells,title,kind){
     const m=newMap(cols*TPW, rows*TPH); m.source={kind:'por2', name:title}; m.bgColor='#000000';
     state.map=m; state.undo.length=0; state.redo.length=0; deselect();
     if(typeof AREA!=='undefined') AREA.load(m,null);
@@ -121,6 +151,8 @@ const POR2=(()=>{
       m.objects.push({id:m.nextId++, path:key, x:q.c*PW, y:q.r*PH, w:PW, h:PH, visible:true, groupId:null, sortY:-1e9}); }
     if(typeof AREA!=='undefined'){ const a=AREA.A();
       Object.assign(a.flags,{outdoor:false,daynight:false,weather:false,city:false,forest:false,dungeon:true,night:false});
+      if(kind==='outdoor') Object.assign(a.flags,{outdoor:true,dungeon:false,weather:true});            // the surface of Myth Drannor
+      else if(kind==='indoor') a.flags.dungeon=false;                                                  // towers, halls
       a.rain=0; a.snow=0; a.lightning=0; a.srDefault=0; a.scale=0.7;
       a.modName=String(title||'PoR2').replace(/[^A-Za-z0-9_]+/g,'_').slice(0,24)||'PoR2'; AREA.A(); }
     compositeTerrain(); renderTerrList(); renderTerrProps();
@@ -150,12 +182,16 @@ const POR2=(()=>{
     for(const [fn,f] of files){ const m=fn.match(/^(.+)\.wmd$/); if(!m) continue;
       if(!C.wmd.has(m[1])) C.wmd.set(m[1], POR2F.wmd(new Uint8Array(await f.arrayBuffer())));
       const L=C.wmd.get(m[1]); let n=0; for(let i=0;i<L.cells.length;i++){ const k=L.cells[i]; if(k>=0 && keyOf.has(L.names[k])) n++; }
-      if(n) out.push({name:m[1], cols:L.cols, rows:L.rows, n, L}); }
-    return out.sort((a,b)=>a.name.localeCompare(b.name));
+      if(!n) continue;
+      const W=POR2W.worldOfLevel(m[1]), lab= ZONES[m[1]] || (W && GMAPS[W.id] && W.id!=='surface' ? (state.lang==='en'? GMAPS[W.id].en : GMAPS[W.id].es) : '');
+      let zone=null; if(W && files.has(m[1]+'.wmc')){ try{ const w=await wmcOf(m[1]); zone=w && POR2W.zoneCells(W,L.rows,L.cols,w); }catch(_e){} }
+      out.push({name:m[1], cols:L.cols, rows:L.rows, n, L, W, label:lab, zone}); }
+    // the game maps of rooms first (as before), then the ones drawn as one picture
+    return out.sort((a,b)=>(!!a.W-!!b.W) || a.name.localeCompare(b.name));
   }
   function importLevel(lv,c0,r0,c1,r1){
     const cells=[]; for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++){ const n=lv.L.at(c,r); if(n) cells.push({c:c-c0,r:r-r0,name:n}); }
-    return makeMap(c1-c0+1,r1-r0+1,cells,`${lv.name}_${c0}_${r0}`);
+    return makeMap(c1-c0+1,r1-r0+1,cells,`${lv.name}_${c0}_${r0}`, lv.W? lv.W.kind : null);
   }
   /* ---------- small pictures (INK) for the level preview */
   function inkCanvas(n){
@@ -266,7 +302,7 @@ const POR2=(()=>{
   function catalog(){
     if(OBJ.catP) return OBJ.catP;
     OBJ.catP=(async()=>{ const cat=new Map(), names=[...files.keys()].filter(n=>/\.wmd$/.test(n)).sort();
-      for(const fn of names){ const base=fn.slice(0,-4), lm=files.get(base+'.lmm'); if(!lm) continue;
+      for(const fn of names){ const base=fn.slice(0,-4), lm=files.get(base+'.lmm'); if(!lm || POR2W.worldOfLevel(base)) continue;
         if(!C.wmd.has(base)) C.wmd.set(base, POR2F.wmd(new Uint8Array(await files.get(fn).arrayBuffer())));
         const bp=POR2OBJ.byPiece(C.wmd.get(base), POR2OBJ.records(new Uint8Array(await lm.arrayBuffer())));
         for(const [n,list] of bp) if(!cat.has(n)) cat.set(n,list); }
@@ -427,7 +463,7 @@ const POR2=(()=>{
   const label=o=>{ const P=parsePath(o&&o.path); return P? `${P.name} · ${T('giro','turn')} ${P.rot}°`+(P.z!==FLOOR_Z? ` · ${T('altura','height')} ${P.z-FLOOR_Z}` : '') : null; };
   /* ---------- ⚙️ automatic: search map + wall polygons */
   async function auto(){
-    const m=state.map, P=pieces(m);
+    const m=state.map; let P=pieces(m);
     if(!P.length){
       const gone=m.objects.some(o=>/^PoR2\\/.test(o.path||''));
       toast(gone? T('⚠ Carga antes la carpeta Data de Pool of Radiance (botón de la sala en la barra)','⚠ Load the Pool of Radiance Data folder first (the room button on the toolbar)')
@@ -435,7 +471,8 @@ const POR2=(()=>{
     if(busy) return null; busy=true;
     const tick=()=>new Promise(r=>setTimeout(r,0));
     try{
-      toast(T(`⚙️ Automático: leyendo ${P.length} salas…`,`⚙️ Automatic: reading ${P.length} rooms…`)); await tick();
+      const PG=P.filter(p=>isG(p.name)); P=P.filter(p=>!isG(p.name));            // pieces of maps drawn as one picture / rooms
+      toast(T(`⚙️ Automático: leyendo ${P.length+PG.length} piezas…`,`⚙️ Automatic: reading ${P.length+PG.length} pieces…`)); await tick();
       const cols=Math.ceil(mapPxW(m)/PW), rows=Math.ceil(mapPxH(m)/PH), L={cols, rows, pieces:[]};
       for(const p of P){ const [depth,wmc]=await Promise.all([depthOf(p.name),wmcOf(p.name)]);
         if(!C.floor.has(p.name) && depth){ C.floor.set(p.name, POR2AUTO.floorMask(depth)); await tick(); }
@@ -450,18 +487,34 @@ const POR2=(()=>{
         for(const zp of [fl+20, fl+50]){ const sg=POR2OBJ.slice(me.M,me.P.rot,me.P.z,zp); if(!sg.length) continue;
           const w=sg.map((v,i)=> i%2? v+wy : v+wx); for(let i=0;i<w.length;i+=4) mark(w[i],w[i+1],w[i+2],w[i+3]); fill(w); } } };
       toast(T('⚙️ Automático: zona transitable…','⚙️ Automatic: walkable area…')); await tick();
-      const st=POR2AUTO.build(L,{blockers}); await tick();
+      const st= P.length? POR2AUTO.build(L,{blockers}) : null; await tick();
       toast(T('⚙️ Automático: muros…','⚙️ Automatic: walls…')); await tick();
-      const occ=POR2AUTO.occGrid(st,L,4); await tick();
-      const W=POR2AUTO.wallPolys(occ,32);
+      const W= P.length? POR2AUTO.wallPolys(POR2AUTO.occGrid(st,L,4),32) : []; await tick();
       // walls of the objects: their outline as drawn (covered parts left out), baseline at their foot
       for(const o of objs){ const me=metas.get(o); if(!me || me.ground || me.h<40) continue; for(const w of objWalls(o)) W.push({...w, obj:true}); }
-      const a=AREA.A(), d=AREA.dims(); AREA.pushUndo();
+      const a=AREA.A(), d=AREA.dims();
       const mat= a.flags.dungeon || !a.flags.outdoor ? 4 : 7;
-      a.sr=POR2AUTO.srGrid(st,a.gw,a.gh,d.cw,d.ch,mat,0);
+      const sr= st? POR2AUTO.srGrid(st,a.gw,a.gh,d.cw,d.ch,mat,0) : new Uint8Array(a.gw*a.gh);
+      // the maps drawn as one picture: their own collision, in the world they were drawn in
+      if(PG.length){ const by=new Map();
+        for(const p of PG){ const h=home.get(p.name); if(!by.has(h.W.id)) by.set(h.W.id,{W:h.W, R:h.R, list:[]}); by.get(h.W.id).list.push({name:p.name, mc:p.c, mr:p.r, hc:h.c, hr:h.r, p}); }
+        const CELL=4, ow=Math.ceil(mapPxW(m)/CELL), oh=Math.ceil(mapPxH(m)/CELL), occ={G:new Uint8Array(ow*oh), F:new Float32Array(ow*oh), gw:ow, gh:oh, CELL};
+        for(const {W:Wd,R,list} of by.values()){
+          const wmcs=(await Promise.all(Wd.wmc.filter(nm=>files.has(nm+'.wmc')).map(nm=>wmcOf(nm)))).filter(Boolean);
+          if(!wmcs.length) continue;
+          for(const q of list){ q.depth=await depthOf(q.name); q.col= a.flags.outdoor ? await colorsOf(q.name) : null; }
+          await tick();
+          const sg=POR2W.build(Wd,R,list,wmcs); if(!sg) continue; await tick();
+          // outdoors: grass where the ground is green, stone elsewhere
+          const matOf=(q,u,v)=>{ if(!q.col) return mat; const i=((v>>3)*(PW>>3)+(u>>3))*4, r=q.col[i], g=q.col[i+1], b=q.col[i+2]; return g>r*1.04 && g>b*1.12 ? 5 : mat; };
+          POR2W.srFill(sg,sr,a.gw,a.gh,d.cw,d.ch,matOf); await tick();
+          POR2W.occFill(sg,occ); await tick(); }
+        for(const w of POR2AUTO.wallPolys(occ,32,{fit:true, minCells:40})) W.push(w); }
+      AREA.pushUndo();
+      a.sr=sr;
       const Hm=mapPxH(m)-1, cl=y=>Math.max(0,Math.min(Hm,y));          // a foot past the bottom edge stays on the map
       a.walls=a.walls.filter(w=>!w.por2).concat(W.map(w=>({id:a.nextId++, pts:w.pts, base:[w.base[0],cl(w.base[1]),w.base[2],cl(w.base[3])], flags:13, auto:true, por2:true})));
-      let walk=0; for(let i=0;i<a.sr.length;i++) if(a.sr[i]===mat) walk++;
+      let walk=0; for(let i=0;i<a.sr.length;i++) if(a.sr[i]) walk++;
       if(state.mode==='area') AREA.setTool('sr');
       AREA.renderPanel(); markDirty();
       const nO=W.filter(w=>w.obj).length;
@@ -484,7 +537,8 @@ const POR2=(()=>{
     }
     const nU=[...keyOf.keys()].filter(n=>n.startsWith('unit')).length;
     box.innerHTML=`
-      <div class="iex-hint">${T(`${keyOf.size} salas listas en <b>Archivos → Pool of Radiance</b>: arrástralas al mapa y encajan solas. Las juntas se pintan: <b style="color:#5fdc6e">verde</b> encaja · <b style="color:#f0be3c">amarillo</b> algo queda cortado · <b style="color:#f0463c">rojo</b> un pasillo choca con una pared.`,`${keyOf.size} rooms ready in <b>Files → Pool of Radiance</b>: drag them onto the map and they snap. Seams are coloured: <b style="color:#5fdc6e">green</b> fits · <b style="color:#f0be3c">amber</b> something is cut · <b style="color:#f0463c">red</b> a corridor runs into a wall.`)}</div>
+      <div class="iex-hint">${T(`${keyOf.size-nGp} salas listas en <b>Archivos → Pool of Radiance</b>: arrástralas al mapa y encajan solas. Las juntas se pintan: <b style="color:#5fdc6e">verde</b> encaja · <b style="color:#f0be3c">amarillo</b> algo queda cortado · <b style="color:#f0463c">rojo</b> un pasillo choca con una pared.`,`${keyOf.size-nGp} rooms ready in <b>Files → Pool of Radiance</b>: drag them onto the map and they snap. Seams are coloured: <b style="color:#5fdc6e">green</b> fits · <b style="color:#f0be3c">amber</b> something is cut · <b style="color:#f0463c">red</b> a corridor runs into a wall.`)}</div>
+      ${nGp? `<div class="iex-hint">🗺 ${T(`Y los mapas que el juego dibuja de una pieza: <b>el exterior de Myth Drannor</b> (Castle Cormanthor, Windrider Glade, Nightingale Court, Speculum Grounds, Sullymarsh…), <b>las cuevas del castillo, la torre, los interiores, el santuario, la cueva y el tutorial</b> (${nGp} piezas, en <b>Archivos → Pool of Radiance → Mapas del juego</b>). Ábrelos abajo, en <b>Parte de un mapa del juego</b>; <b>Automático</b> saca su mapa de búsqueda y sus muros del choque del propio juego.`,`And the maps the game draws as one picture: <b>the outdoors of Myth Drannor</b> (Castle Cormanthor, Windrider Glade, Nightingale Court, Speculum Grounds, Sullymarsh…), <b>the castle caves, the tower, the interiors, the shrine, the cave and the tutorial</b> (${nGp} pieces, in <b>Files → Pool of Radiance → Game maps</b>). Open them below, in <b>Part of a game map</b>; <b>Automatic</b> makes their search map and walls from the game's own collision.`)}</div>`:''}
       ${OBJ.nModels? `<div class="iex-hint">🏛 ${T(`${OBJ.nModels} objetos sueltos en <b>Archivos → Pool of Radiance · Objetos</b>: arrástralos donde quieras (se quedan de pie donde los sueltas). <b>R</b> / <b>Shift+R</b> los gira; <b>Re Pág</b> / <b>Av Pág</b> los sube o los baja (a una mesa, a una pared).`,`${OBJ.nModels} single objects in <b>Files → Pool of Radiance · Objects</b>: drag them anywhere (they stand where you drop them). <b>R</b> / <b>Shift+R</b> turn them; <b>PgUp</b> / <b>PgDn</b> raise or lower them (onto a table, a wall).`)}</div>` : ''}
       <div class="iex-card plain"><div class="iex-lab">🧱 <b>${T('Mapa nuevo de salas','New map of rooms')}</b></div>
         <div class="iex-row"><label>${T('Tamaño en salas','Size in rooms')}</label><div class="iex-val" style="display:flex;gap:6px;align-items:center"><input class="iex-in mono" id="p2W" type="number" min="1" max="8" value="3" style="width:70px"> × <input class="iex-in mono" id="p2H" type="number" min="1" max="8" value="3" style="width:70px"> <span class="iex-ro" id="p2Px"></span></div></div>
@@ -523,9 +577,12 @@ const POR2=(()=>{
     cvp.onmousedown=e=>{ if(!cur) return; const p=cellAt(e); drag=p; R={c0:p.c,r0:p.r,c1:p.c,r1:p.r}; draw(); window.addEventListener('mouseup',()=>{ drag=null; },{once:true}); };
     cvp.onmousemove=e=>{ if(!drag) return; const p=cellAt(e); R={c0:Math.min(drag.c,p.c),r0:Math.min(drag.r,p.r),c1:Math.max(drag.c,p.c),r1:Math.max(drag.r,p.r)}; draw(); };
     sel.onchange=()=>{ cur=LV.find(l=>l.name===sel.value)||null; if(!cur) return; const L=cur.L;
-      R= L.cols*L.rows<=16 ? {c0:0,r0:0,c1:L.cols-1,r1:L.rows-1} : {c0:0,r0:0,c1:Math.min(2,L.cols-1),r1:Math.min(2,L.rows-1)}; draw(); };
+      // a part of the surface: where that map is (its collision); small maps: all of it
+      R= cur.zone ? {...cur.zone} : L.cols*L.rows<=16 ? {c0:0,r0:0,c1:L.cols-1,r1:L.rows-1} : {c0:0,r0:0,c1:Math.min(2,L.cols-1),r1:Math.min(2,L.rows-1)}; draw();
+      const y=R.r0*CH; if(cvp.parentElement) cvp.parentElement.scrollTop=Math.max(0,y-20); };
     openB.onclick=()=>{ if(!cur||!R) return; $('mdlToolModal').classList.remove('show'); importLevel(cur,R.c0,R.r0,R.c1,R.r1); };
-    levels().then(L=>{ LV=L; sel.innerHTML=L.map(l=>`<option value="${esc(l.name)}">${esc(l.name)} — ${l.cols}×${l.rows} · ${l.n} ${T('salas','rooms')}</option>`).join('');
+    levels().then(L=>{ LV=L; const grp=(W,t)=>{ const g=L.filter(l=>!!l.W===W); return g.length? `<optgroup label="${esc(t)}">`+g.map(l=>`<option value="${esc(l.name)}">${esc(l.name)}${l.label? ' · '+esc(l.label) : ''} — ${l.cols}×${l.rows}${l.zone? ' · '+T('zona','zone')+' '+(l.zone.c1-l.zone.c0+1)+'×'+(l.zone.r1-l.zone.r0+1) : ''}</option>`).join('')+'</optgroup>' : ''; };
+      sel.innerHTML=grp(false,T('Mazmorras (salas)','Dungeons (rooms)'))+grp(true,T('Exterior, cuevas, torres… (dibujados de una pieza)','Outdoors, caves, towers… (drawn as one picture)'));
       const pref=L.find(l=>l.name==='dwlvl3')||L[0]; if(pref){ sel.value=pref.name; sel.onchange(); } });
   }
   return { load, dialog, decode, isKey, isPiece, snapObj, dragSnap, drawOverlay, pieces, has, auto, makeMap, randomMap, importLevel, levels, seamOf, depthOf, wmcOf,

@@ -1,5 +1,15 @@
 # Changelog — GateForge
 
+## v12 — Pool of Radiance: every map of the game, with its collision
+- Besides the dungeon rooms, GateForge now reads **the maps the game draws as one picture**: **the outdoors of Myth Drannor** (one 14 × 9 picture shared by nine game maps: Castle Cormanthor, Windrider Glade, Nightingale Court, Speculum Grounds, Sullymarsh, and `drannor`, `druins`, `ruins`, `hog`), **the castle caves** (cc1–cc3), **the tower** (three floors), **the interiors** `hgint1` and `hgint2`, **the House by the Speculum Grounds** (`how`), **the shrine**, **the cave** (`pcav`), **the tutorial** outside and its two rooms. 194 more pieces, in Files → Pool of Radiance → **Mapas del juego**, a folder per map.
+- **🏰 Parte de un mapa del juego** lists them in their own group, with the game's names. Choosing a surface map marks the part of the surface it is; small maps are marked whole. They open as outdoor areas (the surface), caves or indoor areas.
+- **⚙️ Automatic** on them works from the game's own data, as with the rooms:
+  - **Search map**: walkable wherever a character's feet would stand on the game's walkable ground, including the ground just behind walls, trees and houses. Bridges, castle wall walks and platforms (the game's upper floor levels) count. Outdoors, **grass** where the ground is green and **stone** elsewhere.
+  - **Walls**: everything that hides a person standing on walkable ground behind it (trees, towers, pillars, cave rims, houses). Each wall has a straight baseline at its foot; specks are left out.
+  - Rooms and pieces of these maps can share a map: each goes through its own pass.
+- How it works: these pictures keep one depth for the whole map (not one per room), and each map has one collision mesh in world units with a list of triangles per floor level. The small maps were drawn where they stand in the world. Each one's place there was found by matching its pictures with its collision, and every map was checked that way.
+- Not yet: exits and entrances (the game keeps them in scripts not read yet) and the few objects these maps place apart from their picture (torches). Add them by hand as in any new area.
+
 ## v11.2 — Heavy maps move smoothly; only the games a map uses are loaded
 - **Moving the camera on a heavy map no longer freezes** (a town of NWN2 buildings like Berdusk: 80 renders, 525 Mpx of pictures, the biggest 6510 × 4958). Each move took about 4 s at 15–30 % zoom and the GPU was at 100 %; now 10–30 ms.
   - Big pictures (over 600 px) are drawn from **smaller copies** made in the background after they load: the copy matching the zoom, only of the part of the picture that has something in it (NWN2 renders are often half empty). At 100 % and in exports the full picture is used, pixel for pixel.
