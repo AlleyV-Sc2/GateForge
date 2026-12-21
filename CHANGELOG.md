@@ -1,5 +1,18 @@
 # Changelog — GateForge
 
+## v12.6 — Your own NWN content: editor modules, haks, override
+- **Neverwinter Nights · tu carpeta**, a new folder in Dependencias next to NWN: the Neverwinter Nights folder in Documents. It is remembered like the games, and «Buscar en una carpeta» finds it. Only `modules`, `hak`, `override`, `development` and `tlk` are read, not saves or downloads.
+- **Your modules from the Aurora Toolset** appear first in the NWN window, under «★ Tus módulos». That includes the saved `.mod` files and a module kept as a folder (like the toolset's `temp0`, the module open in the editor right now).
+  - Their areas become maps like the game's, with their haks.
+  - If a hak is missing, the window names it.
+  - A module's own TLK (Mod_CustomTlk) is read too.
+- **Your custom content** is used as the game does: development › the module's haks › the module › your override › the game.
+  - A texture you put in a hak or override wins over the game's, even as TGA over the game's DDS.
+  - Custom tilesets in your haks show in «NWN · Interiores», marked ★.
+  - Custom textures in your haks can be chosen in the texture styles.
+- Interior pieces look the same whatever module is open: they use the game, your override and your haks, not one module's changes.
+- A map made from your module, or with pieces of your tilesets, asks for your NWN folder when it opens.
+
 ## v12.5 — NWN texture styles
 - **Estilos de texturas** for Neverwinter Nights: a named set of changes, one per texture of the game. Each change can be:
   - **another texture**: one of NWN's (scenery only by default: tiles and placeables, no icons or portraits; untick to search all 31,000) or a picture of your **Mi carpeta / Texturas**;

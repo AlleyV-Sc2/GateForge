@@ -77,9 +77,11 @@ const NWNSTYLE=(()=>{
 
   /* ---------------------------------------------------------------- textures */
   const base=new Map(), styled=new Map(), cus=new Map();
+  // textures differ with the open module (its haks): kept apart by where they were read
+  const tagOf=R=> !R? '' : R.isBase? 'b' : 'm:'+(R.module? R.module.file : '')+':'+(R.user? R.user.extra.length+'.'+R.user.over.size : '');
   function baseTex(R, name){
-    const k=String(name||'').toLowerCase(); if(!k || !R) return Promise.resolve(null);
-    if(!base.has(k)){ if(base.size>120) base.clear(); base.set(k, NWNTEX.load(R,k).catch(()=>null)); }
+    const n=String(name||'').toLowerCase(); if(!n || !R) return Promise.resolve(null); const k=tagOf(R)+'|'+n;
+    if(!base.has(k)){ if(base.size>120) base.clear(); base.set(k, NWNTEX.load(R,n).catch(()=>null)); }
     return base.get(k);
   }
   // a picture of «Mi carpeta» (state.files key) as a texture: at most 1024 px a side, rows bottom first
@@ -113,7 +115,7 @@ const NWNSTYLE=(()=>{
   function tex(R, name, st){
     const k=String(name||'').toLowerCase(), e= st && st.sw[k];
     if(isDefault(e)) return baseTex(R,k);
-    const ck=st.id+':'+st.v+':'+k; if(styled.has(ck)) return styled.get(ck);
+    const ck=st.id+':'+st.v+':'+tagOf(R)+'|'+k; if(styled.has(ck)) return styled.get(ck);
     const p=(async()=>{
       const orig=await baseTex(R,k); let t=orig;
       if(e.to){ const r= e.to.k==='cus'? await cusTex(e.to.n) : await baseTex(R,e.to.n); if(r) t={...r, txi: orig? orig.txi||{} : r.txi||{}, dxt:undefined}; }
@@ -126,10 +128,13 @@ const NWNSTYLE=(()=>{
   // every texture name of the game (for the search)
   let allN=null;
   function allNwn(R){
-    if(allN && allN.R===R) return allN.list;
-    const T=NWNF.TYPE_ID, want=new Set([T.tga,T.dds,T.plt].map(String)), names=new Set();
-    for(const kf of (R && R.S && R.S.keys)||[]) for(const key of kf.map.keys()){ const i=key.lastIndexOf('.'); if(want.has(key.slice(i+1))) names.add(key.slice(0,i)); }
-    allN={R, list:[...names].sort()}; return allN.list;
+    const tag= R && R.user? R.user.extra.length+':'+R.user.over.size+':'+R.user.dev.size+':'+(R.module? R.module.file : '') : '';
+    if(allN && allN.R===R && allN.tag===tag) return allN.list;
+    let names;
+    if(R && R.names) names=R.names(['tga','dds','plt']);                // the game's, the user's folder's (haks, override) and the open module's
+    else { const T=NWNF.TYPE_ID, want=new Set([T.tga,T.dds,T.plt].map(String)); names=new Set();
+      for(const kf of (R && R.S && R.S.keys)||[]) for(const key of kf.map.keys()){ const i=key.lastIndexOf('.'); if(want.has(key.slice(i+1))) names.add(key.slice(0,i)); } }
+    allN={R, tag, list:[...names].sort()}; return allN.list;
   }
   const cusList=()=> typeof state==='undefined'? [] : [...state.files].filter(([k,v])=>v.cus && v.kind==='tex').map(([k,v])=>({key:k, name:v.name, path:k.replace(/^Custom\\Textures\\/,'')})).sort((a,b)=>a.path.localeCompare(b.path));
 

@@ -82,6 +82,10 @@ const NWNTEX=(()=>{
   function flipped(t){ const o=new Uint8Array(t.rgba.length), r=t.w*4; for(let y=0;y<t.h;y++) o.set(t.rgba.subarray(y*r,y*r+r),(t.h-1-y)*r); return o; }
   // by name: the game's DDS first (better quality), then TGA, then PLT
   async function load(R, name){
+    const FN={dds, tga, plt};
+    // where the player put it first (development, haks, module, override…), whatever its type (v12.6)
+    if(R.find){ const f=await R.find(name, ['dds','tga','plt']);
+      if(f){ try{ const t=FN[f.type](f.data); const x=await R.get(name,'txi'); t.txi= x? txi(x) : {}; t.kind=f.type; return t; }catch(_e){} } }
     for(const [ty,fn] of [['dds',dds],['tga',tga],['plt',plt]]){ const d=await R.get(name,ty); if(!d) continue;
       try{ const t=fn(d); const x=await R.get(name,'txi'); t.txi= x? txi(x) : {}; t.kind=ty; return t; }catch(_e){} }
     return null;

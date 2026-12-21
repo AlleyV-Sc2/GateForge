@@ -28,7 +28,8 @@ const NWNI=(()=>{
   const styleOf=id=>{ const s=ST(); return s && id? s.get(id) : null; };
   const lastStyle=()=> styleOf(S.last.style)? S.last.style : '';
   const saveLast=()=>{ try{ localStorage.setItem('gf.nwni', JSON.stringify(S.last)); }catch(_e){} };
-  const R=()=> typeof NWN1!=='undefined' && NWN1.ready? NWN1.R : null;
+  // the game and the user's folder, never the open module (a piece looks the same whatever module is open)
+  const R=()=> typeof NWN1!=='undefined' && NWN1.ready? (NWN1.R.base || NWN1.R) : null;
   const keyOf=(set, model, turn, wall, floor, style)=>`${PRE}${set}\\${model}\\${turn&3}${wall}${floor||'a'}${style? '@'+style : ''}`;
   const parse=k=>{ const m=/^NWNI\\([^\\]+)\\([^\\]+)\\([0-3])([emq])([apq])(?:@([a-z0-9]+))?$/i.exec(String(k||'')); return m? {set:m[1], model:m[2], turn:+m[3], wall:m[4], floor:m[5], style:m[6]||''} : null; };
   // the geometry does not depend on the style: kept once, under the key without it
@@ -40,15 +41,17 @@ const NWNI=(()=>{
   async function catalog(){
     const r=R(); if(!r) return;
     for(const [k,v] of [...state.files]) if(v.nwi){ state.files.delete(k); state.imgCache.delete(k); }
-    S.sets=[]; S.bySet.clear(); S.meta.clear(); S.metaP.clear(); S.tex.clear(); S.dark.clear(); S.n=0;
-    const t=NWNF.TYPE_ID.set, names=new Set();
-    for(const k of r.S.keys) for(const key of k.map.keys()) if(key.endsWith('.'+t)) names.add(key.slice(0,key.lastIndexOf('.')));
+    S.sets=[]; S.bySet.clear(); S.meta.clear(); S.metaP.clear(); S.tex.clear(); S.dark.clear(); S.setTex.clear(); S.n=0;
+    // the game's tilesets and those of the user's folder (haks, override: custom tilesets, v12.6)
+    const t=NWNF.TYPE_ID.set; let names=new Set();
+    if(r.names) names=r.names(['set']); else for(const k of r.S.keys) for(const key of k.map.keys()) if(key.endsWith('.'+t)) names.add(key.slice(0,key.lastIndexOf('.')));
     for(const sn of [...names].sort()){
       let set=null; try{ const d=await r.get(sn,'set'); if(d) set=NWNF.parseSet(d); }catch(_e){}
       if(!set || !set.interior || !set.tiles.length) continue;
       const tiles=[...new Set(set.tiles.map(x=>String(x.model||'').toLowerCase()).filter(m=>m && r.has(m,'mdl')))];
       if(!tiles.length) continue;
-      const name=(r.tlk(+set.displayName)||set.name||sn).trim()||sn, E={res:sn, name, tiles, cave:CAVES.has(sn)};
+      const user= !!(r.origin && r.origin(sn,'set')!=='game');
+      const name=(user? '★ ' : '')+((r.tlk(+set.displayName)||set.name||sn).trim()||sn), E={res:sn, name, tiles, cave:CAVES.has(sn), user};
       S.sets.push(E); S.bySet.set(sn,E);
     }
     S.sets.sort((a,b)=>a.name.localeCompare(b.name));

@@ -26,6 +26,31 @@ const NWN1=(()=>{
   /* ---------- the game folder: only what is needed is kept (keys, BIFs, modules, haks, override, texts) */
   const KEEP=/(^|\/)(data\/[^\/]+\.(key|bif)|data\/(nwm|mod|hk)\/[^\/]+\.(nwm|mod|hak)|ovr\/[^\/]+\.[a-z0-9]{3}|lang\/[a-z]{2}\/data\/dialog\.tlk)$/i;
   const keep=p=>KEEP.test(String(p).replace(/\\/g,'/'));
+  /* ---------- the user's folder (v12.6): Documents/Neverwinter Nights — the modules of the Aurora Toolset (.mod, or a
+     module kept as a folder, like the toolset's temp0), haks, override, development, the modules' own TLK */
+  const KEEPU=/(^|\/)(modules\/[^\/]+\.mod|modules\/[^\/]+\/[^\/]+\.[a-z0-9]{3,4}|hak\/[^\/]+\.hak|override\/.+\.[a-z0-9]{3,4}|development\/[^\/]+\.[a-z0-9]{3,4}|tlk\/[^\/]+\.tlk)$/i;
+  const keepUser=p=>KEEPU.test(String(p).replace(/\\/g,'/'));
+  let userFiles=null, userInfo=null;
+  async function loadUser(fileList){
+    const files=[...fileList].filter(f=>keepUser(f.webkitRelativePath||f.name));
+    if(!files.length){ toast(T('⚠ Ahí no veo módulos, haks ni override: elige tu carpeta de Neverwinter Nights (en Documentos)','⚠ No modules, haks or override there: pick your Neverwinter Nights folder (in Documents)'),true); return; }
+    userFiles=files.map(f=>({path:f.webkitRelativePath||f.name, file:f})); userInfo=null;
+    if(!R){ toast(T('👁 Tu carpeta de NWN, lista: se usará al cargar el juego','👁 Your NWN folder is ready: it will be used when the game loads')); return; }
+    await attachUser();
+  }
+  async function attachUser(){
+    if(!R || !userFiles) return;
+    try{ userInfo=await R.addUser(userFiles.map(x=>({path:x.path, src:R.fileSrc(x.file)})));
+      modNames=new Map(); areaCache=new Map(); curMod=null;
+      toast(T(`👁 Tu carpeta de NWN: ${userInfo.modules} módulos tuyos · ${userInfo.haks} haks · ${userInfo.override+userInfo.development} archivos sueltos`,
+              `👁 Your NWN folder: ${userInfo.modules} modules of yours · ${userInfo.haks} haks · ${userInfo.override+userInfo.development} loose files`));
+    }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return; }
+    if(typeof NWNI!=='undefined' && NWNI.ready) try{ await NWNI.catalog(); }catch(e){ console.error(e); }
+    for(const L of (state.map.terrainLayers||[])) if(L.kind==='nwnground' && L.user && !L._ready){ L._warned=false; NWN_ensure(L); }
+    const md=$('mdlToolModal'); if(md && md.classList.contains('show') && $('nwBody')) dialog();
+  }
+  const isUser=m=>!!m && (m.kind==='user' || m.kind==='userdir');
+  const userMod=file=>isUser(modules().find(m=>m.file===file));
   async function load(fileList){
     const files=[...fileList].filter(f=>keep(f.webkitRelativePath||f.name));
     if(!files.some(f=>/(^|\/)data\/nwn_base\.key$/i.test(f.webkitRelativePath||f.name))){
@@ -37,6 +62,7 @@ const NWN1=(()=>{
       R=r; ready=true; modNames=new Map(); areaCache=new Map(); curMod=null;
       toast(T(`👁 Neverwinter Nights: ${info.modules} módulos listos`,`👁 Neverwinter Nights: ${info.modules} modules ready`));
     }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return; }
+    if(userFiles) await attachUser();                      // the user's folder came first: join it now
     for(const L of (state.map.terrainLayers||[])) if(L.kind==='nwnground' && !L._ready){ L._warned=false; NWN_ensure(L); }
     const md=$('mdlToolModal'); if(md && md.classList.contains('show') && $('nwBody')) dialog();
   }
@@ -46,8 +72,10 @@ const NWN1=(()=>{
   async function modName(m){
     if(modNames.has(m.file)) return modNames.get(m.file);
     let n=m.file;
-    try{ const list=await NWNF.erfIndex(m.src), e=list.find(x=>x.name==='module' && x.type===NWNF.TYPE_ID.ifo);
-      if(e){ const ifo=NWNF.parseGff(await m.src.read(e.off,e.size)); n=R.name(ifo.Mod_Name)||m.file; } }catch(_e){}
+    try{ let d=null;
+      if(m.kind==='userdir'){ const src=m.files.get('module.'+NWNF.TYPE_ID.ifo); if(src) d=await src.read(0,src.size); }
+      else { const list=await NWNF.erfIndex(m.src), e=list.find(x=>x.name==='module' && x.type===NWNF.TYPE_ID.ifo); if(e) d=await m.src.read(e.off,e.size); }
+      if(d){ const ifo=NWNF.parseGff(d); n=R.name(ifo.Mod_Name)||m.file; } }catch(_e){}
     modNames.set(m.file,n); return n;
   }
   // one job at a time (opening a module changes where resources come from)
@@ -244,8 +272,8 @@ const NWN1=(()=>{
     if(ex>sx && ey>sy) c.drawImage(L._cv, sx, sy, ex-sx, ey-sy, (sx-x0)/k, (sy-y0)/k, (ex-sx)/k, (ey-sy)/k);
     return out;
   }
-  function serialize(L){ return {kind:'nwnground', id:L.id, name:L.name, module:L.module, area:L.area, opt:{...L.opt}, w:L.w, h:L.h, ox:L.ox||0, oy:L.oy||0, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked}; }
-  function deserialize(d){ return {kind:'nwnground', id:d.id, name:d.name, module:d.module, area:d.area, opt:{...OPT_DEF, ...(d.opt||{})}, w:d.w, h:d.h, ox:+d.ox||0, oy:+d.oy||0, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked}; }
+  function serialize(L){ return {kind:'nwnground', id:L.id, name:L.name, module:L.module, area:L.area, user:!!L.user, opt:{...L.opt}, w:L.w, h:L.h, ox:L.ox||0, oy:L.oy||0, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked}; }
+  function deserialize(d){ return {kind:'nwnground', id:d.id, name:d.name, module:d.module, area:d.area, user:!!d.user, opt:{...OPT_DEF, ...(d.opt||{})}, w:d.w, h:d.h, ox:+d.ox||0, oy:+d.oy||0, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked}; }
 
   /* ---------- an area → a new map */
   async function openArea(file, a, o){
@@ -257,11 +285,11 @@ const NWN1=(()=>{
       r=await render(file, a.res, o, {bg:'#000000', grid: o.auto? {cell:4} : null, onProgress:t=>toast('👁 '+a.name+' · '+t)});
     }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return null; }
     const W=r.w, H=r.h, m=newMap(Math.ceil(W/TILE), Math.ceil(H/TILE));
-    m.pxW=W; m.pxH=H; m.source={kind:'nwn', name:'NWN_'+a.res, module:file, area:a.res}; m.bgColor='#000000';
+    m.pxW=W; m.pxH=H; m.source={kind:'nwn', name:'NWN_'+a.res, module:file, area:a.res, user:userMod(file)}; m.bgColor='#000000';
     state.map=m; state.undo.length=0; state.redo.length=0; deselect();
     if(typeof AREA!=='undefined') AREA.load(m,null);
     if(typeof IEAREA!=='undefined') IEAREA.load(m,null);
-    const L={id:m.nextTerrId++, kind:'nwnground', name:'👁 '+a.name, module:file, area:a.res, opt:{ppm:o.ppm, shadows:o.shadows, obj:o.obj, lowWalls:o.lowWalls, northTop:o.northTop, style:o.style||''},
+    const L={id:m.nextTerrId++, kind:'nwnground', name:'👁 '+a.name, module:file, area:a.res, user:userMod(file), opt:{ppm:o.ppm, shadows:o.shadows, obj:o.obj, lowWalls:o.lowWalls, northTop:o.northTop, style:o.style||''},
       w:W, h:H, opacity:1, visible:true, blend:'source-over', locked:true, _cv:r.canvas, _ready:true};
     m.terrainLayers.push(L); m.activeTerr=L.id;
     if(typeof AREA!=='undefined'){ const A=AREA.A(), fl=a.flags|0, inside=!!(fl&1), under=!!(fl&2), natural=!!(fl&4);
@@ -302,12 +330,14 @@ const NWN1=(()=>{
       box.querySelector('#nwPick').onclick=()=>$('nwnInput').click();
       return;
     }
-    const o=opts(), mods=modules();
-    if(!D.file || !mods.some(m=>m.file===D.file)) D.file=(mods.find(m=>/^chapter1$/i.test(m.file))||mods[0]||{}).file||null;
+    const o=opts(), mods=modules(), mine=mods.filter(isUser), game=mods.filter(m=>!isUser(m));
+    if(!D.file || !mods.some(m=>m.file===D.file)) D.file=((mine[0])||mods.find(m=>/^chapter1$/i.test(m.file))||mods[0]||{}).file||null;
+    const modOpt=m=>`<option value="${esc(m.file)}">${isUser(m)? '★ ' : ''}${esc(m.file)}${m.kind==='userdir'? ' '+T('(carpeta)','(folder)') : ''}</option>`;
     box.innerHTML=`
       <div class="iex-hint">${T('Elige un módulo y un área. El dibujo sale con la cámara de BG: lo que ves abajo es una muestra pequeña.','Pick a module and an area. The picture comes out with the BG camera: below is a small sample.')}</div>
       <div class="iex-card plain">
-        <div class="iex-row"><label>${T('Módulo','Module')}</label><div class="iex-val"><select class="iex-in" id="nwMod">${mods.map(m=>`<option value="${esc(m.file)}">${esc(m.file)}</option>`).join('')}</select></div></div>
+        <div class="iex-row"><label>${T('Módulo','Module')}</label><div class="iex-val"><select class="iex-in" id="nwMod">${mine.length? `<optgroup label="${esc(T('★ Tus módulos (Aurora Toolset)','★ Your modules (Aurora Toolset)'))}">${mine.map(modOpt).join('')}</optgroup><optgroup label="${esc(T('Del juego','The game\'s'))}">${game.map(modOpt).join('')}</optgroup>` : game.map(modOpt).join('')}</select></div></div>
+        ${userFiles? '' : `<div class="iex-row"><label></label><div class="iex-val iex-ro" style="font-size:12.5px">${T('¿Tus módulos del editor de NWN y tus haks? Carga tu carpeta de Neverwinter Nights (la de Documentos).','Your modules from the NWN editor and your haks? Load your Neverwinter Nights folder (the one in Documents).')} <button class="iex-btn" id="nwUser">📁 ${T('Tu carpeta de NWN…','Your NWN folder…')}</button></div></div>`}
         <div style="display:flex;gap:10px;align-items:stretch;margin-top:8px">
           <select id="nwArea" size="14" class="iex-in" style="width:46%;min-width:220px;height:auto"></select>
           <div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -326,7 +356,7 @@ const NWN1=(()=>{
           <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="${esc(T('Sin marcar, el dibujo acaba en el borde norte del área, como en BG','Unticked, the picture ends at the north edge of the area, as in BG'))}"><input type="checkbox" id="nwTop" ${o.northTop?'checked':''}> ${T('Ver lo alto del borde norte','Show what rises above the north edge')}</label>
           <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="${esc(T('Al abrirla: mapa de búsqueda, mapa de luz, muros, salidas, entradas y notas sacados del juego','When opened: search map, light map, walls, exits, entrances and notes from the game'))}"><input type="checkbox" id="nwAuto" ${o.auto?'checked':''}> ${T('Mapa de búsqueda, muros y salidas','Search map, walls and exits')}</label>
         </div></div>
-        <div class="iex-row"><label>${T('Estilo de texturas','Texture style')}</label><div class="iex-val" style="display:flex;gap:6px"><select class="iex-in" id="nwStyle"></select><button class="iex-btn" id="nwStyleEd" title="${esc(T('Cambiar texturas o colores de esta área','Change textures or colours of this area'))}">🎨 ${T('Estilos…','Styles…')}</button></div></div>
+        <div class="iex-row"><label>${T('Estilo de texturas','Texture style')}</label><div class="iex-val" style="display:flex;gap:6px"><select class="iex-in" id="nwStyle"></select><button class="iex-btn" id="nwStyleEd" style="white-space:nowrap" title="${esc(T('Cambiar texturas o colores de esta área','Change textures or colours of this area'))}">🎨 ${T('Estilos…','Styles…')}</button></div></div>
         <div class="iex-btns"><button class="iex-btn" id="nwOpen" disabled>🗺 ${T('Abrir como mapa nuevo','Open as a new map')}</button><button class="iex-btn" id="nwPng" disabled>💾 ${T('Guardar PNG','Save PNG')}</button></div>
       </div>`;
     const selM=box.querySelector('#nwMod'), selA=box.querySelector('#nwArea'), cv=box.querySelector('#nwPrev'), info=box.querySelector('#nwInfo');
@@ -341,7 +371,9 @@ const NWN1=(()=>{
     const area=()=>D.list.find(a=>a.res===selA.value)||null;
     const showInfo=()=>{ const a=area(); bOpen.disabled=bPng.disabled=!a; if(!a){ info.textContent=''; return; }
       const s=sizeOf(a,cur().ppm), big=s.w*s.h>60e6;
+      const mh=(R && R.module && R.module.file===D.file && R.module.missingHaks)||[];
       info.innerHTML=`<b>${esc(a.name)}</b> · ${a.w}×${a.h} ${T('casillas de NWN','NWN tiles')} · ${esc(a.tileset)} · ${(a.flags&1)? T('interior','interior') : T('exterior','exterior')}<br>${T('Dibujo','Picture')}: ${s.w} × ${s.h} px`
+        +(mh.length? `<br><span style="color:#e8b54b">⚠ ${T('Faltan haks de este módulo (ponlos en tu carpeta hak)','This module\'s haks are missing (put them in your hak folder)')}: ${esc(mh.join(', '))}</span>` : '')
         +(big? ` · <span style="color:#e8b54b">${T('⚠ muy grande: mejor a 30 o 20 px por metro','⚠ very big: better at 30 or 20 px per metre')}</span>` : ''); };
     const preview=async()=>{ const a=area(); showInfo(); if(!a) return; const tok=++D.prevTok; cv.dataset.res='';
       const o2=cur(), k=Math.min(8, 520/(a.w*10));
@@ -361,6 +393,7 @@ const NWN1=(()=>{
       if(pick){ selA.value=pick.res; D.area=pick.res; preview(); } else showInfo();
     };
     selM.value=D.file||''; selM.onchange=()=>{ D.file=selM.value; D.area=null; fillAreas(); };
+    const bU=box.querySelector('#nwUser'); if(bU) bU.onclick=()=>{ if(typeof GFSTART!=='undefined') GFSTART.choose('nwnu'); else $('nwnuInput').click(); };
     selA.onchange=()=>{ D.area=selA.value; preview(); };
     for(const id of ['nwSh','nwObj','nwLow','nwTop']) box.querySelector('#'+id).onchange=()=>{ saveOpts(cur()); preview(); };
     box.querySelector('#nwAuto').onchange=()=>saveOpts(cur());
@@ -374,12 +407,13 @@ const NWN1=(()=>{
     bPng.onclick=()=>{ const a=area(); if(a){ saveOpts(cur()); savePng(D.file, a, cur()); } };
     fillAreas();
     // module names (read from each module): put in the list as they come
-    (async()=>{ for(const m of mods){ const n=await modName(m); const op=[...selM.options].find(x=>x.value===m.file); if(op && n!==m.file) op.textContent=`${n} — ${m.file}`; } })();
+    (async()=>{ for(const m of mods){ const n=await modName(m); const op=[...selM.options].find(x=>x.value===m.file); if(op && n!==m.file) op.textContent=`${isUser(m)? '★ ' : ''}${n} — ${m.file}${m.kind==='userdir'? ' '+T('(carpeta)','(folder)') : ''}`; } })();
   }
 
-  return { load, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
+  return { load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
+    get userReady(){ return !!userFiles; }, get userInfo(){ return userInfo; }, isUser,
     get ready(){ return ready; }, get R(){ return R; }, has:m=>!!(m && m.source && m.source.kind==='nwn'),
-    get counts(){ return {modules:modules().length}; } };
+    get counts(){ return {modules:modules().length, mine:modules().filter(isUser).length}; } };
 })();
 // draw the picture of an NWN ground once, then refresh everything that shows it
 function NWN_ensure(L){
@@ -393,4 +427,5 @@ if(typeof window!=='undefined') window.NWN1=NWN1;
 if(typeof document!=='undefined' && document.getElementById('btnNwn')){
   $('btnNwn').onclick=()=>NWN1.dialog();
   $('nwnInput').addEventListener('change',e=>{ NWN1.load(e.target.files); e.target.value=''; });
+  if($('nwnuInput')) $('nwnuInput').addEventListener('change',e=>{ NWN1.loadUser(e.target.files); e.target.value=''; });
 }
