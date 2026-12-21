@@ -31,9 +31,28 @@ const AREA = (()=>{
   const scaleOf=(m,a)=>{ m=m||state.map; a=a||m.area; return m.ie||!a ? 1 : Math.max(0.1,Math.min(2,+a.scale||1)); };
   function dims(m,a){ m=m||state.map; const s=scaleOf(m,a), Wp=Math.ceil(mapPxW(m)*s/64)*64, Hp=Math.ceil(mapPxH(m)*s/64)*64;
     return {Wp,Hp,gw:Math.ceil(Wp/16),gh:Math.ceil(Hp/12),tw:Wp/64,th:Hp/64, s, cw:16/s, ch:12/s, Ww:Wp/s, Hw:Hp/s}; }
+  /* ---------- the mod's prefix (v12.7): asked when a map is made, remembered for the next ones. The area's name is the
+     prefix and a number (6 characters, as BG's: AR0700): AV → AV0001, AV0002…; AVX → AVX001. Every file of the area
+     comes from that name (AV0001.ARE, .WED, .TIS, AV0001SR.BMP, its animations…). */
+  const PFX_KEY='gf.modPrefix', PFXN_KEY='gf.modPrefixN';
+  const cleanPfx=p=>String(p||'').toUpperCase().replace(/[^A-Z0-9_#-]/g,'').slice(0,4);
+  function prefix(){ try{ return cleanPfx(localStorage.getItem(PFX_KEY)||''); }catch(_e){ return ''; } }
+  function setPrefix(p){ p=cleanPfx(p); try{ if(p.length>=2) localStorage.setItem(PFX_KEY,p); }catch(_e){} return p; }
+  const usedN=()=>{ try{ return JSON.parse(localStorage.getItem(PFXN_KEY)||'{}')||{}; }catch(_e){ return {}; } };
+  // a name taken: the next one goes after it
+  function markRes(p, r){ p=cleanPfx(p); r=String(r||'').toUpperCase(); if(p.length<2 || !r.startsWith(p)) return; const n=parseInt(r.slice(p.length),10); if(!(n>0)) return;
+    const U=usedN(); if((U[p]|0)<n){ U[p]=n; try{ localStorage.setItem(PFXN_KEY, JSON.stringify(U)); }catch(_e){} } }
+  // the next free name with the prefix (not one of the game's areas, when the game is loaded); take: keep it as used
+  function nextRes(p, take){
+    p=cleanPfx(p); if(p.length<2) return null; const dg=6-p.length, top=10**dg; let n=(usedN()[p]|0)+1;
+    for(let k=0;k<top;k++,n++){ if(n>=top) n=1; const r=p+String(n).padStart(dg,'0');
+      if(typeof IERES!=='undefined' && IERES.loaded && IERES.has(r,'ARE')) continue;
+      if(take) markRes(p,r); return r; }
+    return p+'1'.padStart(dg,'0');
+  }
   function defaults(m){
-    const nm=(m.source&&m.source.name||'').replace(/\.[^.]+$/,'');
-    return { v:1, resref:'AR9900', modName:(nm? nm.replace(/[^A-Za-z0-9_]+/g,'_').slice(0,24) : 'MiArea')||'MiArea', script:'',
+    const nm=(m.source&&m.source.name||'').replace(/\.[^.]+$/,''), pf=prefix();
+    return { v:1, resref:(pf && nextRes(pf,true))||'AR9900', prefix:pf, modName:(nm? nm.replace(/[^A-Za-z0-9_]+/g,'_').slice(0,24) : 'MiArea')||'MiArea', script:'',
       flags:{outdoor:true,daynight:true,weather:true,city:false,forest:false,dungeon:false,night:false,rest:false},
       rain:20, snow:0, lightning:10, songDay:0, songNight:0, srDefault:5, nightDark:65,
       gw:0, gh:0, gs:1, sr:null, ht:null, lm:null, walls:[], travel:[], entr:[], nextId:1,
@@ -570,6 +589,7 @@ const AREA = (()=>{
     const a=A(), d=dims(), it=item(sel), parts={};
     const chk=(k)=>`<label class="ar-chk"><input type="checkbox" data-flag="${k}" ${a.flags[k]?'checked':''}> ${t('ar_f_'+k)}</label>`;
     let h=`<details class="tp" open><summary>${t('ar_area')}</summary>
+      <label class="tp-row" title="${t('ar_prefix_t')}"><span>${t('ar_prefix')}</span><input type="text" id="apPfx" maxlength="4" value="${esc(a.prefix||'')}" class="ar-in" spellcheck="false" placeholder="AV"></label>
       <label class="tp-row"><span>${t('ar_resref')}</span><input type="text" id="apRes" maxlength="6" value="${esc(a.resref)}" class="ar-in" spellcheck="false"></label>
       <label class="tp-row"><span>${t('ar_mod')}</span><input type="text" id="apMod" maxlength="24" value="${esc(a.modName)}" class="ar-in" spellcheck="false"></label>
       <label class="tp-row"><span>${t('ar_script')}</span><input type="text" id="apScript" maxlength="8" value="${esc(a.script||'')}" class="ar-in" spellcheck="false" placeholder="—"></label>
@@ -625,7 +645,10 @@ const AREA = (()=>{
     const box=$('awWin');
     const on=(id,ev,fn)=>{ const el=$(id); if(el) el[ev]=fn; };
     const txt=(id,fn)=>on(id,'onchange',e=>{ pushUndo(); fn(e.target.value); renderPanel(); markDirty(); });
-    txt('apRes',v=>a.resref=v.toUpperCase().replace(/[^A-Z0-9_#-]/g,'').slice(0,6)||'AR9900'); txt('apMod',v=>a.modName=v.replace(/[^A-Za-z0-9_-]/g,'_').slice(0,24)||'MiArea');
+    txt('apRes',v=>{ a.resref=v.toUpperCase().replace(/[^A-Z0-9_#-]/g,'').slice(0,6)||'AR9900'; markRes(a.prefix, a.resref); });
+    // a new prefix: remembered for the next maps, and this area takes its next name (if it had the old one)
+    txt('apPfx',v=>{ const p=cleanPfx(v), old=a.prefix||''; if(p===old) return; if(p.length===1){ toast(t('ar_prefix_short'),true); return; }
+      a.prefix=p; if(p){ setPrefix(p); if(!old || a.resref.startsWith(old) || a.resref==='AR9900') a.resref=nextRes(p,true); } }); txt('apMod',v=>a.modName=v.replace(/[^A-Za-z0-9_-]/g,'_').slice(0,24)||'MiArea');
     txt('apScript',v=>a.script=v.toUpperCase().replace(/[^A-Z0-9_#-]/g,'').slice(0,8));
     box.querySelectorAll('[data-flag]').forEach(cb=>cb.onchange=()=>{ pushUndo(); a.flags[cb.dataset.flag]=cb.checked; renderPanel(); });
     const num=(id,k,mx)=>on(id,'onchange',e=>{ a[k]=Math.max(0,Math.min(mx,Math.round(+e.target.value||0))); });
@@ -956,6 +979,6 @@ PARA LLEGAR AL ÁREA
   const selInfo=()=>{ const it=item(sel); return it? {kind:sel.kind, it} : null; };
   function setSel(s){ sel=s; if(s) VIEW[s.kind==='wall'?'walls':s.kind]=true; renderPanel(); markDirty(); }
   function refresh(){ sel=null; draft=null; gridDirty=true; syncBar(); renderPanel(); markDirty(); }
-  return { refImage:refImg, A, dims, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
+  return { refImage:refImg, A, dims, prefix, setPrefix, nextRes, markRes, cleanPfx, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
     get tool(){ return tool; } };
 })();

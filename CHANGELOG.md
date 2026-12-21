@@ -1,5 +1,13 @@
 # Changelog — GateForge
 
+## v12.7 — Your mod's prefix
+- **Nuevo mapa** now asks for **your mod's prefix** (2 to 4 letters or digits, e.g. AV) next to the size. It is remembered for the next maps.
+- The prefix gives the **area's name**, 6 characters like BG's: AV0001, AV0002… (AVX → AVX001). Every file of the area starts with it: AV0001.ARE, .WED, .TIS, AV0001SR.BMP, its animations…
+  - You can write a name of your own. The next map goes after it.
+  - With the IE game loaded, names its areas already have are skipped, or warned about if you write one.
+- The **area panel** shows **Prefijo** above the name. A new prefix there gives the area its next name and is remembered.
+- Maps made another way (imports from Lionheart, Pool of Radiance, ToEE, NWN…) also take the remembered prefix.
+
 ## v12.6 — Your own NWN content: editor modules, haks, override
 - **Neverwinter Nights · tu carpeta**, a new folder in Dependencias next to NWN: the Neverwinter Nights folder in Documents. It is remembered like the games, and «Buscar en una carpeta» finds it. Only `modules`, `hak`, `override`, `development` and `tlk` are read, not saves or downloads.
 - **Your modules from the Aurora Toolset** appear first in the NWN window, under «★ Tus módulos». That includes the saved `.mod` files and a module kept as a folder (like the toolset's `temp0`, the module open in the editor right now).
