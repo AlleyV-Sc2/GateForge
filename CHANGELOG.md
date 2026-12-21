@@ -1,5 +1,9 @@
 # Changelog — GateForge
 
+## v12.8 — Help with Chrome's «contains system files»
+- Dependencias now explains the message Chrome and Edge show for folders like Program Files or Windows («contiene archivos del sistema»): copy the game's folder (or just its Data) somewhere else, e.g. E:\Juegos, and pick the copy. GateForge only reads it.
+- GateForge is made and tested for **Chrome and Edge**. In Firefox the remembered folders do not exist, and the ground painting does not show the textures.
+
 ## v12.7 — Your mod's prefix
 - **Nuevo mapa** now asks for **your mod's prefix** (2 to 4 letters or digits, e.g. AV) next to the size. It is remembered for the next maps.
 - The prefix gives the **area's name**, 6 characters like BG's: AV0001, AV0002… (AVX → AVX001). Every file of the area starts with it: AV0001.ARE, .WED, .TIS, AV0001SR.BMP, its animations…

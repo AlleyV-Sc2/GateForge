@@ -18,7 +18,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v12.7';
+  const VERSION='v12.8';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -46,6 +46,7 @@ const GFSTART=(()=>{
       req:'Obligatoria', reqBadge:'Obligatorio', chipReq:'obligatorio',
       reqHelp:'GateForge hace áreas para Baldur’s Gate y los juegos del Infinity Engine: sin uno no puedes abrir áreas del juego, ver sus objetos ni comprobar tu mod. Elige su carpeta (EET, recomendado).',
       opt:'Opcionales', optHelp:'Juegos de los que sacar piezas para tus mapas. Ninguno es necesario: carga solo los que vayas a usar.',
+      sysNote:'¿Chrome o Edge dicen que la carpeta <b>«contiene archivos del sistema»</b>? No dejan abrir carpetas como <b>Archivos de programa</b> o <b>Windows</b>. Copia la carpeta del juego (o solo su <b>Data</b>) a otro sitio, por ejemplo <b>E:\\Juegos</b>, y elige la copia: GateForge solo lee.',
       paintNote:'Para <b>pintar el terreno</b> necesitas <b>Lionheart</b> (sus texturas) o <b>tus propias texturas</b> en la carpeta <b>Texturas</b> de tu carpeta propia.',
       mine:'Carpeta propia', mineName:'Mi carpeta', mineSub:'Tus texturas, objetos y música en una carpeta tuya, fuera de GateForge: no se pierde al actualizar.',
       mineHow:'Elige una carpeta cualquiera de tu equipo y pon dentro estas tres:', mineTex:'para pintar el terreno (PNG, JPG)', mineObj:'imágenes para colocar en el mapa (PNG con transparencia)',
@@ -78,6 +79,7 @@ const GFSTART=(()=>{
       req:'Required', reqBadge:'Required', chipReq:'required',
       reqHelp:'GateForge makes areas for Baldur’s Gate and the Infinity Engine games: without one you can’t open the game’s areas, see its objects or check your mod. Choose its folder (EET, recommended).',
       opt:'Optional', optHelp:'Games to take pieces from for your maps. None is needed: load only the ones you will use.',
+      sysNote:'Chrome or Edge say the folder <b>«contains system files»</b>? They do not open folders like <b>Program Files</b> or <b>Windows</b>. Copy the game\'s folder (or just its <b>Data</b>) somewhere else, e.g. <b>E:\\Games</b>, and pick the copy: GateForge only reads.',
       paintNote:'To <b>paint the ground</b> you need <b>Lionheart</b> (its textures) or <b>your own textures</b> in the <b>Textures</b> folder of your own folder.',
       mine:'My own folder', mineName:'My folder', mineSub:'Your textures, objects and music in a folder of yours, outside GateForge: nothing is lost when you update.',
       mineHow:'Choose any folder on your computer and put these three in it:', mineTex:'to paint the ground (PNG, JPG)', mineObj:'pictures to place on the map (PNG with transparency)',
@@ -343,6 +345,7 @@ const GFSTART=(()=>{
             ${GAMES.filter(g=>!g.custom).map(g=> F[g.id] ? `<div class="f"><i>✓</i>${esc(g.name())} <span>· ${esc(F[g.id].label)}</span></div>` : `<div class="f no"><i>–</i>${esc(g.name())} — ${t.notThere}</div>`).join('')}
             ${Object.keys(F).length? `<button class="gfs-btn2" data-a="useFound">${t.useFound}</button>` : ''}</div>` : ''}
         </section>
+        ${HAS_FS? `<div class="gfs-note sys" role="note">${ICON.folder}<div>${t.sysNote}</div></div>` : ''}
         <div class="gfs-secth req">${t.req}</div><div class="gfs-help">${t.reqHelp}</div>
         <div class="gfs-cards">${card(G('ie'))}</div>
         <div class="gfs-secth">${t.opt}</div><div class="gfs-help">${t.optHelp}</div>

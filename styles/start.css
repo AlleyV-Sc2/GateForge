@@ -153,3 +153,5 @@ body.gfs-on #toast{position:fixed;z-index:10050}
 .gfs-chip.req{border-color:rgba(236,200,119,.55)}
 .gfs-chip .gfs-reqmark{font:700 9.5px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#1b1408;background:#e3b45a;border-radius:999px;padding:1px 6px}
 .gfs-chip.mine{border-style:dashed}
+.gfs-note.sys{margin-top:10px}
+.gfs-note.sys svg{flex:0 0 auto;opacity:.8}
