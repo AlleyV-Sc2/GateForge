@@ -305,14 +305,14 @@ function objKeys(all){
     let x0=o.x, y0=o.y, x1=o.x+o.w, y1=o.y+o.h;
     if(!mdl){ const im=state.imgCache.get(o.path), bb=im && IMIP.bbox(im);              // without its empty margins
       if(bb && !o.flipH && !o.flipV){ const sx=o.w/(im.naturalWidth||im.width), sy=o.h/(im.naturalHeight||im.height); x0=o.x+bb[0]*sx; y0=o.y+bb[1]*sy; x1=x0+bb[2]*sx; y1=y0+bb[3]*sy; } }
-    let k=o.sortY, top, fl=-Infinity, pic=false;
+    let k=o.sortY!=null? o.sortY+(o.zo||0) : null, top, fl=-Infinity, pic=false;
     if(k!=null){ top=k; const S=mdl && mdlData.get(o.path) && mdlSprite(o.path,o.seq);
       if(S) for(const p of S.parts){ if(p.ground) continue; if(p.strips) for(const s of p.strips) top=Math.max(top,k+s.dy); else top=Math.max(top,k+p.dy); } }
     else { k=-Infinity;
       if(some || mdl) for(const q of prev) if(q.x0<x1 && q.x1>x0 && q.y0<y1 && q.y1>y0){
         if(q.top>k) k=q.top; if(q.top<FLOOR_K && q.top>fl) fl=q.top; if(!q.mdl) pic=true; }
       top=k; }
-    K.set(o,{k,fl,pic}); prev.push({x0,y0,x1,y1,top,mdl});
+    K.set(o,{k,top,fl,pic}); prev.push({x0,y0,x1,y1,top,mdl});
   }
   return K;
 }
@@ -321,7 +321,7 @@ function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
   const G=[], U=[], K=list.some(o=>o.sortY==null)? objKeys(list._all||list) : null;
   for(let li=0; li<list.length; li++){
     const o=list[li];
-    const hand=o.sortY==null, e=hand && K.get(o), k= hand? (e? e.k : -Infinity) : o.sortY;
+    const hand=o.sortY==null, e=hand && K.get(o), k= hand? (e? e.k : -Infinity) : o.sortY+(o.zo||0);
     if(!isMdlKey(o.path)){ U.push({o,k,li,pi:0,si:0}); continue; }
     if(mdlBroken.has(o.path)) continue;
     let img=null; try{ img=mdlObjImage(o); }catch(err){ mdlIssue(o.path,'error al dibujar: '+(err&&err.message||err)); continue; }

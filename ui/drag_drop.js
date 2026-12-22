@@ -57,7 +57,7 @@ async function dropCheck(m, n0, info){
   const o=m.objects[m.objects.length-1];
   while(Date.now()-T0<8000 && !state.imgCache.has(o.path) && !isMdlKey(o.path) && state.files.has(o.path)) await nap(80);
   if(state.map!==m || dragMode || !m.objects.includes(o) || !effVisible(o)) return;
-  if(objHidden(o)) toast(en? `«${info.name}» was added, but it stands behind another object: drag its yellow frame down` : `«${info.name}» se ha añadido, pero queda detrás de otro objeto: arrastra su marco amarillo hacia abajo`,true);
+  if(objHidden(o)) toast(en? `«${info.name}» was added, but it stands behind another object: press + to bring it forward` : `«${info.name}» se ha añadido, pero queda detrás de otro objeto: pulsa + para traerlo delante`,true);
 }
 // true when taking the object away changes nothing on screen (and it is on screen)
 function objHidden(o){

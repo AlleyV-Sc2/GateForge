@@ -57,6 +57,9 @@ const KEY_SECTIONS=[
     ['Drag','Objetos → 🏛 ToEE: arrastra un árbol, cofre, barril, puerta… a cualquier mapa','Objects → 🏛 ToEE: drag a tree, chest, barrel, door… onto any map',4],
     ['PgUp|PgDn','Subir / bajar un objeto de Pool of Radiance (10 unidades; con Shift, 1): para ponerlo en una mesa o en una pared','Raise / lower a Pool of Radiance object (10 units; with Shift, 1): to put it on a table or on a wall',1],
     ['Drag','Objeto de Pool of Radiance: se mueve libre y pasa a la carpeta de la sala donde lo dejas','Pool of Radiance object: moves freely and goes into the folder of the room you leave it in',1],
+    ['+|-','Poner el objeto delante / detrás del siguiente que toca (p. ej. algo encima de una muralla)','Put the object in front of / behind the next one it touches (e.g. something on a wall)',13],
+    ['Shift++|Shift+-','Delante / detrás de todo lo que toca','In front of / behind everything it touches',13],
+    ['0','Volver al orden automático','Back to the automatic order',13],
     ['H','Voltear en horizontal','Flip horizontally'],
     ['V','Voltear en vertical','Flip vertically'],
     ['A','Alinear con otro objeto (⌖)','Align to another object (⌖)'],
@@ -161,7 +164,7 @@ let keysTab=null, keysQuery='', keysOnlyNew=false;
 function keyHtml(spec){
   const N=KEY_NAMES[state.lang]||KEY_NAMES.es;
   const word=w=>{ const m=/^(\w+)\((\w+)\)$/.exec(w); if(m) return `${N[m[1]]||m[1]} <span class="kk-note">${N[m[2]]||m[2]}</span>`; return N[w]||w; };
-  return spec.split('|').map(alt=>alt.split('+').map(k=>`<kbd>${word(k)}</kbd>`).join('<span class="kk-plus">+</span>')).join('<span class="kk-or">/</span>');
+  return spec.split('|').map(alt=>alt.split(/\+(?=.)/).map(k=>`<kbd>${word(k)}</kbd>`).join('<span class="kk-plus">+</span>')).join('<span class="kk-or">/</span>');
 }
 function renderKeys(){
   const en=state.lang==='en', q=keysQuery.trim().toLowerCase(), N=KEY_NAMES[state.lang]||KEY_NAMES.es;

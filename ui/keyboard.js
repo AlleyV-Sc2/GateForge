@@ -16,8 +16,10 @@ window.addEventListener('keydown', e=>{
   if(!ctrl && !e.altKey && (e.key==='k'||e.key==='K') && typeof CURB!=='undefined'){ e.preventDefault(); CURB.shortcut(e.shiftKey); return; }
   if(state.mode==='paint'){ if(PAINT.key(e)){ e.preventDefault(); return; } }
   if(state.mode==='area'){ if(AREA.key(e)) e.preventDefault(); return; }       // objects are not edited in area mode
+  if(ctrl && !e.altKey && e.key.toLowerCase()==='a'){ selectMany(state.map.objects.filter(o=>effVisible(o)).map(o=>o.id),false); e.preventDefault(); return; }   // also with nothing chosen
   const o=obj(state.selObj);
   if(o){
+    if(ZORDER.key(e)){ e.preventDefault(); return; }            // + - in front / behind · Shift: of everything · 0 automatic
     // --- NWN2 renders: «,» «.» previous / next variation of the group · R / Shift+R turn 45° ---
     if(typeof NWN2!=='undefined' && NWN2.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key===','||e.key==='.'||e.key==='r'||e.key==='R')){
       if(!e.repeat) pushUndo(); const sel=selection().filter(NWN2.isObj);

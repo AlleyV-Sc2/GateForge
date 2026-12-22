@@ -1,5 +1,11 @@
 # Changelog — GateForge
 
+## v13.1 — In front and behind, as you want
+- **«+» / «-»** put the chosen objects in front of / behind the next one they touch: a crate on a city wall, a barrel on a dock. **Shift** with them: in front of / behind everything they touch. **0**: back to the automatic order.
+- For every kind of object (NWN2, NWN, Pool of Radiance, ToEE, Lionheart, own pictures) and several at once. Also in the Edit menu and the right-click menu.
+- The change goes with the object when it is moved, and it is saved with the map and used in the export.
+- Fix: Ctrl+A chooses everything also when nothing was chosen before.
+
 ## v13 — The editor's own dragging
 - **Dragging from Files to the map no longer uses the browser's drag and drop**: the editor does it itself with the mouse. The browser's could get stuck so that nothing could be dropped any more, even after closing and opening the editor. A label follows the mouse and the map lights up where it can be dropped. Esc cancels.
 - **Double click** on an object in Files places it in the middle of the view, without dragging.

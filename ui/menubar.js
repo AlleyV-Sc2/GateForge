@@ -85,7 +85,8 @@ const GFMENU=(()=>{
         {l:X('Voltear en horizontal','Flip horizontally'), k:'H', icon:ICO('flipH'), en:placeSel, act:()=>click('btnFlipH')},
         {l:X('Voltear en vertical','Flip vertically'), k:'V', en:placeSel, act:()=>flipSel('v')},
         {l:X('Alinear con otro objeto','Align to another object'), k:'A', icon:ICO('align'), en:placeSel, act:()=>click('btnAlign')},
-        {l:X('Cambiar el tamaño…','Resize…'), icon:ICO('resize'), en:placeSel, act:()=>click('btnResize')} ]},
+        {l:X('Cambiar el tamaño…','Resize…'), icon:ICO('resize'), en:placeSel, act:()=>click('btnResize')},
+        {sep:1}, ...ZORDER.menu(placeSel) ]},
       { id:'view', l:X('Ver','View'), items:[
         {l:X('Acercar','Zoom in'), k:'Ctrl++', act:()=> v && v.zoomBy(1.25)},
         {l:X('Alejar','Zoom out'), k:'Ctrl+-', act:()=> v && v.zoomBy(1/1.25)},
@@ -204,7 +205,7 @@ const GFMENU=(()=>{
         {l:X('Voltear en horizontal','Flip horizontally'), k:'H', icon:ICO('flipH'), act:()=>flipSel('h')},
         {l:X('Voltear en vertical','Flip vertically'), k:'V', act:()=>flipSel('v')},
         {l:X('Alinear con otro objeto','Align to another object'), k:'A', icon:ICO('align'), act:()=>click('btnAlign')},
-        {sep:1}, ...view ]
+        {sep:1}, ...ZORDER.menu(), {sep:1}, ...view ]
       : [ pst, {l:X('Seleccionar todo','Select all'), k:'Ctrl+A', en:()=>state.map.objects.length>0, act:()=>selectMany(state.map.objects.filter(o=>effVisible(o)).map(o=>o.id),false)}, {sep:1}, ...view ];
       if(hit || selN()){ renderObjList(); markDirty(); }
     }
