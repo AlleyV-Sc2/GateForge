@@ -291,12 +291,37 @@ function mdlDrawRect(o){
 // Objects placed by hand (no sort position) keep their place in the list.
 // X/Y map world → target coordinates, 'unit' = target px per world px.
 // skip(o, part) → true leaves that part out (area export: parts that become real animations)
+/* The drawing position of each object (v12.9). Objects with a sort position (NWN2, PoR2, ToEE, NWN, imported .zax)
+   use it. Those placed by hand without one (Lionheart models, own pictures) go over what they overlap among the
+   objects before them in the list. They used to take the position of the previous sorted object in the list, wherever
+   that was: after a piece placed high on the map, or a floor, everything dropped next was drawn under the others and
+   looked as if it had not been added. Returns Map object → {k, fl: floor under it (or -Infinity), pic: over a picture} */
+const FLOOR_K=-5e7;                                    // sort positions below this are floors and rooms
+function objKeys(all){
+  const K=new Map(), prev=[], some=all.some(o=>o.sortY!=null);
+  for(const o of all){
+    if(!effVisible(o)) continue;
+    const mdl=isMdlKey(o.path);
+    let x0=o.x, y0=o.y, x1=o.x+o.w, y1=o.y+o.h;
+    if(!mdl){ const im=state.imgCache.get(o.path), bb=im && IMIP.bbox(im);              // without its empty margins
+      if(bb && !o.flipH && !o.flipV){ const sx=o.w/(im.naturalWidth||im.width), sy=o.h/(im.naturalHeight||im.height); x0=o.x+bb[0]*sx; y0=o.y+bb[1]*sy; x1=x0+bb[2]*sx; y1=y0+bb[3]*sy; } }
+    let k=o.sortY, top, fl=-Infinity, pic=false;
+    if(k!=null){ top=k; const S=mdl && mdlData.get(o.path) && mdlSprite(o.path,o.seq);
+      if(S) for(const p of S.parts){ if(p.ground) continue; if(p.strips) for(const s of p.strips) top=Math.max(top,k+s.dy); else top=Math.max(top,k+p.dy); } }
+    else { k=-Infinity;
+      if(some || mdl) for(const q of prev) if(q.x0<x1 && q.x1>x0 && q.y0<y1 && q.y1>y0){
+        if(q.top>k) k=q.top; if(q.top<FLOOR_K && q.top>fl) fl=q.top; if(!q.mdl) pic=true; }
+      top=k; }
+    K.set(o,{k,fl,pic}); prev.push({x0,y0,x1,y1,top,mdl});
+  }
+  return K;
+}
+// list._all: the whole map when list is only what is on screen (so nothing changes order when the view moves)
 function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
-  const G=[], U=[];
-  let last=-Infinity;
+  const G=[], U=[], K=list.some(o=>o.sortY==null)? objKeys(list._all||list) : null;
   for(let li=0; li<list.length; li++){
     const o=list[li];
-    let k; if(o.sortY!=null){ k=o.sortY; last=k; } else k=last;
+    const hand=o.sortY==null, e=hand && K.get(o), k= hand? (e? e.k : -Infinity) : o.sortY;
     if(!isMdlKey(o.path)){ U.push({o,k,li,pi:0,si:0}); continue; }
     if(mdlBroken.has(o.path)) continue;
     let img=null; try{ img=mdlObjImage(o); }catch(err){ mdlIssue(o.path,'error al dibujar: '+(err&&err.message||err)); continue; }
@@ -304,6 +329,11 @@ function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
     if(!img.isSprite){ U.push({o,k,li,pi:0,si:0,img}); continue; }
     for(let pi=0; pi<img.parts.length; pi++){
       const p=img.parts[pi], arr=p.ground? G : U; if(skip && skip(o,p)) continue;
+      if(hand){                                        // by hand: all its parts at its place; what lies on the ground, over the floor it was put on
+        if(p.ground && e && (p.shadow? e.fl>-Infinity : e.pic)) U.push({o,img,p,k:p.shadow? e.fl : e.k,li,pi,si:0});
+        else if(p.strips) for(let si=0; si<p.strips.length; si++) arr.push({o,img,p,st:p.strips[si],k,li,pi,si});
+        else arr.push({o,img,p,k,li,pi,si:0});
+        continue; }
       if(p.strips) for(let si=0; si<p.strips.length; si++) arr.push({o,img,p,st:p.strips[si],k:k+p.strips[si].dy,li,pi,si});
       else arr.push({o,img,p,k:k+p.dy,li,pi,si:0});
     }

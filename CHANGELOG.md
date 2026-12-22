@@ -1,5 +1,11 @@
 # Changelog — GateForge
 
+## v12.9 — Objects dropped are always seen, or you are told why not
+- **Fix: Lionheart objects and own pictures dropped after a piece of another game (NWN2, NWN, Pool of Radiance, ToEE) could end up drawn under the rest**, as if they had not been added, also after saving and opening. They now go over what they are dropped on. Maps already saved are fixed when opened.
+- A drop that adds nothing now says why (its file can't be read, its folder is not loaded). It used to fail in silence.
+- A drop that is added but stands completely behind another object now says so.
+- A Pool of Radiance object dropped in a room whose folder is hidden is now seen.
+
 ## v12.8 — Help with Chrome's «contains system files»
 - Dependencias now explains the message Chrome and Edge show for folders like Program Files or Windows («contiene archivos del sistema»): copy the game's folder (or just its Data) somewhere else, e.g. E:\Juegos, and pick the copy. GateForge only reads it.
 - GateForge is made and tested for **Chrome and Edge**. In Firefox the remembered folders do not exist, and the ground painting does not show the textures.

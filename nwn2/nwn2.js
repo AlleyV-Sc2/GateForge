@@ -101,7 +101,7 @@ const NWN2=(()=>{
   // dropped from Files: the group's last variation and turn, its foot where it is dropped
   async function drop(key, wx, wy){
     const w=where(key); if(!w) return;
-    const L=S.last.get(w.g)||{mi:0, v:0}, k=keyOf(w.g, L.mi, L.v)||key, d=await dims(k); if(!d) return;
+    const L=S.last.get(w.g)||{mi:0, v:0}, k=keyOf(w.g, L.mi, L.v)||key, d=await dims(k); if(!d){ toast('⚠ '+X('No puedo leer la imagen de este modelo: vuelve a elegir la carpeta de NWN2 en Dependencias','Can\'t read this model\'s picture: pick the NWN2 folder again in Dependencies'),true); return; }
     const o={id:state.map.nextId++, path:k, x:Math.round(wx-d[0]/2), y:Math.round(wy-d[1]/2), w:d[0], h:d[1], visible:true, groupId:null, sortY:Math.round(wy)};
     getImage(k); state.map.objects.push(o); selectObject(o.id); renderObjList(); markDirty(); renderMinimap();
   }
@@ -141,8 +141,8 @@ const NWN2=(()=>{
   if(typeof hitObject==='function'){ const h0=hitObject;
     hitObject=function(wx, wy){
       const L=state.map.objects; if(!L.some(isObj)) return h0(wx,wy);
-      let last=-Infinity, best=null, bk=-Infinity, bi=-1;
-      for(let i=0;i<L.length;i++){ const b=L[i]; let k; if(b.sortY!=null){ k=b.sortY; last=k; } else k=last;
+      const K=objKeys(L); let best=null, bk=-Infinity, bi=-1;
+      for(let i=0;i<L.length;i++){ const b=L[i]; const e=K.get(b), k=e? e.k : -Infinity;
         if(!effVisible(b) || wx<b.x || wx>b.x+b.w || wy<b.y || wy>b.y+b.h) continue;
         if(isObj(b) && !solidAt(b,wx,wy)) continue;
         if(k>bk || (k===bk && i>bi)){ best=b; bk=k; bi=i; } }

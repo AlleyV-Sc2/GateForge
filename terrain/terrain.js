@@ -331,6 +331,7 @@ function draw(){
     vis.push(o);
     if(o.id===state.selObj || selSet.has(o.id)) sel.push([o,x,y,ww,hh]);
   }
+  vis._all=m.objects;
   paintObjects(g, vis, cam.zoom, w2sX, w2sY, getImage, (o,x,y)=>{ const ww=o.w*cam.zoom, hh=o.h*cam.zoom; g.fillStyle='rgba(120,140,170,.25)'; g.fillRect(x,y,ww,hh); g.strokeStyle='#46505c'; g.strokeRect(x,y,ww,hh); });
   if(graded){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.filter=DEV.filterCss(); ctx.drawImage(_world,0,0); ctx.filter='none'; ctx.restore(); }
 

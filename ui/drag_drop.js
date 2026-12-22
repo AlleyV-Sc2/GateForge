@@ -5,7 +5,7 @@ stage.addEventListener('drop', e=>{
   e.preventDefault();
   const key=e.dataTransfer.getData('text/path'); if(!key) return;
   const r=cv.getBoundingClientRect(), wx=s2wX(e.clientX-r.left), wy=s2wY(e.clientY-r.top);
-  const info=state.files.get(key); if(!info) return;
+  const info=state.files.get(key); if(!info){ toast('⚠ '+(state.lang==='en'? 'That file is not loaded any more: load its folder again in Dependencies' : 'Ese archivo ya no está cargado: vuelve a cargar su carpeta en Dependencias'),true); return; }
   if(info.kind==='tex'){
     // dropping a texture = new texture layer (the first one of a map fills it as the base)
     state.paintTexture=key; const L=addTerrLayer(key);
@@ -13,8 +13,33 @@ stage.addEventListener('drop', e=>{
     if(L && !L.mask.isFull()) toast(t('t_newLayerHint'));
     return;
   }
-  placeObject(key, wx, wy);
+  const n0=state.map.objects.length, m0=state.map;
+  try{ placeObject(key, wx, wy); }catch(err){ console.error('[drop]',err); toast('⚠ '+(state.lang==='en'? 'Could not place it: ' : 'No se ha podido colocar: ')+(err&&err.message||err),true); return; }
+  dropCheck(m0, n0, info);
 });
+/* After a drop (v12.9): never leave the user guessing. If nothing was added, say it; if it was added but nothing of it
+   is seen because it stands behind something, say that. */
+async function dropCheck(m, n0, info){
+  const en=state.lang==='en', nap=ms=>new Promise(r=>setTimeout(r,ms)), T0=Date.now();
+  while(Date.now()-T0<8000 && state.map===m && m.objects.length<=n0) await nap(60);
+  if(state.map!==m) return;
+  if(m.objects.length<=n0){ toast(en? `⚠ «${info.name}» was not added: its file could not be read. Load its folder again in Dependencies` : `⚠ «${info.name}» no se ha añadido: no se puede leer su archivo. Vuelve a cargar su carpeta en Dependencias`,true); return; }
+  const o=m.objects[m.objects.length-1];
+  while(Date.now()-T0<8000 && !state.imgCache.has(o.path) && !isMdlKey(o.path) && state.files.has(o.path)) await nap(80);
+  if(state.map!==m || dragMode || !m.objects.includes(o) || !effVisible(o)) return;
+  if(objHidden(o)) toast(en? `«${info.name}» was added, but it stands behind another object: drag its yellow frame down` : `«${info.name}» se ha añadido, pero queda detrás de otro objeto: arrastra su marco amarillo hacia abajo`,true);
+}
+// true when taking the object away changes nothing on screen (and it is on screen)
+function objHidden(o){
+  const dpr=window.devicePixelRatio||1, x0=Math.max(0,w2sX(o.x)*dpr), y0=Math.max(0,w2sY(o.y)*dpr), x1=Math.min(cv.width,w2sX(o.x+o.w)*dpr), y1=Math.min(cv.height,w2sY(o.y+o.h)*dpr);
+  const w=Math.floor(x1-x0), h=Math.floor(y1-y0); if(w<3 || h<3) return false;
+  const vis=o.visible, so=state.selObj, ss=[...selSet], shot=()=>{ draw(); return ctx.getImageData(x0,y0,w,h).data; };
+  let n=0;
+  try{ state.selObj=null; selSet.clear(); const a=shot(); o.visible=false; const b=shot();
+    for(let i=0;i<a.length && n<8;i+=4) if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]) n++; }
+  finally{ o.visible=vis; state.selObj=so; for(const i of ss) selSet.add(i); markDirty(); }
+  return n<8;
+}
 function placeObject(key, wx, wy){
   const info=state.files.get(key); if(!info) return; pushUndo();
   if(isMdlKey(key)){

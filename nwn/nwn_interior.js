@@ -277,8 +277,8 @@ const NWNI=(()=>{
       const L=state.map.objects; if(!L.some(isObj)) return h0(wx,wy);
       const others=L.filter(o=>!isObj(o)); let ho=null;
       if(others.length){ state.map.objects=others; try{ ho=h0(wx,wy); } finally { state.map.objects=L; } }
-      let last=-Infinity, best=null, bk=-Infinity, bi=-1, hk=-Infinity, hi=-1;
-      for(let i=0;i<L.length;i++){ const b=L[i]; let k; if(b.sortY!=null){ k=b.sortY; last=k; } else k=last;
+      const K=objKeys(L); let best=null, bk=-Infinity, bi=-1, hk=-Infinity, hi=-1;
+      for(let i=0;i<L.length;i++){ const b=L[i]; const e=K.get(b), k=e? e.k : -Infinity;
         if(b===ho){ hk=k; hi=i; }
         if(!isObj(b) || !effVisible(b) || wx<b.x || wx>b.x+b.w || wy<b.y || wy>b.y+b.h || !solidAt(b,wx,wy)) continue;
         if(k>bk || (k===bk && i>bi)){ best=b; bk=k; bi=i; } }

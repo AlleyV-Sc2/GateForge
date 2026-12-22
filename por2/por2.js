@@ -452,6 +452,7 @@ const POR2=(()=>{
     const fU=Math.round(wx), fV=Math.round(wy-KC*(me.P.z-POR2OBJ.FLOOR));        // the floor under it is where it was dropped
     const o={id:m.nextId++, path, x:fU+me.box[0], y:fV+me.box[1], w:me.box[2]-me.box[0]+1, h:me.box[3]-me.box[1]+1, visible:true, groupId:groupAt(m,fU,Math.round(wy)), sortY:(me.ground? -1e8 : 0)+Math.round(wy)};
     if(me.door){ o.seq='Closed'; o.door=true; }
+    const gr=o.groupId!=null && m.groups.find(g=>g.id===o.groupId); if(gr && gr.visible===false) o.groupId=null;   // its room's folder is hidden: outside it, so it is seen
     m.objects.push(o); selectObject(o.id); renderObjList(); markDirty(); renderMinimap(); updateStatus();
     return o;
   }
