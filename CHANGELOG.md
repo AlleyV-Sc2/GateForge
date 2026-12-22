@@ -1,5 +1,9 @@
 # Changelog — GateForge
 
+## v13.3 — NWN2: see every variation before placing it
+- **Rest the pointer on a NWN2 model** in Files and a sheet shows a picture of each of its variations, numbered in the order of «,» and «.». In gold: the one that comes when you drop it.
+- Also on the map (rest it a little longer): in gold, the variation the object has now. «,» and «.» keep working with the sheet open.
+
 ## v13.2 — BG's fighter on his own feet, and a party of six
 - **Fix: the character used for the scale stood on the tip of his shadow**, 13 px above his real place. He now stands on the point the game itself uses (the centre of the BAM, between his feet), marked with BG's green circle.
 - With the BG game loaded he is **the game's human male fighter in plate** (CHMF4…, read from your game, with real colours), in Escala BG, in the walk test and in the preview of the creature tool. Nothing of the game is shipped.
