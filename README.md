@@ -6,6 +6,8 @@ A browser-based map editor for **Baldur's Gate 1 and 2** (Infinity Engine: BG:EE
 
 It decodes Lionheart sprites and models directly in the browser — no pre-conversion, no external tools — and lets you paint layered terrain with a Photoshop-style brush engine, place MDL16 objects with their shadows, and export either a PNG or a **complete Infinity Engine area** (ARE, WED, TIS, MOS, search/height/light maps and a WeiDU installer), plus individual models as **BAM** files.
 
+## NWN2 RENDER DOWNLOAD 
+https://github.com/AlleyV-Sc2/NWN2-Renders
 ---
 
 ## What it is for
