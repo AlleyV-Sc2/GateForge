@@ -809,3 +809,8 @@ img.bgi.inl{display:inline-block;width:24px;height:24px;vertical-align:-6px;marg
 .nws-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .nws-it:not(.ch) [data-r]{visibility:hidden}
 .nws-right>*{flex-shrink:0}
+/* dragging from Files (v13) */
+.file-ghost{position:fixed;left:0;top:0;z-index:300;pointer-events:none;background:#2a2414;border:1px solid var(--gold,#c9a45c);color:#fff;border-radius:5px;padding:3px 9px;font-size:12px;box-shadow:0 3px 12px rgba(0,0,0,.5)}
+.file-ghost.no{opacity:.5;border-color:#555}
+body.filedrag,body.filedrag *{cursor:grabbing!important}
+#stage.dropping{outline:2px solid var(--gold,#c9a45c);outline-offset:-2px}

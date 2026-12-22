@@ -1,5 +1,9 @@
 # Changelog — GateForge
 
+## v13 — The editor's own dragging
+- **Dragging from Files to the map no longer uses the browser's drag and drop**: the editor does it itself with the mouse. The browser's could get stuck so that nothing could be dropped any more, even after closing and opening the editor. A label follows the mouse and the map lights up where it can be dropped. Esc cancels.
+- **Double click** on an object in Files places it in the middle of the view, without dragging.
+
 ## v12.9 — Objects dropped are always seen, or you are told why not
 - **Fix: Lionheart objects and own pictures dropped after a piece of another game (NWN2, NWN, Pool of Radiance, ToEE) could end up drawn under the rest**, as if they had not been added, also after saving and opening. They now go over what they are dropped on. Maps already saved are fixed when opened.
 - A drop that adds nothing now says why (its file can't be read, its folder is not loaded). It used to fail in silence.

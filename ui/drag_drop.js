@@ -4,7 +4,11 @@ stage.addEventListener('dragover', e=>{ e.preventDefault(); e.dataTransfer.dropE
 stage.addEventListener('drop', e=>{
   e.preventDefault();
   const key=e.dataTransfer.getData('text/path'); if(!key) return;
-  const r=cv.getBoundingClientRect(), wx=s2wX(e.clientX-r.left), wy=s2wY(e.clientY-r.top);
+  dropFile(key, e.clientX, e.clientY);
+});
+// a file of the list left on the map at a point of the window
+function dropFile(key, cx, cy){
+  const r=cv.getBoundingClientRect(), wx=s2wX(cx-r.left), wy=s2wY(cy-r.top);
   const info=state.files.get(key); if(!info){ toast('⚠ '+(state.lang==='en'? 'That file is not loaded any more: load its folder again in Dependencies' : 'Ese archivo ya no está cargado: vuelve a cargar su carpeta en Dependencias'),true); return; }
   if(info.kind==='tex'){
     // dropping a texture = new texture layer (the first one of a map fills it as the base)
@@ -16,7 +20,33 @@ stage.addEventListener('drop', e=>{
   const n0=state.map.objects.length, m0=state.map;
   try{ placeObject(key, wx, wy); }catch(err){ console.error('[drop]',err); toast('⚠ '+(state.lang==='en'? 'Could not place it: ' : 'No se ha podido colocar: ')+(err&&err.message||err),true); return; }
   dropCheck(m0, n0, info);
-});
+}
+/* Dragging from Files (v13): done by the editor itself with the mouse, not with the browser's own drag and drop. That
+   one belongs to the browser and the system: when it got stuck nothing could be dropped any more, not even after
+   closing and opening the page. Esc or the right button cancels. Double click: placed in the middle of the view. */
+const FILEDRAG=(()=>{
+  let d=null;
+  function end(){ if(!d) return; if(d.ghost) d.ghost.remove(); stage.classList.remove('dropping'); document.body.classList.remove('filedrag');
+    d=null; for(const [t,f] of EV) removeEventListener(t,f,true); }
+  const over=e=>{ const r=stage.getBoundingClientRect(); if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) return false;
+    const el=document.elementFromPoint(e.clientX,e.clientY); return !!el && stage.contains(el); };
+  function move(e){ if(!d || e.pointerId!==d.id) return;
+    if(!(e.buttons&1)){ end(); return; }                                        // let go outside the window
+    if(!d.ghost){ if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<5) return;
+      d.ghost=document.createElement('div'); d.ghost.className='file-ghost'; d.ghost.textContent=d.label; document.body.appendChild(d.ghost); document.body.classList.add('filedrag'); }
+    d.ghost.style.transform=`translate(${e.clientX+12}px,${e.clientY+10}px)`; const ok=over(e); d.ghost.classList.toggle('no',!ok); stage.classList.toggle('dropping',ok);
+    e.preventDefault(); }
+  function up(e){ if(!d || e.pointerId!==d.id) return; const {key,ghost}=d, ok=ghost && over(e);
+    if(ghost) addEventListener('click',eat,{capture:true,once:true}), setTimeout(()=>removeEventListener('click',eat,true),0);
+    end(); if(ok) dropFile(key, e.clientX, e.clientY); }
+  const eat=e=>{ e.stopPropagation(); e.preventDefault(); };
+  const key=e=>{ if(e.key==='Escape' && d && d.ghost){ end(); e.stopPropagation(); e.preventDefault(); } };
+  const EV=[['pointermove',move],['pointerup',up],['pointercancel',end],['blur',e=>{ if(e.target===window) end(); }],['keydown',key],['contextmenu',end]];
+  function start(e, k, label){ if(e.button!==0) return; end();
+    d={id:e.pointerId, x:e.clientX, y:e.clientY, key:k, label, ghost:null}; for(const [t,f] of EV) addEventListener(t,f,true); }
+  function centre(k){ const r=cv.getBoundingClientRect(); dropFile(k, r.left+r.width/2, r.top+r.height/2); }
+  return { start, centre, get on(){ return !!(d&&d.ghost); } };
+})();
 /* After a drop (v12.9): never leave the user guessing. If nothing was added, say it; if it was added but nothing of it
    is seen because it stands behind something, say that. */
 async function dropCheck(m, n0, info){

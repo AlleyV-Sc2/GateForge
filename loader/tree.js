@@ -60,11 +60,12 @@ function folderRow(d, open, onToggle){
   wrap.appendChild(row); wrap.appendChild(kids); return [wrap, kids];
 }
 function fileRow(fl){
-  const el=document.createElement('div'); el.className='tfile'; el.draggable=true; el.dataset.key=fl.key;
+  const el=document.createElement('div'); el.className='tfile'; el.dataset.key=fl.key;
   if(fl.key===state.selectedPath) el.dataset.sel='1';
   el.innerHTML=`<span class="dot ${fl.kind==='tex'?'tex':'obj'}"></span><span class="lbl">${esc(fl.label)}</span>`;
   el.onclick=()=>selectFile(fl.key, el);
-  el.ondragstart=ev=>{ ev.dataTransfer.setData('text/path', fl.key); ev.dataTransfer.effectAllowed='copy'; };
+  el.onpointerdown=ev=>FILEDRAG.start(ev, fl.key, fl.label);                         // ui/drag_drop.js
+  el.ondblclick=()=>{ if(fl.kind!=='tex') FILEDRAG.centre(fl.key); };
   return el;
 }
 function moreRow(n, onClick){
