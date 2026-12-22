@@ -45,7 +45,7 @@ const NWN1=(()=>{
       toast(T(`👁 Tu carpeta de NWN: ${userInfo.modules} módulos tuyos · ${userInfo.haks} haks · ${userInfo.override+userInfo.development} archivos sueltos`,
               `👁 Your NWN folder: ${userInfo.modules} modules of yours · ${userInfo.haks} haks · ${userInfo.override+userInfo.development} loose files`));
     }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return; }
-    if(typeof NWNI!=='undefined' && NWNI.ready) try{ await NWNI.catalog(); }catch(e){ console.error(e); }
+    if(typeof NWNI!=='undefined' && NWNI.ready) try{ await NWNI.catalog(); if(typeof NWNP!=='undefined') await NWNP.catalog(); }catch(e){ console.error(e); }
     for(const L of (state.map.terrainLayers||[])) if(L.kind==='nwnground' && L.user && !L._ready){ L._warned=false; NWN_ensure(L); }
     const md=$('mdlToolModal'); if(md && md.classList.contains('show') && $('nwBody')) dialog();
   }

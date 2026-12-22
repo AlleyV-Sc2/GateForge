@@ -55,7 +55,7 @@ const NWNSTYLE=(()=>{
   // the ids a map uses: interior pieces (…@id) and NWN grounds (opt.style)
   function idsOf(m){
     const ids=new Set();
-    for(const o of (m && m.objects)||[]){ const k=/^NWNI\\.*@([a-z0-9]+)$/i.exec(String(o.path||'')); if(k) ids.add(k[1]); }
+    for(const o of (m && m.objects)||[]){ const k=/^NWN[IP]\\.*@([a-z0-9]+)$/i.exec(String(o.path||'')); if(k) ids.add(k[1]); }
     for(const L of (m && m.terrainLayers)||[]) if(L && L.kind==='nwnground' && L.opt && L.opt.style) ids.add(String(L.opt.style));
     return ids;
   }

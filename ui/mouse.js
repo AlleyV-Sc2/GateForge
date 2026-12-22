@@ -73,6 +73,7 @@ window.addEventListener('mousemove', e=>{
     if(typeof POR2!=='undefined') POR2.dragSnap(objStart.items);           // Pool of Radiance rooms jump from cell to cell
     if(typeof TOEE!=='undefined') TOEE.dragSnap(objStart.items);           // ToEE objects: drawing order from their foot
     if(typeof NWNI!=='undefined') NWNI.dragSnap(objStart.items);           // NWN interior pieces fit on the grid of the others
+    if(typeof NWNP!=='undefined') NWNP.dragSnap(objStart.items);           // NWN placeables: their order from their foot, small things on the tables
     markDirty(); updateStatus(); renderMinimap(); }
   else if(dragMode==='marquee'){ marquee.x1=s2wX(mx); marquee.y1=s2wY(my); markDirty(); }
 });

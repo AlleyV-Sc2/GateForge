@@ -18,7 +18,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v13.3';
+  const VERSION='v13.4';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -93,7 +93,7 @@ const GFSTART=(()=>{
   const SKIP=/^(movies|music|save|mpsave|temp|tempsave|cache2|screenshots|portraits|characters|scripts\.bak|\.git|_diagnosticos)$/i;
 
   /* ---------------------------------------------------------------- the games */
-  const loadedLH=()=>{ if(typeof state==='undefined') return false; for(const v of state.files.values()) if(!v.mcz && !v.p2m && !v.tem && !v.por2 && !v.nwn && !v.cus) return true; return false; };
+  const loadedLH=()=>{ if(typeof state==='undefined') return false; for(const v of state.files.values()) if(!v.mcz && !v.p2m && !v.tem && !v.por2 && !v.nwn && !v.nwi && !v.nwp && !v.cus) return true; return false; };
   const GAMES=[
     { id:'ie', icon:'assets/start/dep_ie.png', name:()=>T().ieName, short:'Infinity Engine', sub:()=>T().subIe,
       loaded:()=> typeof IERES!=='undefined' && IERES.loaded,
@@ -461,12 +461,12 @@ const GFSTART=(()=>{
 
   /* ---------------------------------------------------------------- the games a map uses */
   // the interior tilesets of NWN:EE itself (any other comes from the user's folder)
-  const NWN_BASE_SETS=new Set(['tin01','tic01','tdc01','tde01','tdm01','tdr01','tds01','tib01','tid01','tii01']);
+  const NWN_BASE_SETS=new Set(['tin01','tic01','tdc01','tde01','tdm01','tdr01','tds01','tib01','tid01','tii01','tsw01','tdt01','tni01','tni02','twc03','tbw01']);
   function needs(m){
     const n=new Set(), src=m && m.source || {};
     for(const o of (m&&m.objects)||[]){ const p=String(o.path||'');
       // an NWN interior piece of a custom tileset also needs the user's NWN folder
-      if(p.startsWith('NWN2\\')) n.add('nwn2'); else if(p.startsWith('NWNI\\')){ n.add('nwn'); if(!NWN_BASE_SETS.has(p.split('\\')[1])) n.add('nwnu'); } else if(p.startsWith('PoR2\\')) n.add('p2'); else if(p.includes('🏛 ToEE')) n.add('te');
+      if(p.startsWith('NWN2\\')) n.add('nwn2'); else if(p.startsWith('NWNI\\')){ n.add('nwn'); if(!NWN_BASE_SETS.has(p.split('\\')[1])) n.add('nwnu'); } else if(p.startsWith('NWNP\\')){ n.add('nwn'); if(p[5]==='u') n.add('nwnu'); } else if(p.startsWith('PoR2\\')) n.add('p2'); else if(p.includes('🏛 ToEE')) n.add('te');
       else if(p.startsWith('Custom\\')) n.add('cus');
       else if(/^(Cache|Data)\\/i.test(p) || (typeof isMdlKey==='function' && isMdlKey(p))) n.add('lh'); }
     for(const L of (m&&m.terrainLayers)||[]){

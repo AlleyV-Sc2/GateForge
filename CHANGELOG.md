@@ -1,5 +1,13 @@
 # Changelog — GateForge
 
+## v13.4 — NWN1's furniture and scenery as loose objects
+- **Files → NWN · Objetos**: some 1 200 placeables of Neverwinter Nights (tables, beds, barrels, rugs, lamps, books, tombs, trees, wagons…), in folders by kind and with the names of the game. Also those of your own NWN folder (haks, override), under «★ Míos». Menu Games ▸ NWN ▸ Furniture and loose objects.
+- To decorate the **interior pieces** or any other map: same camera, scale and light, each with its shadow. «,» «.» or R turn it 45° · E texture styles, as the pieces.
+- **Rugs** lie on the floor, under everything else. **Small things** (mugs, candles, books…) dropped on a table or a chest stay on top of it.
+- Rest the pointer on one, in Files or on the map: a sheet with its 8 turns.
+- Fix: maps with interiors of six more tilesets of the game (seaside caves, fort, castle 2, city 2…) asked for your own NWN folder without needing it.
+- Fix: loading Lionheart after NWN took the NWN interior pieces out of Files.
+
 ## v13.3 — NWN2: see every variation before placing it
 - **Rest the pointer on a NWN2 model** in Files and a sheet shows a picture of each of its variations, numbered in the order of «,» and «.». In gold: the one that comes when you drop it.
 - Also on the map (rest it a little longer): in gold, the variation the object has now. «,» and «.» keep working with the sheet open.

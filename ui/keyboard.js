@@ -25,6 +25,10 @@ window.addEventListener('keydown', e=>{
       if(!e.repeat) pushUndo(); const sel=selection().filter(NWN2.isObj);
       if(e.key===','||e.key==='.') NWN2.cycle(sel, e.key==='.'? 1 : -1); else NWN2.rotate(sel, e.shiftKey? -1 : 1);
       e.preventDefault(); return; }
+    // --- NWN placeables: «,» «.» / R / Shift+R turn 45° · E the texture styles window ---
+    if(typeof NWNP!=='undefined' && NWNP.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && [',','.','r','R','e','E'].includes(e.key)){
+      if(e.key==='e'||e.key==='E') NWNP.styles(); else { if(!e.repeat) pushUndo(); NWNP.turn(selection().filter(NWNP.isObj), e.key===','? -1 : e.key==='.'? 1 : e.shiftKey? -1 : 1); }
+      e.preventDefault(); return; }
     // --- NWN interior pieces: E the texture styles window ---
     if(typeof NWNI!=='undefined' && NWNI.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key==='e'||e.key==='E')){ NWNI.styles(); e.preventDefault(); return; }
     // --- NWN interior pieces: «,» «.» / R / Shift+R turn 90° · W / Shift+W the front wall (half · whole · taken away) · F / Shift+F the floor ---
@@ -67,8 +71,8 @@ window.addEventListener('keydown', e=>{
     const tile=s=>NI && NI.isObj(s) && !e.shiftKey && sel.every(NI.isObj);                       // NWN interior pieces move a whole tile
     const sx=s=>P2&&P2.isPiece(s)? P2.PW : tile(s)? NI.PITCH[0] : step, sy=s=>P2&&P2.isPiece(s)? P2.PH : tile(s)? Math.round(NI.PITCH[1]) : step;   // rooms move a whole room
     const was=new Map(P2? sel.filter(s=>P2.isPiece(s)).map(s=>[s,[s.x,s.y]]) : []), selSet=new Set(sel);
-    const snap=()=>{ if(NI) NI.objsMoved(sel); if(P2){ for(const s of sel) if(P2.isPiece(s)){ P2.snapObj(s); const [fx,fy]=was.get(s); P2.pieceMoved(s,fx,fy,selSet); } P2.objsMoved(sel); } };
-    const p2=s=>(P2 && (P2.isPiece(s) || P2.isObj(s))) || (typeof TOEE!=='undefined' && TOEE.isObj(s)) || (typeof NWN2!=='undefined' && NWN2.isObj(s)) || (NI && NI.isObj(s));   // drawn in 3D (or with its own light): not mirrored
+    const snap=()=>{ if(NI){ NI.objsMoved(sel); NWNP.objsMoved(sel); } if(P2){ for(const s of sel) if(P2.isPiece(s)){ P2.snapObj(s); const [fx,fy]=was.get(s); P2.pieceMoved(s,fx,fy,selSet); } P2.objsMoved(sel); } };
+    const p2=s=>(P2 && (P2.isPiece(s) || P2.isObj(s))) || (typeof TOEE!=='undefined' && TOEE.isObj(s)) || (typeof NWN2!=='undefined' && NWN2.isObj(s)) || (NI && (NI.isObj(s) || NWNP.isObj(s)));   // drawn in 3D (or with its own light): not mirrored
     if(e.key==='ArrowUp'){ for(const s of sel) s.y-=sy(s); snap(); mv=true; } else if(e.key==='ArrowDown'){ for(const s of sel) s.y+=sy(s); snap(); mv=true; }
     else if(e.key==='ArrowLeft'){ for(const s of sel) s.x-=sx(s); snap(); mv=true; } else if(e.key==='ArrowRight'){ for(const s of sel) s.x+=sx(s); snap(); mv=true; }
     else if((e.key==='h'||e.key==='H') && !e.ctrlKey && !e.metaKey){ pushUndo(); for(const s of sel) if(!p2(s)) s.flipH=!s.flipH; mv=true; }

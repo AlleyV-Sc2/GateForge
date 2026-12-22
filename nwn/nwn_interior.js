@@ -259,7 +259,7 @@ const NWNI=(()=>{
   });
 
   /* ---------------------------------------------------------------- picking and drawing order */
-  const masks=new Map();
+  const masks=new Map(), loose=o=>isObj(o) || (typeof NWNP!=='undefined' && NWNP.isObj(o));     // pieces and placeables: picked where they are solid
   function solidAt(o, wx, wy){
     const img=state.imgCache.get(o.path); if(!img) return true;
     let m=masks.get(o.path);
@@ -274,23 +274,23 @@ const NWNI=(()=>{
   // takes the one before it, then by place in the list); a piece only where its picture is solid
   if(typeof hitObject==='function'){ const h0=hitObject;
     hitObject=function(wx, wy){
-      const L=state.map.objects; if(!L.some(isObj)) return h0(wx,wy);
-      const others=L.filter(o=>!isObj(o)); let ho=null;
+      const L=state.map.objects; if(!L.some(loose)) return h0(wx,wy);
+      const others=L.filter(o=>!loose(o)); let ho=null;
       if(others.length){ state.map.objects=others; try{ ho=h0(wx,wy); } finally { state.map.objects=L; } }
       const K=objKeys(L); let best=null, bk=-Infinity, bi=-1, hk=-Infinity, hi=-1;
       for(let i=0;i<L.length;i++){ const b=L[i]; const e=K.get(b), k=e? e.k : -Infinity;
         if(b===ho){ hk=k; hi=i; }
-        if(!isObj(b) || !effVisible(b) || wx<b.x || wx>b.x+b.w || wy<b.y || wy>b.y+b.h || !solidAt(b,wx,wy)) continue;
+        if(!loose(b) || !effVisible(b) || wx<b.x || wx>b.x+b.w || wy<b.y || wy>b.y+b.h || !solidAt(b,wx,wy)) continue;
         if(k>bk || (k===bk && i>bi)){ best=b; bk=k; bi=i; } }
       if(!best) return ho; if(!ho) return best;
       return (hk>bk || (hk===bk && hi>bi))? ho : best; }; }
   if(typeof paintObjects==='function'){ const p0=paintObjects;
-    paintObjects=function(c, list){ for(const o of list) if(isObj(o)){ ensure(o.path); if(M(o.path)) settle(o); else if(o.sortY==null) o.sortY=-1e8+o.y+o.h/2; } return p0.apply(this, arguments); }; }
+    paintObjects=function(c, list){ for(const o of list) if(isObj(o)){ ensure(o.path); if(M(o.path)) settle(o); else if(o.sortY==null) o.sortY=-1e8+o.y+o.h/2; } else if(typeof NWNP!=='undefined' && NWNP.isObj(o)){ NWNP.ensure(o.path); if(o.sortY==null) NWNP.settle(o); } return p0.apply(this, arguments); }; }
 
   // NWN loaded → the catalog
   if(typeof NWN1!=='undefined'){ const l0=NWN1.load;
     NWN1.load=async function(...a){ const r=await l0.apply(this,a); if(NWN1.ready){ try{ await catalog(); }catch(e){ console.error(e); } } return r; }; }
 
-  return { catalog, ensure, isKey, isObj, parse, keyOf, baseKey, meta, picture, drop, turn, wall, floor, setStyle, styles, sources, setTex, label, CAVES, preview, reveal, dragSnap, objsMoved, footOf, snapFoot,
+  return { tex, isDark, solidAt, catalog, ensure, isKey, isObj, parse, keyOf, baseKey, meta, picture, drop, turn, wall, floor, setStyle, styles, sources, setTex, label, CAVES, preview, reveal, dragSnap, objsMoved, footOf, snapFoot,
     PITCH, S, get ready(){ return S.ready; }, get sets(){ return S.sets; } };
 })();

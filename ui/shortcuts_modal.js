@@ -41,6 +41,7 @@ const KEY_SECTIONS=[
     ['R|Shift+R','Render de NWN2: girar 45° (8 giros; se queda sobre su base)','NWN2 render: turn 45° (8 turns; it stays on its base)',9],
     ['Drag','Archivos → NWN2: arrastra un grupo; llega con la última variación y giro que usaste','Files → NWN2: drag a group; it comes with the last variation and turn you used',9],
     ['Drag','Archivos → NWN · Interiores: arrastra una casilla; encaja sola con las otras (10 m = 400 × 300 px)','Files → NWN · Interiors: drag a tile; it fits with the others by itself (10 m = 400 × 300 px)',12],
+    ['Drag','Archivos → NWN · Objetos: muebles y objetos de NWN; las cosas pequeñas se quedan encima de las mesas · «,» «.» o R giran 45° · E estilos','Files → NWN · Placeables: NWN furniture and objects; small things stay on the tables · «,» «.» or R turn 45° · E styles'],
     [',|.|R','Pieza de interior de NWN: girar 90° (4 giros, sobre su centro)','NWN interior piece: turn 90° (4 turns, about its centre)',12],
     ['W|Shift+W','Pieza de interior de NWN: pared de delante a media altura → entera → quitada','NWN interior piece: front wall at half height → whole → taken away',12],
     ['F|Shift+F','Pieza de interior de NWN: suelo automático (lo dejan las cuevas y lo hundido) → puesto → quitado','NWN interior piece: floor by itself (caves and sunken tiles keep it) → kept → left out',12],

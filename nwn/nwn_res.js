@@ -139,7 +139,7 @@ function NWNResources(){
   }
   function has(name, type, base){ const t=T(type), key=String(name).toLowerCase()+'.'+t, U=S.user;
     if(U.dev.has(key) || (!base && S.haks.some(h=>h.by.has(key)))) return true; if(!base && S.mod && S.mod.erf.by.has(key)) return true; if(U.over.has(key) || S.over.has(key)) return true;
-    return S.keys.some(k=>k.map.has(key)) || U.extra.some(h=>h.by && h.by.has(key)); }
+    return S.keys.some(k=>{ const r=k.map.get(key), b=r && k.bifs[r.bif]; return !!(b && b.src); }) || U.extra.some(h=>h.by && h.by.has(key)); }   // only if its BIF is there
   // a text by number; 0x01000000 and up: the module's own TLK (Mod_CustomTlk)
   const tlk=i=> i>=0x01000000? (S.tlkC? S.tlkC(i&0xFFFFFF) : '') : S.tlk? S.tlk(i) : '';
   const name=ls=> F.locName(ls, F.LANG_ID[S.tlkLang]||0, tlk);
