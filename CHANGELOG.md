@@ -1,5 +1,12 @@
 # Changelog — GateForge
 
+## v13.2 — BG's fighter on his own feet, and a party of six
+- **Fix: the character used for the scale stood on the tip of his shadow**, 13 px above his real place. He now stands on the point the game itself uses (the centre of the BAM, between his feet), marked with BG's green circle.
+- With the BG game loaded he is **the game's human male fighter in plate** (CHMF4…, read from your game, with real colours), in Escala BG, in the walk test and in the preview of the creature tool. Nothing of the game is shipped.
+- **Walk test**: he turns to the 16 directions and moves his legs, at the pace of the game. New choice in the bar: **1 character / party of 6**. The six have different colours, each finds his own way and they stop in formation, apart from each other, only where they can get to.
+- The height in the scale note is now from the feet to the head (without the shadow).
+- Fix: Esc stops the walk (it did nothing).
+
 ## v13.1 — In front and behind, as you want
 - **«+» / «-»** put the chosen objects in front of / behind the next one they touch: a crate on a city wall, a barrel on a dock. **Shift** with them: in front of / behind everything they touch. **0**: back to the automatic order.
 - For every kind of object (NWN2, NWN, Pool of Radiance, ToEE, Lionheart, own pictures) and several at once. Also in the Edit menu and the right-click menu.

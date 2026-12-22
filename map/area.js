@@ -122,29 +122,19 @@ const AREA = (()=>{
 
   /* ---------- reference character («Escala BG»): a BG-sized sprite drawn at the size it will have
      in this map once exported, so the scale is set by eye (the user's own template by default) */
-  const REF={img:null, src:null};
-  function refImg(){
-    let src=null; try{ src=localStorage.getItem('gf.refImg'); }catch(_e){}
-    src=src||(typeof REF_CHAR_DEFAULT!=='undefined'?REF_CHAR_DEFAULT:null); if(!src) return null;
-    if(REF.src!==src){ REF.src=src; REF.img=new Image(); REF.img.onload=()=>markDirty(); REF.img.src=src; }
-    return REF.img.complete && REF.img.naturalWidth ? REF.img : null;
-  }
-  function refRect(){                                   // world rect of the reference (feet = refX, refY)
-    const a=A(), im=refImg(); if(!im || !a.refShow) return null;
-    const s=scaleOf(), w=im.naturalWidth/s, h=im.naturalHeight/s;
-    if(a.refX==null){ a.refX=Math.round(cam.x+cv.clientWidth/cam.zoom/2); a.refY=Math.round(cam.y+cv.clientHeight/cam.zoom/2+h/2); }
-    return {x:a.refX-w/2, y:a.refY-h, w, h, im};
+  // map/hero.js: BG's fighter, standing on the point between his feet (refX, refY)
+  function refRect(){                                   // world rect of the picture
+    const a=A(); if(!a.refShow) return null; const im=HERO.sprite(0,0,null); if(!im) return null;
+    const s=scaleOf();
+    if(a.refX==null){ a.refX=Math.round(cam.x+cv.clientWidth/cam.zoom/2); a.refY=Math.round(cam.y+cv.clientHeight/cam.zoom/2+im.hy/s/2); }
+    return {x:a.refX-im.hx/s, y:a.refY-im.hy/s, w:im.w/s, h:im.h/s, im};
   }
   function drawRef(c){
     const R=refRect(); if(!R) return;
-    const X=w2sX(R.x), Y=w2sY(R.y), W=R.w*cam.zoom, H=R.h*cam.zoom, fx=w2sX(R.x+R.w/2), fy=w2sY(R.y+R.h);
-    c.save();
-    c.beginPath(); c.ellipse(fx,fy,Math.max(4,W*0.55),Math.max(2,W*0.22),0,0,7); c.fillStyle='rgba(0,0,0,.35)'; c.fill();
-    c.strokeStyle='#5fe07a'; c.lineWidth=1.5; c.stroke();
-    c.imageSmoothingEnabled= W<R.im.naturalWidth; c.drawImage(R.im,X,Y,W,H);
-    c.setLineDash([3,3]); c.strokeStyle='rgba(95,224,122,.8)'; c.lineWidth=1; c.strokeRect(X-0.5,Y-0.5,W+1,H+1); c.setLineDash([]);
-    c.font='bold 11px ui-monospace,monospace'; c.fillStyle='#bfffcb'; c.strokeStyle='#0c0e11'; c.lineWidth=3;
-    const lab=`BG · ${Math.round(scaleOf()*100)}%`; c.strokeText(lab,X,Y-5); c.fillText(lab,X,Y-5);
+    const a=A(), X=w2sX(a.refX), Y=w2sY(a.refY), z=cam.zoom/scaleOf(), top=Y-R.im.hy*z;
+    HERO.ring(c,X,Y,z); HERO.draw(c,R.im,X,Y,z);
+    c.save(); c.font='bold 11px ui-monospace,monospace'; c.fillStyle='#bfffcb'; c.strokeStyle='#0c0e11'; c.lineWidth=3; c.textAlign='center';
+    const lab=`BG · ${Math.round(scaleOf()*100)}%`; c.strokeText(lab,X,top-5); c.fillText(lab,X,top-5);
     c.restore();
   }
   const refHit=(P)=>{ const R=refRect(); return R && P.x>=R.x-4/cam.zoom && P.x<=R.x+R.w+4/cam.zoom && P.y>=R.y-4/cam.zoom && P.y<=R.y+R.h+8/cam.zoom ? R : null; };
@@ -223,12 +213,12 @@ const AREA = (()=>{
   function key(e){
     if(typeof IEAREA!=='undefined' && IEAREA.active() && !draft && IEAREA.key(e)) return true;
     if(e.key==='Enter'){ closeDraft(); return true; }
+    if(e.key==='Escape' && walker && [walker,...mates].some(w=>w.path.length)){ for(const w of [walker,...mates]) w.path=[]; markDirty(); return true; }
     if(e.key==='Escape'){ if(draft){ draft=null; markDirty(); return true; } if(sel){ sel=null; renderPanel(); markDirty(); return true; }
       if(typeof IEAREA!=='undefined' && IEAREA.clearSel()){ renderPanel(); markDirty(); return true; } return false; }
     if(e.key==='Backspace' && draft){ draft.pts.length=Math.max(0,draft.pts.length-2); markDirty(); return true; }
     if((e.key==='Delete'||e.key==='Backspace') && sel){ removeSel(); return true; }
     if(e.ctrlKey||e.metaKey) return false;
-    if(e.key==='Escape' && walker && walker.path.length){ walker.path=[]; markDirty(); return true; }
     const k=e.key.toLowerCase(), map={v:'select',s:'sr',h:'ht',l:'lm',w:'wall',n:'entr',t:'travel',g:'tile',p:'walk'};
     if(map[k]){ setTool(map[k]); return true; }
     if(k==='['||k===']'){ size=Math.max(8,Math.min(1200,Math.round(size*(k===']'?1.2:1/1.2)))); syncBar(); markDirty(); return true; }
@@ -273,7 +263,7 @@ const AREA = (()=>{
      by the walls it goes behind; it tells the footstep material and the exit it steps on.
      A click on a ticked door opens / closes it (the object's state, like , and .). */
   let walker=null, walkNight=false, walkLM=null, walkRAF=0, walkLast=0;
-  const WALK_SPEED=110;                                       // BG px a second
+  const WALK_SPEED=135, STEP_PX=9;                            // BG px a second and a frame of the walk (6100.INI: move_scale=9, 15 frames a second)
   function walkGrid(){
     const a=A(), d=dims(), g=new Uint8Array(a.gw*a.gh);
     for(let i=0;i<g.length;i++) g[i]=BLOCKSR.has(a.sr[i])?1:0;
@@ -303,9 +293,27 @@ const AREA = (()=>{
     for(let h=0;h<q.length && h<40000;h++){ const c=q[h], x=c%gw, y=(c/gw)|0; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=x+dx, Y=y+dy; if(X<0||Y<0||X>=gw||Y>=gh) continue; const j=Y*gw+X; if(seen[j]) continue; seen[j]=1; if(!g[j]) return j; q.push(j); } }
     return -1;
   }
+  // the party (v13.2): the leader (walker) and up to five more, two abreast behind him as BG walks
+  let party=6, mates=[]; try{ party=localStorage.getItem('gf.walkN')==='1'? 1 : 6; }catch(_e){}
+  const FORM=[[44,0],[0,56],[44,56],[0,112],[44,112]];                                  // BG px: to his side, behind him
+  // free places round cell t for the others: only ground joined to t, apart from each other, nearest to the formation
+  function places(g, t, x, y, dir){
+    const a=A(), d=dims(), gw=a.gw, gh=a.gh, seen=new Set([t]), q=[t], s=d.s;
+    for(let h=0;h<q.length && q.length<900;h++){ const c=q[h], cx=c%gw, cy=(c/gw)|0; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=cx+dx, Y=cy+dy; if(X<0||Y<0||X>=gw||Y>=gh) continue; const j=Y*gw+X; if(!g[j] && !seen.has(j)){ seen.add(j); q.push(j); } } }
+    const an=dir*Math.PI/8, fx=-Math.sin(an), fy=Math.cos(an), used=[[x,y]], out=[];
+    for(let i=0;i<party-1;i++){ const [sd,bk]=FORM[i], wx=x+(-fy*sd-fx*bk)/s, wy=y+(fx*sd-fy*bk)*0.75/s; let best=null, bd=Infinity;
+      for(const c of q){ const px=(c%gw+0.5)*d.cw, py=(((c/gw)|0)+0.5)*d.ch; let v=Math.hypot(px-wx,(py-wy)/0.75); for(const u of used){ const n=Math.hypot(px-u[0],(py-u[1])/0.75)*s; if(n<26) v+=(26-n)*40; } if(v<bd){ bd=v; best=[px,py]; } }
+      best=best||[x,y]; used.push(best); out.push(best); }
+    return out;
+  }
+  function walkPlace(x, y, dir){
+    const a=A(), d=dims(); walker={x, y, path:[], dir:dir||0, step:0};
+    const g=walkGrid(), t=Math.max(0,Math.min(a.gh-1,Math.floor(y/d.ch)))*a.gw+Math.max(0,Math.min(a.gw-1,Math.floor(x/d.cw)));
+    mates= party>1? places(g,t,x,y,walker.dir).map(p=>({x:p[0], y:p[1], path:[], dir:walker.dir, step:0})) : [];
+  }
   function walkStart(){
-    const a=A(), e0=a.entr[0];
-    walker= e0 ? {x:e0.x, y:e0.y, path:[], dir:e0.orient} : {x:Math.round(cam.x+cv.clientWidth/cam.zoom/2), y:Math.round(cam.y+cv.clientHeight/cam.zoom/2), path:[], dir:0};
+    const e0=A().entr[0];
+    if(e0) walkPlace(e0.x,e0.y,e0.orient); else walkPlace(Math.round(cam.x+cv.clientWidth/cam.zoom/2), Math.round(cam.y+cv.clientHeight/cam.zoom/2), 0);
   }
   function walkClick(P){
     const a=A(), d=dims(), m=state.map;
@@ -323,18 +331,23 @@ const AREA = (()=>{
     const pts=path.slice(1).map(i=>[(i%a.gw+0.5)*cw, (((i/a.gw)|0)+0.5)*ch]);
     if(t0===cell(P.x,P.y) && pts.length) pts[pts.length-1]=[P.x,P.y];
     walker.path=pts; walker.goal=[P.x,P.y];
+    if(mates.length){ const E=pts.length? pts[pts.length-1] : [walker.x,walker.y], dir=orientOf(E[0]-walker.x,E[1]-walker.y);
+      places(g,t0,E[0],E[1],dir).forEach((p,i)=>{ const m1=mates[i]; if(!m1) return; const s1=cell(m1.x,m1.y), was=g[s1]; g[s1]=0; const pa=astar(g,a.gw,a.gh,s1,cell(p[0],p[1])); g[s1]=was;
+        m1.path= pa? pa.slice(1).map(k=>[(k%a.gw+0.5)*cw, (((k/a.gw)|0)+0.5)*ch]) : []; m1.wait=0.08*(i+1); }); }
     if(!walkRAF){ walkLast=performance.now(); walkRAF=requestAnimationFrame(walkStep); }
     markDirty();
   }
   function walkStep(now){
     walkRAF=0; if(!walker || state.mode!=='area' || tool!=='walk'){ return; }
     const dt=Math.min(0.1,(now-walkLast)/1000); walkLast=now;
-    let left=WALK_SPEED/dims().s*dt;
-    while(left>0 && walker.path.length){ const [tx,ty]=walker.path[0], dx=tx-walker.x, dy=ty-walker.y, L=Math.hypot(dx,dy);
-      if(L>1e-6) walker.dir=orientOf(dx,dy);
-      if(L<=left){ walker.x=tx; walker.y=ty; walker.path.shift(); left-=L; } else { walker.x+=dx/L*left; walker.y+=dy/L*left; left=0; } }
+    const s=dims().s;
+    for(const w of [walker,...mates]){
+      let left=WALK_SPEED/s*dt; if(w.wait>0){ w.wait-=dt; continue; }
+      while(left>0 && w.path.length){ const [tx,ty]=w.path[0], dx=tx-w.x, dy=ty-w.y, L=Math.hypot(dx,dy), go=Math.min(L,left);
+        if(L>1e-6) w.dir=orientOf(dx,dy); w.step=(w.step||0)+go*s/STEP_PX;
+        if(L<=left){ w.x=tx; w.y=ty; w.path.shift(); left-=L; } else { w.x+=dx/L*left; w.y+=dy/L*left; left=0; } } }
     walkInfo(); markDirty();
-    if(walker.path.length) walkRAF=requestAnimationFrame(walkStep);
+    if([walker,...mates].some(w=>w.path.length)) walkRAF=requestAnimationFrame(walkStep);
   }
   function walkInfo(){
     const el=$('abWalkInfo'); if(!el || !walker) return;
@@ -352,17 +365,22 @@ const AREA = (()=>{
   function drawWalker(c){
     if(!walker) walkStart();
     walkInfo();
-    const im=refImg(); if(!im) return;
-    const a=A(), d=dims(), s=d.s, w=im.naturalWidth/s, h=im.naturalHeight/s, x0=walker.x-w/2, y0=walker.y-h;
+    if(mates.length!==party-1){ const w=walker; walkPlace(w.x,w.y,w.dir); }
     // path
     if(walker.path.length){ c.save(); c.beginPath(); c.moveTo(w2sX(walker.x),w2sY(walker.y)); for(const [x,y] of walker.path) c.lineTo(w2sX(x),w2sY(y));
       c.setLineDash([4,5]); c.strokeStyle='rgba(95,224,122,.8)'; c.lineWidth=1.5; c.stroke(); c.setLineDash([]); c.restore(); }
+    const all=[walker,...mates].map((m,i)=>[m,i]); for(const [m] of all) HERO.ring(c,w2sX(m.x),w2sY(m.y),cam.zoom/dims().s);
+    all.sort((p,q)=>p[0].y-q[0].y || q[1]-p[1]); for(const [m,i] of all) drawOne(c,m,i);
+  }
+  function drawOne(c, walker, who){
+    const im=HERO.sprite(who, walker.dir, walker.path.length && !(walker.wait>0)? walker.step||0 : null); if(!im) return;
+    const a=A(), d=dims(), s=d.s, w=im.w/s, h=im.h/s, x0=walker.x-im.hx/s, y0=walker.y-im.hy/s;
     const W=Math.max(1,Math.round(w*cam.zoom)), H=Math.max(1,Math.round(h*cam.zoom));
     const tc=document.createElement('canvas'); tc.width=W; tc.height=H; const x=tc.getContext('2d');
-    x.imageSmoothingEnabled=true; if(walker.dir>0 && walker.dir<8){ x.translate(W,0); x.scale(-1,1); } x.drawImage(im,0,0,W,H); x.setTransform(1,0,0,1,0,0);   // faces left / right
+    x.imageSmoothingEnabled=W<im.w; const put=()=>{ if(im.flip){ x.translate(W,0); x.scale(-1,1); } x.drawImage(im.img,0,0,W,H); x.setTransform(1,0,0,1,0,0); }; put();
     // tint by the light at the feet
     const LM=walkTint(), i=Math.max(0,Math.min(a.gh-1,Math.floor(walker.y/d.ch)))*a.gw+Math.max(0,Math.min(a.gw-1,Math.floor(walker.x/d.cw)));
-    if(LM){ x.globalCompositeOperation='multiply'; x.fillStyle=`rgb(${LM[i*3]},${LM[i*3+1]},${LM[i*3+2]})`; x.fillRect(0,0,W,H); x.globalCompositeOperation='destination-in'; x.drawImage(im,0,0,W,H); x.globalCompositeOperation='source-over'; }
+    if(LM){ x.globalCompositeOperation='multiply'; x.fillStyle=`rgb(${LM[i*3]},${LM[i*3+1]},${LM[i*3+2]})`; x.fillRect(0,0,W,H); x.globalCompositeOperation='destination-in'; put(); x.globalCompositeOperation='source-over'; }
     // walls it is behind: what they cover is hidden (the engine dithers it)
     x.globalCompositeOperation='destination-out'; x.globalAlpha=0.75;
     for(const wl of a.walls){ if(!wl.pts || wl.pts.length<6) continue;
@@ -371,9 +389,7 @@ const AREA = (()=>{
       const by= bx1===bx0 ? by0 : by0+(by1-by0)*(walker.x-bx0)/(bx1-bx0); if(walker.y>=by) continue;      // in front of it
       x.beginPath(); for(let k=0;k<wl.pts.length;k+=2){ const X=(wl.pts[k]-x0)*cam.zoom, Y=(wl.pts[k+1]-y0)*cam.zoom; if(k) x.lineTo(X,Y); else x.moveTo(X,Y); } x.closePath(); x.fill(); }
     x.globalAlpha=1; x.globalCompositeOperation='source-over';
-    const fx=w2sX(walker.x), fy=w2sY(walker.y);
-    c.save(); c.beginPath(); c.ellipse(fx,fy,Math.max(4,W*0.5),Math.max(2,W*0.2),0,0,7); c.fillStyle='rgba(0,0,0,.35)'; c.fill(); c.strokeStyle='#5fe07a'; c.lineWidth=1.5; c.stroke();
-    c.drawImage(tc, w2sX(x0), w2sY(y0)); c.restore();
+    c.drawImage(tc, w2sX(x0), w2sY(y0));
   }
   /* ---------- quick exits on the map edges, and the exits / arrival points of the Lionheart map */
   let destVal='';
@@ -539,7 +555,7 @@ const AREA = (()=>{
 
   /* ---------- UI: bar + panel */
   const TOOLS=[['select','🖐','ar_t_select'],['sr','🟫','ar_t_sr'],['ht','⛰','ar_t_ht'],['lm','💡','ar_t_lm'],['wall','🧱','ar_t_wall'],['entr','🚪','ar_t_entr'],['travel','🗺','ar_t_travel'],['walk','🚶','ar_t_walk']];
-  function setTool(tl){ if(tl==='ln' && !(state.map.area&&state.map.area.ln)) tl='lm'; if(tl==='tile' && !state.map.ie) tl='select'; tool=tl; if(tl==='wall') VIEW.walls=true; if(tl==='travel') VIEW.travel=true; if(tl==='entr') VIEW.entr=true; if(tl!=='wall'&&tl!=='travel') draft=null; gridDirty=true; syncBar(); if(state.map.ie && state.mode==='area') renderPanel(); markDirty(); }
+  function setTool(tl){ if(tl==='walk') HERO.want(); if(tl==='ln' && !(state.map.area&&state.map.area.ln)) tl='lm'; if(tl==='tile' && !state.map.ie) tl='select'; tool=tl; if(tl==='wall') VIEW.walls=true; if(tl==='travel') VIEW.travel=true; if(tl==='entr') VIEW.entr=true; if(tl!=='wall'&&tl!=='travel') draft=null; gridDirty=true; syncBar(); if(state.map.ie && state.mode==='area') renderPanel(); markDirty(); }
   function syncBar(){
     const bar=$('areaBar'); if(!bar) return;
     const tools=TOOLS.concat(A().ln?[['ln','🌙','ar_t_ln']]:[]).concat(state.map.ie?[['tile','🧩','ar_t_tile']]:[]);
@@ -565,7 +581,8 @@ const AREA = (()=>{
     if(tool==='walk'){ const a=A();
       h+=`<span class="bb-hint">${t('ar_h_walk')}</span><label class="bb-ctl"><span>${t('ar_walkAt')}</span><select id="abWalkAt"><option value="">—</option>${a.entr.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label>`;
       if(a.flags.night) h+=`<label class="bb-ctl"><input type="checkbox" id="abWalkN" ${walkNight?'checked':''}> 🌙 ${t('ar_walkNight')}</label>`;
-      h+=`<span class="bb-hint" id="abWalkInfo"></span>`; }
+      h+=`<label class="bb-ctl"><span>👥</span><select id="abWalkP"><option value="1">${en()?'1 character':'1 personaje'}</option><option value="6" ${party>1?'selected':''}>${en()?'Party of 6':'Grupo de 6'}</option></select></label><span class="bb-hint" id="abWalkInfo"></span>`;
+      if(!HERO.walks) h+=`<span class="bb-hint" style="color:#e8b54b">⚠ ${en()?'Load the BG game (Dependencies) to see them walk':'Carga el juego de BG (Dependencias) para verlos andar'}</span>`; }
     if(tool==='select') h+=`<span class="bb-hint">${t('ar_h_select')}</span>`;
     if(tool==='tile') h+=`<span class="bb-hint">${t('ar_h_tile')}</span>`;
     if(!state.map.ie) h+=`<button class="mini-btn" id="abCrop" style="margin-left:auto" title="${en()? 'Cut the map to the size of a BG area (BG1\'s largest: 5120×3840 px, at the export scale)' : 'Recorta el mapa al tamaño de un área de BG (la mayor de BG1: 5120×3840 px, a la escala de exportación)'}">✂ ${en()? 'Crop to BG size' : 'Recortar a tamaño BG'}</button>`;
@@ -578,7 +595,8 @@ const AREA = (()=>{
     on('abLm','oninput',e=>lmCol=e.target.value); on('abSize','oninput',e=>{ size=+e.target.value; $('abSizeV').textContent=size; markDirty(); });
     on('abBucket','onclick',()=>{ bucket=!bucket; syncBar(); }); on('abDest','onchange',e=>{ destVal=e.target.value.toUpperCase().replace(/[^A-Z0-9_#-]/g,'').slice(0,8); e.target.value=destVal; });
     bar.querySelectorAll('[data-edge]').forEach(b=>b.onclick=()=>edgeExit(b.dataset.edge)); on('abFromLH','onclick',fromLH);
-    on('abWalkAt','onchange',e=>{ const en_=A().entr.find(x=>String(x.id)===e.target.value); if(en_){ walker={x:en_.x, y:en_.y, path:[], dir:en_.orient}; cam.x=en_.x-cv.clientWidth/cam.zoom/2; cam.y=en_.y-cv.clientHeight/cam.zoom/2; renderMinimap(); walkInfo(); markDirty(); } });
+    on('abWalkAt','onchange',e=>{ const en_=A().entr.find(x=>String(x.id)===e.target.value); if(en_){ walkPlace(en_.x,en_.y,en_.orient); cam.x=en_.x-cv.clientWidth/cam.zoom/2; cam.y=en_.y-cv.clientHeight/cam.zoom/2; renderMinimap(); walkInfo(); markDirty(); } });
+    on('abWalkP','onchange',e=>{ party=+e.target.value===1?1:6; try{ localStorage.setItem('gf.walkN',String(party)); }catch(_e){} if(walker) walkPlace(walker.x,walker.y,walker.dir); markDirty(); });
     on('abWalkN','onchange',e=>{ walkNight=e.target.checked; walkLM=null; markDirty(); });
     on('abFill','onclick',fillAll); on('abAuto','onclick',autoWalls); on('abAutoSR','onclick',autoSR); on('abAutoLM','onclick',autoLM);
     on('abOv','oninput',e=>{ ovAlpha=e.target.value/100; markDirty(); });
@@ -680,11 +698,11 @@ const AREA = (()=>{
     const scaleEnd=()=>{ if(scDrag){ if(scDrag.data.scale!==a.scale) terrUndoPush(scDrag); scDrag=null; } renderPanel(); };
     on('apScale','oninput',e=>scaleTo(e.target.value)); on('apScale','onchange',scaleEnd);
     on('apScaleN','onchange',e=>{ scaleTo(e.target.value); scaleEnd(); });
-    on('apRef','onchange',e=>{ a.refShow=e.target.checked; if(a.refShow){ if(!refVisible()) a.refX=a.refY=null; if(tool!=='select') setTool('select'); } markDirty(); });
-    on('apRefHere','onclick',()=>{ a.refShow=true; a.refX=a.refY=null; if(tool!=='select') setTool('select'); renderPanel(); markDirty(); });
+    on('apRef','onchange',e=>{ a.refShow=e.target.checked; if(a.refShow){ HERO.want(); if(!refVisible()) a.refX=a.refY=null; if(tool!=='select') setTool('select'); } markDirty(); });
+    on('apRefHere','onclick',()=>{ HERO.want(); a.refShow=true; a.refX=a.refY=null; if(tool!=='select') setTool('select'); renderPanel(); markDirty(); });
     on('apRefImg','onclick',()=>{ const fi=document.createElement('input'); fi.type='file'; fi.accept='image/*';
       fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(!f) return; const r=new FileReader();
-        r.onload=()=>{ try{ localStorage.setItem('gf.refImg', r.result); }catch(_e){ REF.src=null; toast(t('ar_refBig'),true); return; } a.refShow=true; renderPanel(); markDirty(); }; r.readAsDataURL(f); };
+        r.onload=()=>{ try{ localStorage.setItem('gf.refImg', r.result); }catch(_e){ toast(t('ar_refBig'),true); return; } a.refShow=true; renderPanel(); markDirty(); }; r.readAsDataURL(f); };
       fi.click(); });
     on('apRefDef','onclick',()=>{ try{ localStorage.removeItem('gf.refImg'); }catch(_e){} renderPanel(); markDirty(); });
     on('apAnimOn','onchange',e=>{ pushUndo(); a.animOn=e.target.checked; renderPanel(); });
@@ -721,9 +739,9 @@ const AREA = (()=>{
   }
   let scDrag=null;
   function scaleInfo(d){
-    const m=state.map, im=refImg();
+    const m=state.map, im=HERO.sprite(0,0,null);
     return `${t('ar_scale_map')} ${mapPxW(m)}×${mapPxH(m)} px → <b>BG ${d.Wp}×${d.Hp} px</b> · ${d.tw}×${d.th} ${t('ar_tiles')}`
-      + (im? `<br>${t('ar_scale_ref',{w:Math.round(im.naturalWidth/d.s),h:Math.round(im.naturalHeight/d.s)})}` : '');
+      + (im? `<br>${t('ar_scale_ref',{w:Math.round(im.w/d.s),h:Math.round(im.hy/d.s)})}` : '');
   }
   function refVisible(){ const a=A(); if(a.refX==null) return false; const x0=cam.x, y0=cam.y, x1=x0+cv.clientWidth/cam.zoom, y1=y0+cv.clientHeight/cam.zoom; return a.refX>x0 && a.refX<x1 && a.refY>y0 && a.refY<y1; }
 
@@ -979,6 +997,8 @@ PARA LLEGAR AL ÁREA
   const selInfo=()=>{ const it=item(sel); return it? {kind:sel.kind, it} : null; };
   function setSel(s){ sel=s; if(s) VIEW[s.kind==='wall'?'walls':s.kind]=true; renderPanel(); markDirty(); }
   function refresh(){ sel=null; draft=null; gridDirty=true; syncBar(); renderPanel(); markDirty(); }
-  return { refImage:refImg, A, dims, prefix, setPrefix, nextRes, markRes, cleanPfx, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
+  // the BG character has been read from the game: the bar and the scale note again
+  function heroReady(){ if(state.mode==='area'){ syncBar(); renderPanel(); } }
+  return { heroReady, walkAt:(x,y)=>{ walkPlace(x,y,0); markDirty(); }, get mates(){ return mates; }, A, dims, prefix, setPrefix, nextRes, markRes, cleanPfx, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
     get tool(){ return tool; } };
 })();

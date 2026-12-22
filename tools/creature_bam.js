@@ -492,15 +492,15 @@ PROBAR RÁPIDO
     const cv=box&&box.querySelector('#cbView'); if(!cv) return;
     const x=cv.getContext('2d'), W=cv.width, H=cv.height; x.clearRect(0,0,W,H);
     for(let y=0;y<H;y+=16) for(let xx=0;xx<W;xx+=16){ x.fillStyle=((xx/16+y/16)&1)?'#262b31':'#2d333a'; x.fillRect(xx,y,16,16); }
-    const fr=actFrames(S.act,S.dir), ref= typeof AREA!=='undefined' && AREA.refImage ? AREA.refImage() : null;
+    const fr=actFrames(S.act,S.dir), ref= typeof HERO!=='undefined'? HERO.sprite(0,S.dir,null) : null;
     if(!fr.length){ x.fillStyle='#8b95a1'; x.font='14px system-ui'; x.fillText(T('Carga un modelo para ver la criatura','Load a model to see the creature'),20,H/2); return; }
     const F=fr[S.tick%fr.length];
-    let top=0, bot=0; for(const f of fr){ top=Math.max(top,f.cy); bot=Math.max(bot,f.h-f.cy); } if(ref) top=Math.max(top,ref.naturalHeight);
+    let top=0, bot=0; for(const f of fr){ top=Math.max(top,f.cy); bot=Math.max(bot,f.h-f.cy); } if(ref) { top=Math.max(top,ref.hy); bot=Math.max(bot,ref.h-ref.hy); }
     const z=Math.max(0.25,Math.min(3, (H-30)/Math.max(1,top+bot))), gy=Math.round(16+top*z), cx=ref? W*0.58 : W/2;
     x.strokeStyle='rgba(255,255,255,.18)'; x.beginPath(); x.moveTo(0,gy+0.5); x.lineTo(W,gy+0.5); x.stroke();
     x.imageSmoothingEnabled=false;
     if(!F.blank) x.drawImage(frameCanvas(F), cx-F.cx*z, gy-F.cy*z, F.w*z, F.h*z);
-    if(ref){ const rw=ref.naturalWidth*z, rh=ref.naturalHeight*z; x.drawImage(ref, W*0.2-rw/2, gy-rh, rw, rh);
+    if(ref){ HERO.draw(x,ref,Math.round(W*0.2),gy,z);
       x.font='12px ui-monospace,monospace'; x.fillStyle='#bfffcb'; x.fillText('BG',W*0.2-8,gy+16); }
     x.fillStyle='#ffd27a'; x.fillRect(cx-2,gy-1,5,3);
     x.font='12px ui-monospace,monospace'; x.fillStyle='#aab3bf'; x.fillText(`${(S.tick%fr.length)+1}/${fr.length} · ${F.w}×${F.h} px · ×${z.toFixed(2)}`,8,H-8);
