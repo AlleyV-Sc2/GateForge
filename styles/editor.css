@@ -829,11 +829,27 @@ body.filedrag,body.filedrag *{cursor:grabbing!important}
 .nvh-c.on i{color:var(--gold);font-weight:600}
 
 /* random dungeon with Lionheart's pieces */
-.lhd-row{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin:7px 0}
-.lhd-row>span{color:var(--muted)}
-.lhd-row>div{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
-.lhd-row small,.lhd-end small{color:var(--muted)}
+#mdlToolModal .modal:has(.lhd){width:min(1300px,96vw)!important}
+.lhd{display:flex;flex-direction:column;gap:14px}
+.lhd-styles{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px}
+.lhd-s{display:flex;flex-direction:column;padding:0;overflow:hidden;background:var(--panel2);border:1px solid var(--line);border-radius:7px;color:var(--muted);cursor:pointer;font:inherit;font-size:12px;text-align:center}
+.lhd-s canvas{display:block;width:100%;aspect-ratio:300/168;background:#14171c}
+.lhd-s span{display:flex;align-items:center;justify-content:center;min-height:36px;padding:4px 6px;line-height:1.25}
+.lhd-s:hover{border-color:var(--muted);color:var(--ink)}
+.lhd-s.on{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.lhd-main{display:grid;grid-template-columns:470px minmax(0,1fr);gap:18px;align-items:start}
+.lhd-row{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:start;margin:0 0 12px}
+.lhd-row>span{color:var(--muted);padding-top:7px}
+.lhd-row>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lhd-c{display:flex;gap:7px;align-items:center;padding:6px 8px 6px 0;cursor:pointer}
+.lhd-c input{accent-color:var(--gold)}
+.lhd-n,.lhd-end small{color:var(--muted)}
+.lhd-n{display:block;margin-left:106px}
 .lhd-o.on{border-color:var(--gold);color:var(--gold)}
-#lhdSeed{width:110px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px;color:var(--ink)}
-#lhdPrev{display:block;width:100%;margin:12px 0;border:1px solid var(--line);border-radius:7px}
+#lhdSeed{width:100px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px;color:var(--ink)}
+#lhdPrev{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:7px}
+.lhd-k{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px;color:var(--muted);font-size:12px}
+.lhd-k i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.lhd-k b{margin-left:auto;font-weight:500;color:var(--ink)}
 .lhd-end{display:flex;justify-content:space-between;align-items:center;gap:14px}
+@media(max-width:1100px){.lhd-styles{grid-template-columns:repeat(5,minmax(0,1fr))}.lhd-main{grid-template-columns:1fr}}

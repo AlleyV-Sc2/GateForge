@@ -1,5 +1,18 @@
 # Changelog — GateForge
 
+## v14 — Random dungeons, rebuilt from the original maps
+- The generator was made again after studying the 200 maps of Lionheart: how their walls, doors, lights, floors and **decoration** are placed.
+- **Nine styles**, chosen by picture: brick sewers, crypts, iron fortress, Inquisition prison, shrine, desert temple, druid refuge, caves and goblin lair.
+- **More complex plans**: rooms in L, T, cross and ring shapes, cut corners, corridors that turn, shortcuts, rooms that share a wall, small treasure rooms, a main room, and rows of cells with bars in the prison. New choices: size (up to huge), layout (big rooms / mixed / maze) and complexity.
+- **Doors, arches, secret doors, gates and stairs**, each with the exact gap it needs. The way in and the way out are placed and ready for the area mode («From Lionheart»).
+- **Whole scenes instead of loose things**: a table with its rug, chairs and candles, coffins with their tombstones, goblin camps with fire and tents, torture rooms… some 1 100 groups learnt from the original maps, each against the side of the wall it was made for. Every room gets those that suit it.
+- Each room has a use of its own (store with barrels and crates, den with tables, camp, torture room, treasure…). The goods of the harbour and the furniture of the houses are used too, where the original dungeons were rather empty.
+- Pillars, round pools, stepped pits, cave lakes, tapestries. **Torches evenly spaced**, with animated flames and warm light on the floor.
+- The floor ends exactly at the walls, and each room has its own.
+- Nothing blocks the way: a scene that would cut off a room is not placed.
+- Doors, columns and water, torches, and fire can be left out. The pieces come in folders: walls · doors, arches and stairs · torches · decoration · fire.
+- A seed of v13.5 gives a different dungeon now.
+
 ## v13.5 — Random dungeons with Lionheart's pieces
 - **Menu Games ▸ Lionheart ▸ 🎲 Random dungeon…**: rooms and corridors made with the game's own walls, floors, torches and decoration. Two styles: **brick sewers / dungeon** and **crypts**.
 - Choose size, shape (big rooms, or corridors and small rooms), how much decoration, and a seed: the same number always gives the same dungeon. The plan is drawn before you make it, with the way in marked in green.
