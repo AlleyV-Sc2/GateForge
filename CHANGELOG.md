@@ -1,5 +1,12 @@
 # Changelog — GateForge
 
+## v13.5 — Random dungeons with Lionheart's pieces
+- **Menu Games ▸ Lionheart ▸ 🎲 Random dungeon…**: rooms and corridors made with the game's own walls, floors, torches and decoration. Two styles: **brick sewers / dungeon** and **crypts**.
+- Choose size, shape (big rooms, or corridors and small rooms), how much decoration, and a seed: the same number always gives the same dungeon. The plan is drawn before you make it, with the way in marked in green.
+- The walls join at the exact distances of the game's own 200 maps (measured on them), in their 8 directions and with cut corners.
+- The result is a normal map with loose pieces, in two folders (walls · torches and decoration): move, delete or add what you like, and do the search map, walls and export as with any Lionheart map. The entrance «Start Here» comes already placed.
+- No doors, stairs or exits yet: add them by hand.
+
 ## v13.4 — NWN1's furniture and scenery as loose objects
 - **Files → NWN · Objetos**: some 1 200 placeables of Neverwinter Nights (tables, beds, barrels, rugs, lamps, books, tombs, trees, wagons…), in folders by kind and with the names of the game. Also those of your own NWN folder (haks, override), under «★ Míos». Menu Games ▸ NWN ▸ Furniture and loose objects.
 - To decorate the **interior pieces** or any other map: same camera, scale and light, each with its shadow. «,» «.» or R turn it 45° · E texture styles, as the pieces.

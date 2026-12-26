@@ -18,7 +18,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v13.4';
+  const VERSION='v13.5';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -444,7 +444,7 @@ const GFSTART=(()=>{
       const w=async function(...a){ if(!G(id).loaded()) await use(id); for(const x of also||[]) if(!G(x).loaded() && S.handles[x]) await use(x); return f.apply(this,a); }; w._gf=true; obj[fn]=w; };
     if(typeof POR2!=='undefined') W(POR2,'dialog','p2'); if(typeof TOEE!=='undefined') W(TOEE,'dialog','te');
     if(typeof NWN1!=='undefined'){ W(NWN1,'dialog','nwn',['nwnu']); W(NWN1,'styles','nwn',['nwnu']); } if(typeof PSTIMP!=='undefined') W(PSTIMP,'dialog','pst');
-    if(typeof IEAREA!=='undefined') W(IEAREA,'openDialog','ie');
+    if(typeof IEAREA!=='undefined') W(IEAREA,'openDialog','ie'); if(typeof LHDUN!=='undefined') W(LHDUN,'dialog','lh');
     // buttons: a .zax without Lionheart comes in without its pieces (they appear once it is loaded); the others ask for their folder themselves
     for(const [b,id,warn] of [['btnZax','lh','zaxBare'],['btnWorldmap','ie'],['btnCreRecolor','ie'],['btnCreBam','pst']]){
       const el=$(b); if(!el || el._gf || typeof el.onclick!=='function') continue; const f=el.onclick;
