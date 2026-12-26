@@ -49,27 +49,33 @@ const OLIT=(()=>{
   /* ---------------------------------------------------------------- pictures already worked out */
   const BUDGET=64e6;                                                      // pixels kept (4 bytes each)
   const cache=new WeakMap(), all=new Set(); let px=0, tick=0, tmp=null, made=0;
-  function make(img, C){
+  const WHOLE=[0,0,1,1];
+  function make(img, C, reg){
     const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height; if(!(w>0&&h>0)) return null;
     const off=typeof OffscreenCanvas!=='undefined'; let cv=tmp;
     if(!cv || !off){ cv= off? new OffscreenCanvas(w,h) : document.createElement('canvas'); tmp=off? cv : null; }
     cv.width=w; cv.height=h; const x=cv.getContext('2d',{willReadFrequently:true}); x.drawImage(img,0,0);
-    const im=x.getImageData(0,0,w,h); work(im.data,C); x.putImageData(im,0,0); made++;
+    const im=x.getImageData(0,0,w,h); if(!C.plain) work(im.data,C); if(C.shade) OSHADE.paint(im.data,w,h,C.shade,reg||WHOLE); x.putImageData(im,0,0); made++;
     const out= off? cv.transferToImageBitmap() : cv; if(off && w*h>4e6){ cv.width=cv.height=1; } return {bm:out, px:w*h, t:0};
   }
-  function apply(img, C){
+  function apply(img, C, reg){
     let m=cache.get(img); if(!m) cache.set(img,m=new Map()); let e=m.get(C.key);
-    if(!e){ try{ e=make(img,C); }catch(err){ console.warn('luz y color', err); e=null; } if(!e) return img;
+    if(!e){ try{ e=make(img,C,reg); }catch(err){ console.warn('luz y color', err); e=null; } if(!e) return img;
       e.m=m; e.key=C.key; m.set(C.key,e); all.add(e); px+=e.px; e.t=++tick; if(px>BUDGET) trim(e); }
     e.t=++tick; return e.bm;
   }
   function trim(keep){ for(const e of [...all].sort((a,b)=>a.t-b.t)){ if(px<BUDGET*0.7) break; if(e===keep) continue; all.delete(e); e.m.delete(e.key); px-=e.px; if(e.bm.close) e.bm.close(); } }
 
   /* ---------------------------------------------------------------- while an object is drawn (objects/mdl16.js) */
-  let CUR=null, off=false, full=false;
-  const set=(o, shadow)=>{ CUR= o && o.fx && !off? compile(o.fx, shadow? 'S' : '') : null; };
+  let CUR=null, REG=null, off=false, full=false;
+  const NONE={};
+  // shadow: a part that is only a shadow · reg: the part of the object that the picture shows (0…1), when it is not all of it
+  function set(o, shadow, reg){
+    CUR=null; REG=reg||null; if(!o || off) return; if(o.fx) CUR=compile(o.fx, shadow? 'S' : ''); const e=shadow? null : OSHADE.of(o); if(!e) return;
+    const k=CUR? CUR.key : ''; let C=e.K.get(k); if(!C){ C={...(CUR||compile(NONE)), key:k+'#'+e.id, shade:e, plain:!CUR}; e.K.set(k,C); } CUR=C;      // the shade of the others on it (objects/obj_shade.js)
+  }
   // the picture to draw instead of img. wait: its smaller copies are on the way (big pictures, map view only) → as it is for now
-  const src=(img, wait)=> !CUR || (wait && !full)? img : apply(img,CUR);
+  const src=(img, wait, reg)=> !CUR || (wait && !full)? img : apply(img,CUR,reg||REG);
   const bake=(img, fx)=> fx? apply(img,compile(fx,'')) : img;             // frames of the animations of the area
 
   /* ---------------------------------------------------------------- measuring the light */
@@ -134,7 +140,7 @@ const OLIT=(()=>{
   function sync(){ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; render(); }); }
   function render(){
     const h=host(); if(!h) return; const sel=state.mode==='place'? selection() : [], main=obj(state.selObj)||sel[0];
-    const s=sel.length? state.lang+'|'+open+'|'+sel.map(o=>o.id).join()+'|'+(main.fx? keyOf(main.fx) : '')+'|'+!!clip+'|'+picking+'|'+state.map.objects.length+'|'+main.path : '';
+    const s=sel.length? state.lang+'|'+open+'|'+sel.map(o=>o.id).join()+'|'+(main.fx? keyOf(main.fx) : '')+'|'+!!main.ns+'|'+!!clip+'|'+picking+'|'+state.map.objects.length+'|'+main.path : '';
     if(s===sig) return; if(h.contains(document.activeElement) && document.activeElement.type==='range' && !armed) return; sig=s;
     if(!sel.length){ h.style.display='none'; h.innerHTML=''; return; }
     h.style.display='block'; const fx=main.fx||{}, same=alike(sel).length, st=stats(main), noSh=st && st.sh<0.01;
@@ -145,6 +151,7 @@ const OLIT=(()=>{
       +`<div class="tp-btns"><button class="mini-btn" id="olReset" ${sel.some(o=>o.fx)?'':'disabled'}>${T('Quitar','Remove')}</button>
       <button class="mini-btn" id="olOrig" ${sel.some(o=>o.fx)?'':'disabled'} title="${T('Mantén pulsado para verlos sin ajustes','Hold to see them without adjustments')}">👁 ${T('Original','Original')}</button>
       <button class="mini-btn" id="olCopy" ${main.fx?'':'disabled'}>${T('Copiar','Copy')}</button><button class="mini-btn" id="olPaste" ${clip?'':'disabled'}>${T('Pegar','Paste')}</button>
+      <button class="mini-btn" id="olShade" data-active="${main.ns?0:1}" title="${T('La sombra de los edificios de NWN2 y NWN que tiene hacia el sol','The shadow of the NWN2 and NWN buildings between it and the sun')}">${main.ns? '☐' : '☑'} ${T('Le da la sombra de otros','Shaded by others')}</button>
       ${same? `<button class="mini-btn" id="olSame" title="${T('Pone este ajuste a todos los objetos del mismo modelo','Gives this adjustment to every object of the same model')}">${T(`A los ${same} iguales`,`To the ${same} alike`)}</button>` : ''}</div></div>`);
     wire(sel, main);
   }
@@ -161,6 +168,7 @@ const OLIT=(()=>{
     const og=$('olOrig'), show=v=>{ if(off!==v){ off=v; markDirty(); } }; og.onpointerdown=e=>{ og.setPointerCapture && og.setPointerCapture(e.pointerId); show(true); }; og.onpointerup=og.onpointercancel=og.onlostpointercapture=()=>show(false);
     $('olCopy').onclick=()=>{ clip={...main.fx}; toast(T('Luz y color copiados: elige otros objetos y pulsa «Pegar»','Light and colour copied: choose other objects and press «Paste»')); sync(); };
     $('olPaste').onclick=()=>{ if(!clip) return; pushUndo(); put(selection(), ()=>clip); sync(); };
+    $('olShade').onclick=()=>{ pushUndo(); const v=!main.ns; for(const o of selection()) if(v) o.ns=true; else delete o.ns; changed(); sync(); };
     const sm=$('olSame'); if(sm) sm.onclick=()=>{ const L=alike(selection()), f=main.fx||null; pushUndo(); put(L, ()=>f); toast(T(`Puesto a ${L.length} objetos más`,`Given to ${L.length} more objects`)); sync(); };
   }
   function auto(){

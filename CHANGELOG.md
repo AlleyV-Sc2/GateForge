@@ -1,5 +1,11 @@
 # Changelog — GateForge
 
+## v14.2 — The shadow of a building, also over what stands in it
+- **The shadows of NWN2 and NWN darken the other objects**: a tree, a cart or a lamp that stands in the shade of a building is no longer drawn in full sun. The shade is worked out from the real direction of the light of those renders, so a tall object can have its foot in the shade and its top in the sun. What is burning (braziers, lamps) stays lit.
+- It goes into the PNG and the area. Moving an object works out again only that one and its neighbours.
+- **View ▸ Shadow of some objects over others** turns it off for the map; the button «Shaded by others» of Light and colour, for one object.
+- The models of Lionheart receive it but do not give it (their sun is another one). Interior pieces, rooms of Pool of Radiance and ToEE do not change.
+
 ## v14.1 — Light and colour of each object
 - **Choose an object and the panel «Light and colour» comes under the list**: brightness, light areas, dark areas, contrast, colour, cold / warm and its shadow. For those that shine too much next to the others.
 - **✨ Match the rest** measures the light of the other objects of the map and gives it a similar one, with one click. **🎯 Match another…**: click the object that has the light you want.

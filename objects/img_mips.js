@@ -67,7 +67,7 @@ const IMIP=(()=>{
     const T=c.getTransform? c.getTransform() : null, sc= T? Math.hypot(T.a,T.b) : 1;
     const p=pick(img, Math.abs(w)*sc); if(!p) return false;
     const kx=w/(img.naturalWidth||img.width), ky=h/(img.naturalHeight||img.height);
-    c.drawImage(typeof OLIT!=='undefined'? OLIT.src(p.img) : p.img, p.sx,p.sy,p.sw,p.sh, x+p.bx*kx, y+p.by*ky, p.bw*kx, p.bh*ky);
+    c.drawImage(typeof OLIT!=='undefined'? OLIT.src(p.img, false, p.img===img? null : [p.bx/(img.naturalWidth||img.width), p.by/(img.naturalHeight||img.height), p.bw/(img.naturalWidth||img.width), p.bh/(img.naturalHeight||img.height)]) : p.img, p.sx,p.sy,p.sw,p.sh, x+p.bx*kx, y+p.by*ky, p.bw*kx, p.bh*ky);
     return true;
   }
   // the useful part of a picture in its own pixels (for culling), when known

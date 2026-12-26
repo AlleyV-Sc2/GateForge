@@ -97,6 +97,7 @@ const GFMENU=(()=>{
         {l:X('Ajustar a la ventana','Fit to window'), k:'Ctrl+0', act:()=> v && v.fit()},
         {sep:1},
         {l:X('Cuadrícula','Grid'), k:"Ctrl+'", chk:()=> v && v.grid(), act:()=> v && v.toggleGrid()},
+        {l:X('Sombra de unos objetos sobre otros','Shadow of some objects over others'), chk:()=>OSHADE.on(), act:()=>OSHADE.toggle()},
         {l:X('Paneles laterales','Side panels'), k:'Tab', chk:()=> v && v.panels(), act:()=> v && v.togglePanels()},
         {l:X('Pantalla completa','Full screen'), k:'F11', chk:()=>!!document.fullscreenElement, act:()=> v && v.fullscreen()},
         {grp:X('Fondo','Background')},

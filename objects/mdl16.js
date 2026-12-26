@@ -343,7 +343,7 @@ function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
   G.sort(cmp); U.sort(cmp);
   const one=it=>{
     const o=it.o, x=X(o.x), y=Y(o.y);
-    try{ OLIT.set(o, it.p && it.p.shadow);                       // its own brightness, colour…
+    try{ OLIT.set(o, it.p && (it.p.shadow || (it.p.mode==='amplify' && !o.fx)), it.p && [it.p.x/it.img.mw, it.p.y/it.img.mh, it.p.cv.width/it.img.mw, it.p.cv.height/it.img.mh]);   // its own light, the shade of the others
       if(it.p){ drawMdlPart(c,o,x,y,unit,it.img,it.p,it.st||null); return; }
       if(it.img){ drawImgFlipped(c,it.img,x,y,o.w*unit,o.h*unit,o.flipH,o.flipV); return; }
       if(it.missing){ if(onMissing) onMissing(o,x,y); return; }
