@@ -9,7 +9,7 @@ function effVisible(o){
 }
 const selSet=new Set();   // MULTI-SELECTION: marked ids; state.selObj = primary (resize handles)
 function selection(){ const out=state.map.objects.filter(o=>selSet.has(o.id)); if(out.length) return out; const o=obj(state.selObj); return o?[o]:[]; }
-function refreshSelRows(){ document.querySelectorAll('.objrow').forEach(n=>{ const id=+n.dataset.id; n.dataset.sel=(id===state.selObj||selSet.has(id))?'1':'0'; }); }
+function refreshSelRows(){ document.querySelectorAll('.objrow').forEach(n=>{ const id=+n.dataset.id; n.dataset.sel=(id===state.selObj||selSet.has(id))?'1':'0'; }); OLIT.sync(); }
 function selectObject(id, add){
   if(add){                                        // Ctrl/Shift+click: toggle within the set
     if(state.selObj!=null) selSet.add(state.selObj);
@@ -26,7 +26,7 @@ function selectMany(ids, add){
   state.selObj = ids.length ? ids[ids.length-1] : (selSet.size?[...selSet][selSet.size-1]:null);
   markDirty(); refreshSelRows(); updateStatus();
 }
-function deselect(){ state.selObj=null; selSet.clear(); markDirty(); document.querySelectorAll('.objrow[data-sel="1"]').forEach(n=>n.dataset.sel='0'); }
+function deselect(){ state.selObj=null; selSet.clear(); markDirty(); document.querySelectorAll('.objrow[data-sel="1"]').forEach(n=>n.dataset.sel='0'); OLIT.sync(); }
 function deleteSelection(){
   const ids=new Set(selection().map(o=>o.id)); if(!ids.size) return;
   if(typeof POR2!=='undefined'){ const rooms=selection().filter(o=>POR2.isPiece(o)); if(rooms.length) for(const o of POR2.objectsIn(rooms)) ids.add(o.id); }   // a room takes its objects
@@ -40,7 +40,7 @@ function clearMarks(){ document.querySelectorAll('.dz-above,.dz-below,.dz-into')
 
 /* ---- render the layer tree (top z first) ---- */
 function renderObjList(){
-  const host=$('objList'); host.innerHTML='';
+  const host=$('objList'); host.innerHTML=''; OLIT.sync();
   const objs=state.map.objects;
   $('objCount').textContent = objs.length ? `${objs.length}` : '';
   const shown=new Set();
@@ -69,7 +69,8 @@ function makeObjRow(o){
   const name=document.createElement('div'); name.className='on'; name.textContent=info?info.name:o.path.split('\\').pop();
   const del=document.createElement('button'); del.className='del'; del.textContent='🗑';
   del.onclick=ev=>{ ev.stopPropagation(); deleteObject(o.id); };
-  row.append(eye,thumb,name,del);
+  const lit=document.createElement('span'); lit.className='ofx'; lit.textContent='☀'; lit.hidden=!o.fx; lit.title= state.lang==='en'? 'With its own light and colour' : 'Con su propia luz y color';
+  row.append(eye,thumb,name,lit,del);
   row.onclick=ev=>selectObject(o.id, ev.ctrlKey||ev.metaKey||ev.shiftKey);
   row.ondblclick=()=>centerOnObject(o.id);
   row.ondragstart=ev=>{ reorderId=o.id; ev.dataTransfer.effectAllowed='move'; ev.dataTransfer.setData('text/plain',''); row.classList.add('dragging'); ev.stopPropagation(); };

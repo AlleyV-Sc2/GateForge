@@ -67,11 +67,13 @@ const IMIP=(()=>{
     const T=c.getTransform? c.getTransform() : null, sc= T? Math.hypot(T.a,T.b) : 1;
     const p=pick(img, Math.abs(w)*sc); if(!p) return false;
     const kx=w/(img.naturalWidth||img.width), ky=h/(img.naturalHeight||img.height);
-    c.drawImage(p.img, p.sx,p.sy,p.sw,p.sh, x+p.bx*kx, y+p.by*ky, p.bw*kx, p.bh*ky);
+    c.drawImage(typeof OLIT!=='undefined'? OLIT.src(p.img) : p.img, p.sx,p.sy,p.sw,p.sh, x+p.bx*kx, y+p.by*ky, p.bw*kx, p.bh*ky);
     return true;
   }
   // the useful part of a picture in its own pixels (for culling), when known
+  // big, and its copies are not ready yet
+  const pending=img=>{ if(!big(img)) return false; const e=M.get(img); return !e || (!e.bb && !e.failed); };
   const bbox=img=>{ const e=M.get(img); return e && e.bb; };
-  return { prepare, pick, draw, bbox, get stats(){ return {queued:queue.length, running, done}; } };
+  return { prepare, pick, draw, bbox, pending, get stats(){ return {queued:queue.length, running, done}; } };
 })();
 if(typeof window!=='undefined') window.IMIP=IMIP;

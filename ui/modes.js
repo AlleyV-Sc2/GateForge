@@ -14,7 +14,7 @@ function setMode(m){
   for(const id of ['terrHead','terrTools']) $(id).style.display = paint?'flex':'none';
   for(const id of ['terrList','terrProps']) $(id).style.display = paint?'block':'none';
   $('objHead').style.display  = place?'flex':'none';
-  $('objList').style.display  = place?'block':'none';
+  $('objList').style.display  = place?'block':'none'; OLIT.sync();
   if(paint){ deselect(); renderTerrList(); } else { brushWX=brushWY=null; }
   if(area){ AREA.syncBar(); AREA.renderPanel(); }
   if(typeof AREAWIN!=='undefined') AREAWIN.place();          // the Area editor window shows only in area mode

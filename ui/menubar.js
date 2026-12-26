@@ -88,6 +88,7 @@ const GFMENU=(()=>{
         {l:X('Voltear en vertical','Flip vertically'), k:'V', en:placeSel, act:()=>flipSel('v')},
         {l:X('Alinear con otro objeto','Align to another object'), k:'A', icon:ICO('align'), en:placeSel, act:()=>click('btnAlign')},
         {l:X('Cambiar el tamaño…','Resize…'), icon:ICO('resize'), en:placeSel, act:()=>click('btnResize')},
+        {l:X('Luz y color…','Light and colour…'), k:'L', icon:ICO('light'), en:placeSel, act:()=>click('btnLight')},
         {sep:1}, ...ZORDER.menu(placeSel) ]},
       { id:'view', l:X('Ver','View'), items:[
         {l:X('Acercar','Zoom in'), k:'Ctrl++', act:()=> v && v.zoomBy(1.25)},
@@ -207,6 +208,8 @@ const GFMENU=(()=>{
         {l:X('Voltear en horizontal','Flip horizontally'), k:'H', icon:ICO('flipH'), act:()=>flipSel('h')},
         {l:X('Voltear en vertical','Flip vertically'), k:'V', act:()=>flipSel('v')},
         {l:X('Alinear con otro objeto','Align to another object'), k:'A', icon:ICO('align'), act:()=>click('btnAlign')},
+        {l:X('Luz y color…','Light and colour…'), k:'L', icon:ICO('light'), act:()=>click('btnLight')},
+        {l:X('Igualar su luz con el resto','Match its light with the rest'), act:()=>OLIT.auto()},
         {sep:1}, ...ZORDER.menu(), {sep:1}, ...view ]
       : [ pst, {l:X('Seleccionar todo','Select all'), k:'Ctrl+A', en:()=>state.map.objects.length>0, act:()=>selectMany(state.map.objects.filter(o=>effVisible(o)).map(o=>o.id),false)}, {sep:1}, ...view ];
       if(hit || selN()){ renderObjList(); markDirty(); }
@@ -235,7 +238,7 @@ const GFMENU=(()=>{
   const TIP={ btnNew:['Nuevo mapa','New map','Ctrl+Alt+N'], btnOpen:['Abrir mapa','Open map','Ctrl+O'], btnSave:['Guardar','Save','Ctrl+S'],
     btnExport:['Exportar imagen PNG','Export PNG image'], btnExportArea:['Exportar área del juego (.zip)','Export game area (.zip)'],
     btnUndo:['Deshacer','Undo','Ctrl+Z'], btnRedo:['Rehacer','Redo','Ctrl+Y'], btnCut:['Cortar','Cut','Ctrl+X'], btnCopy:['Copiar','Copy','Ctrl+C'], btnPaste:['Pegar','Paste','Ctrl+V'],
-    btnResize:['Cambiar el tamaño','Resize'], btnMove:['Mover (arrastra el objeto)','Move (drag the object)'], btnFlipH:['Voltear en horizontal','Flip horizontally','H'], btnAlign:['Alinear con otro objeto','Align to another object','A'],
+    btnResize:['Cambiar el tamaño','Resize'], btnMove:['Mover (arrastra el objeto)','Move (drag the object)'], btnFlipH:['Voltear en horizontal','Flip horizontally','H'], btnAlign:['Alinear con otro objeto','Align to another object','A'], btnLight:['Luz y color del objeto: brillo, contraste, sombra…','Light and colour of the object: brightness, contrast, shadow…','L'],
     btnModePaint:['Modo Terreno: pintar el suelo','Terrain mode: paint the ground'], btnModePlace:['Modo Objetos: colocar y mover objetos','Objects mode: place and move objects'], btnModeArea:['Modo Área IE: mapa de búsqueda, muros, salidas…','IE area mode: search map, walls, exits…'],
     btnViewer:['Visualizador de contenido','Content viewer'], btnBamTool:['MDL16 → BAM (Infinity Engine)','MDL16 → BAM (Infinity Engine)'], btnCreBam:['Criatura → BAM (BG): animación de criatura con la tabla G','Creature → BAM (BG): creature animation with the G table'],
     btnCreRecolor:['Recolorear criatura: animaciones nuevas con otros colores (BG1, BG2, IWD1, IWD2)','Recolour a creature: new animations with other colours (BG1, BG2, IWD1, IWD2)'],
@@ -267,7 +270,7 @@ const GFMENU=(()=>{
   function avail(){
     const sel=selN()>0, place=state.mode==='place';
     const on={ btnUndo:state.undo.length>0, btnRedo:state.redo.length>0, btnCut:sel, btnCopy:sel, btnPaste:!!state.clipboard,
-      btnResize:place&&sel, btnMove:place&&sel, btnFlipH:place&&sel, btnAlign:place&&sel };
+      btnResize:place&&sel, btnMove:place&&sel, btnFlipH:place&&sel, btnAlign:place&&sel, btnLight:place&&sel };
     for(const id in on){ const b=$(id); if(b) b.classList.toggle('off', !on[id]); }
   }
 

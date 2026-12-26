@@ -11,7 +11,8 @@ function renderMinimap(){
   mmx.imageSmoothingEnabled=true;
   if(terrainCanvas.width>0){ const g=DEV.active(); if(g) mmx.filter=DEV.filterCss(); mmx.drawImage(terrainCanvas, ox, oy, mapW*sc, mapH*sc); if(g) mmx.filter='none'; }
   const P2=typeof POR2!=='undefined'? POR2 : null;              // Pool of Radiance rooms are the ground: drawn as pictures
-  if(P2) for(const o of m.objects){ if(!effVisible(o) || !P2.isPiece(o)) continue; const im=state.imgCache.get(o.path); if(im && !IMIP.draw(mmx, im, ox+o.x*sc, oy+o.y*sc, o.w*sc, o.h*sc)) mmx.drawImage(im, ox+o.x*sc, oy+o.y*sc, o.w*sc, o.h*sc); }
+  if(P2) for(const o of m.objects){ if(!effVisible(o) || !P2.isPiece(o)) continue; const im=state.imgCache.get(o.path); if(!im) continue; OLIT.set(o); if(!IMIP.draw(mmx, im, ox+o.x*sc, oy+o.y*sc, o.w*sc, o.h*sc)) mmx.drawImage(im, ox+o.x*sc, oy+o.y*sc, o.w*sc, o.h*sc); }
+  OLIT.set(null);
   mmx.fillStyle='#7fd08c';
   for(const o of m.objects){ if(!effVisible(o) || (P2 && P2.isPiece(o))) continue; mmx.fillRect(ox+(o.x+o.w/2)*sc-1, oy+(o.y+o.h/2)*sc-1, 2,2); }
   const vx=ox+cam.x*sc, vy=oy+cam.y*sc, vw=(cv.clientWidth/cam.zoom)*sc, vh=(cv.clientHeight/cam.zoom)*sc;

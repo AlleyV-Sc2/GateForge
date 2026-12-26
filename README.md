@@ -41,6 +41,7 @@ The area export covers what a static area needs (picture, walls, search/height/l
 - Placement, movement, scaling, H/V flipping.
 - Multi-selection: Ctrl+click, Shift+drag marquee, group move, Del, Ctrl+C/X/V/A; layers panel with draggable folders.
 - **Align to target** (⌖ / `A`): click a reference object, then align the selection (edges, centers, both axes, or base).
+- **Light and colour of each object (v14.1)** (☀ / `L`): brightness, light and dark areas, contrast, colour, warmth and shadow, with *Match the rest* and *Match another…*; without touching the files (`objects/obj_light.js`).
 - `,` / `.` change a model's state (Idle, Open, Closed…); `D` prints its sequence table.
 
 **Infinity Engine area — 🏰 mode and 📦 export**

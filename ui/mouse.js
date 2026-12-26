@@ -42,9 +42,10 @@ cv.addEventListener('mousedown', e=>{
   if((state.mode==='paint'||state.mode==='area') && e.button===0) return;   // pointer events in terrain/brush_engine.js / map/area.js
   if(e.button===0){
     // corner of the selected object? → resize
-    const hnd=resizeHandleAt(mx,my);
+    const hnd=!OLIT.picking && resizeHandleAt(mx,my);
     if(hnd && !(typeof POR2!=='undefined' && POR2.isPiece(obj(state.selObj)))){ const o=obj(state.selObj); dragMode='resize'; resizeData={corner:hnd,ox:o.x,oy:o.y,ow:o.w,oh:o.h,mx,my}; pushUndo(); e.preventDefault(); return; }
     const hit=hitObject(wx,wy);
+    if(OLIT.picked(hit)) return;                     // «Match another…»: this click picks the object with the good light
     if(alignMode){                                   // align mode: this click picks the TARGET
       setAlignMode(false);
       if(hit && !selSet.has(hit.id) && selection().length) showAlignDialog(hit);
@@ -91,7 +92,7 @@ window.addEventListener('mouseup', ()=>{
   if(dragMode==='obj'||dragMode==='resize') renderMinimap(); dragMode=null; stage.dataset.mode=state.mode; });
 cv.addEventListener('mousemove', e=>{ const r=cv.getBoundingClientRect(); const mx=e.clientX-r.left, my=e.clientY-r.top; const wx=s2wX(mx), wy=s2wY(my); updateStatus(wx,wy);
   if(state.mode==='paint'){ if(!PAINT.isBusy()){ brushWX=wx; brushWY=wy; } markDirty(); }
-  else if(!dragMode){ const hnd=resizeHandleAt(mx,my); cv.style.cursor = hnd ? ((hnd==='nw'||hnd==='se')?'nwse-resize':'nesw-resize') : ''; }
+  else if(!dragMode && !OLIT.picking && !alignMode){ const hnd=resizeHandleAt(mx,my); cv.style.cursor = hnd ? ((hnd==='nw'||hnd==='se')?'nwse-resize':'nesw-resize') : ''; }
 });
 cv.addEventListener('mouseleave', ()=>{ if(brushWX!=null){ brushWX=brushWY=null; markDirty(); } cv.style.cursor=''; });
 

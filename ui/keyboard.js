@@ -19,6 +19,7 @@ window.addEventListener('keydown', e=>{
   if(ctrl && !e.altKey && e.key.toLowerCase()==='a'){ selectMany(state.map.objects.filter(o=>effVisible(o)).map(o=>o.id),false); e.preventDefault(); return; }   // also with nothing chosen
   const o=obj(state.selObj);
   if(o){
+    if((e.key==='l'||e.key==='L') && !e.ctrlKey && !e.metaKey && !e.altKey){ if(OLIT.isOpen) OLIT.toggle(false); else OLIT.show(); e.preventDefault(); return; }   // light and colour
     if(ZORDER.key(e)){ e.preventDefault(); return; }            // + - in front / behind · Shift: of everything · 0 automatic
     // --- NWN2 renders: «,» «.» previous / next variation of the group · R / Shift+R turn 45° ---
     if(typeof NWN2!=='undefined' && NWN2.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key===','||e.key==='.'||e.key==='r'||e.key==='R')){

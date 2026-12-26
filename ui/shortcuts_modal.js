@@ -64,6 +64,7 @@ const KEY_SECTIONS=[
     ['H','Voltear en horizontal','Flip horizontally'],
     ['V','Voltear en vertical','Flip vertically'],
     ['A','Alinear con otro objeto (⌖)','Align to another object (⌖)'],
+    ['L','Luz y color de lo elegido: abrir / cerrar (brillo, zonas claras, contraste, color, sombra…)','Light and colour of the selection: open / close (brightness, light areas, contrast, colour, shadow…)',14],
     ['Del|Backspace','Borrar lo elegido','Delete the selection'],
     ['Drag(Corner)','Cambiar el tamaño (mantiene la proporción)','Resize (keeps the aspect)'],
     ['Shift+Drag(Corner)','Cambiar el tamaño libre','Resize freely'],

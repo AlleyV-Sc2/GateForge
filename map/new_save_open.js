@@ -23,6 +23,7 @@ function serializeMap(){
     objects:m.objects.map(o=>{ const r={path:o.path,x:o.x,y:o.y,w:o.w,h:o.h,visible:o.visible!==false,groupId:o.groupId??null,flipH:!!o.flipH,flipV:!!o.flipV};
       if(o.ax!=null){ r.ax=o.ax; r.ay=o.ay; r.anchored=!!o.anchored; } if(o.cat) r.cat=o.cat;
       for(const k of ['seq','rh','zi','sortY','zo','ground','edOnly','coll','door']) if(o[k]!=null) r[k]=o[k];
+      if(o.fx) r.fx={...o.fx};                                   // its light and colour (v14.1)
       return r; }),
     groups:m.groups.map(g=>({id:g.id,name:g.name,collapsed:!!g.collapsed,visible:g.visible!==false})),
     nextGroupId:m.nextGroupId, lhPolys:m.lhPolys||null, lhSpawns:m.lhSpawns||null, p2o:m.p2o||null,
@@ -58,6 +59,7 @@ function loadMap(d){
     if(o.layer!=null) n._oldLayer=true;
     if(o.ax!=null){ n.ax=o.ax; n.ay=o.ay; n.anchored=!!o.anchored; } if(o.cat) n.cat=o.cat;
     for(const k of ['seq','rh','zi','sortY','zo','ground','edOnly','coll','door']) if(o[k]!=null) n[k]=o[k];
+    const fx=OLIT.norm(o.fx); if(fx) n.fx=fx;
     // saves before v7 anchored imported objects on the most opaque frame of the WHOLE file: re-anchor
     // them on their sequence, keeping any manual move (the offset from the old anchor is preserved)
     if(n.ax!=null && (d.version||0)<7){ n._legacy=true; n.anchored=false; if(n.zi==null) n.zi=id; }

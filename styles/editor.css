@@ -853,3 +853,14 @@ body.filedrag,body.filedrag *{cursor:grabbing!important}
 .lhd-k b{margin-left:auto;font-weight:500;color:var(--ink)}
 .lhd-end{display:flex;justify-content:space-between;align-items:center;gap:14px}
 @media(max-width:1100px){.lhd-styles{grid-template-columns:repeat(5,minmax(0,1fr))}.lhd-main{grid-template-columns:1fr}}
+
+/* ---- light and colour of the chosen object (objects/obj_light.js) */
+#objLight{flex:none;border-top:1px solid var(--line);background:var(--panel)}
+#objLight .h-olit{cursor:pointer;user-select:none} .h-olit::before{background:var(--gold)}
+#objLight .h-olit:hover{color:var(--ink)} .h-olit .ol-n{color:var(--gold)} .h-olit .ol-ar{margin-left:auto;font-size:12px}
+.ol-body{padding:0 10px 8px} .ol-body .tp-row{margin:3px 0} .ol-body .tp-row>span:first-child{width:86px} .ol-body .tp-row output{width:34px}
+.ol-body .tp-row.ol-off{opacity:.4} .ol-body .mini-btn:disabled{opacity:.4;pointer-events:none}
+.ol-body .ol-main{border-color:var(--gold);color:var(--gold)}
+.objrow .ofx{color:var(--gold);font-size:11px;flex:none;margin-left:4px}
+#objLight.ol-flash{animation:olflash .9s ease-out} @keyframes olflash{0%{box-shadow:inset 0 0 0 2px var(--gold)}100%{box-shadow:inset 0 0 0 2px transparent}}
+@media (prefers-reduced-motion:reduce){ #objLight.ol-flash{animation:none} }

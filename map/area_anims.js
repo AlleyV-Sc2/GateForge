@@ -77,6 +77,7 @@ const ARANIM=(()=>{
         let src=MDL.toCanvas(mdlRows(e,f), f.width, 0, false, false);
         if(o.flipH||o.flipV){ const t=document.createElement('canvas'); t.width=src.width; t.height=src.height;
           drawSubFlipped(t.getContext('2d'),src,0,0,src.width,src.height,0,0,src.width,src.height,o.flipH,o.flipV); src=t; }
+        if(o.fx) src=OLIT.bake(src,o.fx);                       // its brightness, colour…
         scaledDraw(c, src, r.x*s-X0, r.y*s-Y0, r.w*s, r.h*s);
         const d=c.getImageData(0,0,W,H).data;
         if(g.amp) for(let j=0;j<d.length;j+=4){ const al=d[j+3]/255; d[j]=Math.round(d[j]*al); d[j+1]=Math.round(d[j+1]*al); d[j+2]=Math.round(d[j+2]*al); d[j+3]=(d[j]|d[j+1]|d[j+2])? 255 : 0; }
@@ -121,7 +122,7 @@ const ARANIM=(()=>{
     let done=0, nb=0;
     for(const g of groups){
       for(const it of g.items){
-        const {o,p,S}=it, vk=g.key+'|'+(o.flipH?1:0)+(o.flipV?1:0)+'|'+(o.w/S.mw).toFixed(4)+'|'+(o.h/S.mh).toFixed(4);
+        const {o,p,S}=it, vk=g.key+'|'+(o.flipH?1:0)+(o.flipV?1:0)+'|'+(o.w/S.mw).toFixed(4)+'|'+(o.h/S.mh).toFixed(4)+(o.fx? '|'+OLIT.keyOf(o.fx) : '');
         let v=V.get(vk);
         if(v===undefined){
           v=null;

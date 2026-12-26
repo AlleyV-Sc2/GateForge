@@ -27,7 +27,8 @@ async function renderMapFull(onProgress, opts){
   if(typeof POR2!=='undefined') await POR2.prepareObjects(m);          // Pool of Radiance objects, drawn where they stand
   if(typeof TOEE!=='undefined') await TOEE.prepareObjects(m);          // ToEE objects too
   x.imageSmoothingEnabled=true;
-  paintObjects(x, m.objects.filter(effVisible), 1, v=>v, v=>v, k=>state.imgCache.get(k), null, opts&&opts.skip||null);
+  OLIT.exporting(true);
+  try{ paintObjects(x, m.objects.filter(effVisible), 1, v=>v, v=>v, k=>state.imgCache.get(k), null, opts&&opts.skip||null); } finally{ OLIT.exporting(false); }
   await DEV.bake(c, p=>onProgress&&onProgress(0.7+p*0.3));
   return c;
 }

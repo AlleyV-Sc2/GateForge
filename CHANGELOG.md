@@ -1,5 +1,13 @@
 # Changelog — GateForge
 
+## v14.1 — Light and colour of each object
+- **Choose an object and the panel «Light and colour» comes under the list**: brightness, light areas, dark areas, contrast, colour, cold / warm and its shadow. For those that shine too much next to the others.
+- **✨ Match the rest** measures the light of the other objects of the map and gives it a similar one, with one click. **🎯 Match another…**: click the object that has the light you want.
+- With several objects chosen it changes all of them. **To the N alike**: every object of the same model, whatever its turn. Copy / Paste the adjustment, Remove, and 👁 Original (hold) to compare.
+- Works with every kind of object (NWN2, NWN, Lionheart, Pool of Radiance, ToEE, your own pictures). The files are not touched; it is saved with the map, can be undone, and goes into the PNG, the area and its animations.
+- Black stays black, and the shadow on the ground is not lit up with the building. The adjusted objects have a ☀ in the list.
+- Button ☀ in the toolbar, menu Edit, right click, or **L**.
+
 ## v14 — Random dungeons, rebuilt from the original maps
 - The generator was made again after studying the 200 maps of Lionheart: how their walls, doors, lights, floors and **decoration** are placed.
 - **Nine styles**, chosen by picture: brick sewers, crypts, iron fortress, Inquisition prison, shrine, desert temple, druid refuge, caves and goblin lair.

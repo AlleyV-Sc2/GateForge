@@ -256,6 +256,7 @@ async function mdlFixLegacyLayers(m){
 // mirror everything inside the box.
 function drawSubFlipped(c,img,sx,sy,sw,sh,dx,dy,dw,dh,fh,fv){
   if(!(sw>0&&sh>0&&dw>0&&dh>0)) return;
+  img=OLIT.src(img);                                            // with the light of its object, while the map is drawn (objects/obj_light.js)
   if(!fh&&!fv){ c.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh); return; }
   c.save(); c.translate(dx+(fh?dw:0), dy+(fv?dh:0)); c.scale(fh?-1:1, fv?-1:1); c.drawImage(img,sx,sy,sw,sh,0,0,dw,dh); c.restore();
 }
@@ -342,7 +343,7 @@ function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
   G.sort(cmp); U.sort(cmp);
   const one=it=>{
     const o=it.o, x=X(o.x), y=Y(o.y);
-    try{
+    try{ OLIT.set(o, it.p && it.p.shadow);                       // its own brightness, colour…
       if(it.p){ drawMdlPart(c,o,x,y,unit,it.img,it.p,it.st||null); return; }
       if(it.img){ drawImgFlipped(c,it.img,x,y,o.w*unit,o.h*unit,o.flipH,o.flipV); return; }
       if(it.missing){ if(onMissing) onMissing(o,x,y); return; }
@@ -353,6 +354,7 @@ function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
   };
   for(const it of G) one(it);
   for(const it of U) one(it);
+  OLIT.set(null);
 }
 const cv=$('canvas'), ctx=cv.getContext('2d'), stage=$('stage');
 function resizeCanvas(){
@@ -415,6 +417,7 @@ function drawAmplify(c,img,x,y,w,h,fh,fv){
 }
 // big pictures are drawn from a smaller copy that fits the screen size (objects/img_mips.js)
 function drawImgFlipped(c,img,x,y,w,h,fh,fv){
-  if(!fh&&!fv){ if(!IMIP.draw(c,img,x,y,w,h)) c.drawImage(img,x,y,w,h); return; }
-  c.save(); c.translate(x+(fh?w:0),y+(fv?h:0)); c.scale(fh?-1:1,fv?-1:1); if(!IMIP.draw(c,img,0,0,w,h)) c.drawImage(img,0,0,w,h); c.restore();
+  const whole=()=>OLIT.src(img, IMIP.pending(img));
+  if(!fh&&!fv){ if(!IMIP.draw(c,img,x,y,w,h)) c.drawImage(whole(),x,y,w,h); return; }
+  c.save(); c.translate(x+(fh?w:0),y+(fv?h:0)); c.scale(fh?-1:1,fv?-1:1); if(!IMIP.draw(c,img,0,0,w,h)) c.drawImage(whole(),0,0,w,h); c.restore();
 }
