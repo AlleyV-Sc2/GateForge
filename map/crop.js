@@ -169,7 +169,9 @@ const CROP=(()=>{
     const Hm=Math.max(0,H-1), cl=(v,mx)=>Math.max(0,Math.min(mx,v));
     n.walls=(a.walls||[]).map(w=>{ const p=clipPoly(w.pts,cx,cy,W,H); if(!p.length) return null;
       const b=w.base||[0,0,0,0]; return {...w, pts:p, base:[cl(b[0]-cx,W),cl(b[1]-cy,Hm),cl(b[2]-cx,W),cl(b[3]-cy,Hm)]}; }).filter(Boolean);
-    n.travel=(a.travel||[]).map(t=>{ const p=clipPoly(t.pts,cx,cy,W,H); return p.length? {...t, pts:p} : null; }).filter(Boolean);
+    // exits: the outline, and with it the points where the party walks to and uses it (kept in _ie; 0,0 = none)
+    const mvIe=I=>{ if(!I) return I; const o={...I}; for(const [kx,ky] of [['useX','useY'],['launchX','launchY']]) if(o[kx]||o[ky]){ o[kx]=Math.round(cl(o[kx]-cx,W-1)); o[ky]=Math.round(cl(o[ky]-cy,H-1)); } return o; };
+    n.travel=(a.travel||[]).map(t=>{ const p=clipPoly(t.pts,cx,cy,W,H); return p.length? {...t, pts:p, ...(t._ie? {_ie:mvIe(t._ie)} : {})} : null; }).filter(Boolean);
     n.entr=(a.entr||[]).map(e=>({...e, x:Math.round(e.x-cx), y:Math.round(e.y-cy)})).filter(e=>e.x>=0&&e.y>=0&&e.x<W&&e.y<H);
     if(a.refX!=null && a.refY!=null){ n.refX=a.refX-cx; n.refY=a.refY-cy; if(n.refX<0||n.refY<0||n.refX>=W||n.refY>=H){ n.refX=null; n.refY=null; } }
     if(a.recs) n.recs=cropRecs(a.recs,cx,cy,W,H);

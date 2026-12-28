@@ -1,5 +1,8 @@
 # Changelog — GateForge
 
+## v14.2.1 — Cropping also moves the use point of the exits
+- **✂ Crop to BG size**: the exits kept their use point (the place the party walks to) where it was before the cut, so in a cropped map it fell in another place or outside. Now it moves with the exit. Maps cropped before: open the exit and set its use point again.
+
 ## v14.2 — The shadow of a building, also over what stands in it
 - **The shadows of NWN2 and NWN darken the other objects**: a tree, a cart or a lamp that stands in the shade of a building is no longer drawn in full sun. The shade is worked out from the real direction of the light of those renders, so a tall object can have its foot in the shade and its top in the sun. What is burning (braziers, lamps) stays lit.
 - It goes into the PNG and the area. Moving an object works out again only that one and its neighbours.
