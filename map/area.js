@@ -463,7 +463,9 @@ const AREA = (()=>{
     if(typeof NWN1!=='undefined' && NWN1.has(m)) return NWN1.auto();       // Neverwinter Nights areas: the game's walk meshes
     toast(t('ar_autoSR_w'));
     await Promise.all([...new Set(m.objects.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p)));
-    const a=A(), d=dims(), r=AREAAUTO.searchMap(m, a, d);
+    const rooms= typeof NWNROOMS!=='undefined' && NWNROOMS.has(m); if(rooms && !NWNROOMS.ready()){ toast(state.lang==='en'? '⚠ Load Neverwinter Nights first' : '⚠ Carga antes Neverwinter Nights',true); return; }
+    const a=A(), d=dims(), r=AREAAUTO.searchMap(rooms? {...m, objects:m.objects.filter(o=>!NWNROOMS.isNwn(o))} : m, a, d);
+    if(rooms){ const q=await NWNROOMS.search(m, a, d, r.sr); if(state.map!==m) return; if(q) r.stats.walk=q.walk; }                 // NWN's rooms: the game's own walk meshes
     pushUndo(); a.sr=r.sr; gridDirty=true; renderPanel(); markDirty();
     const old= m.source && m.source.kind==='zax' && !m.lhPolys;
     toast(t('ar_autoSR_done',{w:Math.round(r.stats.walk*100), n:r.stats.objs, p:r.stats.polys})+(old? ' '+t('ar_autoSR_old') : ''), old);
@@ -504,8 +506,11 @@ const AREA = (()=>{
     if(typeof TOEE!=='undefined' && TOEE.has(state.map) && !selection().length) return TOEE.auto();   // ToEE maps
     if(typeof NWN1!=='undefined' && NWN1.has(state.map) && !selection().length) return NWN1.auto();   // Neverwinter Nights areas
     // Lionheart editor markers and effects are invisible in the game → never walls
-    const m=state.map, picked=selection(), objs=(picked.length?picked:m.objects).filter(o=>effVisible(o) && o.h>=40 && o.w>=16 && o.cat!=='ed' && o.cat!=='fx');
-    if(!objs.length){ toast(t('ar_noObjs'),true); return; }
+    const m=state.map, picked=selection();
+    // rooms made with NWN's loose pieces: seen in 3D with their furniture (nwn/nwn_rooms.js), not as one picture each
+    const rooms= typeof NWNROOMS!=='undefined' && NWNROOMS.has(m) && (!picked.length || picked.some(NWNROOMS.isNwn)); if(rooms && !NWNROOMS.ready()){ toast(state.lang==='en'? '⚠ Load Neverwinter Nights first' : '⚠ Carga antes Neverwinter Nights',true); return; }
+    const objs=(picked.length?picked:m.objects).filter(o=>effVisible(o) && o.h>=40 && o.w>=16 && o.cat!=='ed' && o.cat!=='fx' && !(rooms && NWNROOMS.isNwn(o)));
+    if(!objs.length && !rooms){ toast(t('ar_noObjs'),true); return; }
     toast(t('ar_autoWalls',{n:objs.length})); pushUndo();
     await Promise.all([...new Set(objs.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p)));
     const a=A(), ids=new Set(objs.map(o=>o.id)); a.walls=a.walls.filter(w=>!(w.auto && ids.has(w.objId)));
@@ -514,6 +519,8 @@ const AREA = (()=>{
       if(++k%20===0) await new Promise(r=>setTimeout(r,0));
       for(const W of objWalls(o)){ a.walls.push({id:a.nextId++, pts:W.pts, base:W.base, flags:13, auto:true, objId:o.id}); made++; }
     }
+    if(rooms){ const W=await NWNROOMS.walls(m); if(state.map!==m) return; const mine=new Set(m.objects.filter(NWNROOMS.isNwn).map(o=>o.id));
+      a.walls=a.walls.filter(w=>!(w.auto && (w.nwnRooms || mine.has(w.objId)))); for(const w of W){ a.walls.push({id:a.nextId++, pts:w.pts, base:w.base, flags:13, auto:true, nwnRooms:true}); made++; } }
     renderPanel(); markDirty(); toast(t('ar_wallsMade',{n:made}));
   }
 

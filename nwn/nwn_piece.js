@@ -74,6 +74,10 @@ const NWNPIECE=(()=>{
         for(let c=0;c<3;c++) tr(M, v[f[t+c]*3], v[f[t+c]*3+1], v[f[t+c]*3+2], Q, c*3);
         if(Math.max(Q[2],Q[5],Q[8])>WALK_Z+WALK_D) continue;
         raster(Q[0],Q[1],Q[3],Q[4],Q[6],Q[7],(k,l0,l1,l2)=>{ const z=l0*Q[2]+l1*Q[5]+l2*Q[8]; if(!(walkZ[k]>=z)) walkZ[k]=z; }); } });
+    // the walk mesh whole, turned like the picture: where one stands and what blocks the way (nwn_rooms.js)
+    const walk={P:[], M:[]};
+    model.nodes.forEach((N,ni)=>{ const me=N.mesh; if(!me || !me.aabb || !me.faces.length) return; const M=W[ni], v=me.verts, f=me.faces, q=[0,0,0];
+      for(let t=0;t<f.length;t++){ tr(M, v[f[t]*3], v[f[t]*3+1], v[f[t]*3+2], q, 0); walk.P.push(rx(q[0],q[1]), ry(q[0],q[1]), q[2]); if(t%3===0) walk.M.push(me.mats[t/3]|0); } });
     const nearWalk=(x,y,z)=>{ const k=cellOf(x,y); return k>=0 && walkZ[k]===walkZ[k] && Math.abs(z-walkZ[k])<WALK_D; };
     model.nodes.forEach((N,ni)=>{
       const me=N.mesh; if(!me || me.aabb || !me.vN || !me.faces.length || (!me.render && !me.tex) || N.alpha<0.02 || (bg && me.tilefade)) return;
@@ -160,7 +164,7 @@ const NWNPIECE=(()=>{
     // the floor square is always in the picture: the tile's centre (its foot) at the same place of every piece
     for(const [x,y] of [[-5,-5],[5,-5],[-5,5],[5,5]]) grow(rx(x,y),ry(x,y),0);
     const ppm=o.ppm, Ux=Math.ceil(-uL*ppm)+2, Wp=Ux+Math.ceil(uR*ppm)+2, Vt=Math.ceil(vTop*ppm)+2, Hp=Vt+Math.ceil(-vBot*ppm)+2;
-    return { groups:list, box, stats, empty:!stats.kept, frame:{x0:-Ux/ppm, top:Vt/ppm, W:Wp, H:Hp}, foot:[Ux,Vt], ppm, turn:o.turn&3, yaw:+o.yaw||0, wall:o.wall, floor:fl, keepFloor };
+    return { groups:list, box, stats, empty:!stats.kept, frame:{x0:-Ux/ppm, top:Vt/ppm, W:Wp, H:Hp}, foot:[Ux,Vt], ppm, turn:o.turn&3, yaw:+o.yaw||0, wall:o.wall, floor:fl, keepFloor, walk };
   }
   // a scene for nwn_render.js: the BG light, sun and shadows
   const scene=(b)=>({ W:1, H:1, groups:b.groups, box:b.box, maxTop:0, walk:null, light:{amb:[0.42,0.44,0.5], dif:[1,0.93,0.8], shadows:true, interior:true, night:false} });

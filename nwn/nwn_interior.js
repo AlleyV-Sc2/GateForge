@@ -180,7 +180,7 @@ const NWNI=(()=>{
      the renders of NWN2 take the picture of that turn, and anything else (Lionheart, your pictures) only changes place.
      On a black map (without a ground) the walls are put as in BG ('b'); W changes them.
      The search map, the exits and the rest of the area go with them; the walls are left out (they are made again with
-     ⚙️ Automatic) and the map grows if it needs to. */
+     🤖 Walls from objects, nwn_rooms.js) and the map grows if it needs to. */
   function changeView(to){ return queue(async()=>{
     const m=state.map, L=m.objects, rooms=L.filter(isObj), from=viewHere(); if(to==null) to= from? 0 : 4;
     if(!rooms.length){ S.last.view=to; saveLast(); toast(X('Este mapa no tiene piezas de NWN: la vista queda puesta para las próximas','This map has no NWN pieces: the view is set for the next ones')); return; }
@@ -210,7 +210,7 @@ const NWNI=(()=>{
     fitMap(m);
     S.last.view=to; saveLast(); if(P1) P1.objsMoved(L);
     if(typeof fitView==='function') fitView();
-    if(black) S.last.wall='b'; saveLast(); after('🎥 '+X('Vista: ','View: ')+X(...VIEW[to])+(black? ' · '+X('paredes como en BG (W las cambia)','walls as in BG (W changes them)') : '')+(hadWalls? ' · '+X('vuelve a hacer los muros con ⚙️ Automático','make the walls again with ⚙️ Automatic') : ''));
+    if(black) S.last.wall='b'; saveLast(); after('🎥 '+X('Vista: ','View: ')+X(...VIEW[to])+(black? ' · '+X('paredes como en BG (W las cambia)','walls as in BG (W changes them)') : '')+(hadWalls? ' · '+X('los muros se han quitado: hazlos otra vez con 🤖 Muros desde objetos','the walls were taken away: make them again with 🤖 Walls from objects') : ''));
   }); }
   // undo of the change of view: the objects and the area together
   function viewSnap(){ const a= state.map.area && typeof AREA!=='undefined'? AREA.snap() : null; if(a && a.data.recs) a.data.recs=JSON.parse(JSON.stringify(a.data.recs)); return {kind:'view', objs:snapshot(), area:a}; }

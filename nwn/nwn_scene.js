@@ -14,6 +14,7 @@
 const NWNSCENE=(()=>{
   const F= typeof NWNF!=='undefined'? NWNF : require('./nwn_formats.js');
   const MDL= typeof NWNMDL!=='undefined'? NWNMDL : require('./nwn_mdl.js');
+  const NOWALK=new Set([0,2,7,8,15,16,17]);                       // surfacemat.2da: not walked on
   const col=v=>{ v=Number(v)||0; return [(v&255)/255, ((v>>8)&255)/255, ((v>>16)&255)/255]; };   // 0x00BBGGRR
 
   async function model(R, cache, name){
@@ -64,7 +65,8 @@ const NWNSCENE=(()=>{
     const S=Math.sin(48.6*Math.PI/180), C=Math.cos(48.6*Math.PI/180);
 
     // walk triangles of a model (tiles: AABB nodes; .pwk / .dwk: their meshes, pick(name) chooses which)
-    function addWalk(m, x, y, z, ang, pick){
+    // solid: furniture always blocks the way, whatever material its mesh names (nobody walks on a placeable in the game)
+    function addWalk(m, x, y, z, ang, pick, solid){
       if(!m) return; const ca=Math.cos(ang), sa=Math.sin(ang), W=MDL.worldMatrices(m);
       m.nodes.forEach((N,ni)=>{ const me=N.mesh; if(!me || !me.faces.length) return;
         if(pick? !pick(N.name) : !me.aabb) return;
@@ -72,7 +74,7 @@ const NWNSCENE=(()=>{
         for(let i=0;i<f.length;i+=3){ for(let c=0;c<3;c++){ const k=f[i+c]*3, lx=v[k], ly=v[k+1], lz=v[k+2];
             const mx=M[0]*lx+M[4]*ly+M[8]*lz+M[12], my=M[1]*lx+M[5]*ly+M[9]*lz+M[13], mz=M[2]*lx+M[6]*ly+M[10]*lz+M[14];
             WP.push(x+ca*mx-sa*my, y+sa*mx+ca*my, z+mz); }
-          WM.push(me.mats[i/3]|0); } });
+          const mt=me.mats[i/3]|0; WM.push(solid && !NOWALK.has(mt)? 7 : mt); } });
     }
     async function walkFile(name, type){
       name=String(name||'').toLowerCase(); const key=name+'.'+type; if(cache.has(key)) return cache.get(key);
@@ -127,7 +129,7 @@ const NWNSCENE=(()=>{
       const id='plc:'+objects.length;
       objects.push({id, kind:'placeable', tag:p.Tag||'', name:R.name(p.LocName)||p.Tag||mn, model:String(mn).toLowerCase(), x:p.X, y:p.Y, z:p.Z, bearing:p.Bearing||0, template:p.TemplateResRef||'', static:!!p.Static});
       add(m, p.X, p.Y, p.Z, p.Bearing||0, id);
-      if(opts.walk!==false) addWalk(await walkFile(mn,'pwk'), p.X, p.Y, p.Z, p.Bearing||0, ()=>true);
+      if(opts.walk!==false) addWalk(await walkFile(mn,'pwk'), p.X, p.Y, p.Z, p.Bearing||0, ()=>true, true);
     }
     const GD=opts.doors? await R.twoda('genericdoors') : null, DT=opts.doors? await R.twoda('doortypes') : null;
     for(const d of (opts.doors? git['Door List']||[] : [])){

@@ -132,6 +132,30 @@ const NWN1=(()=>{
       songs:null, rest:null, variables:[], tiled:[], actors:[], triggers:[], infos:[], containers:[], doors:[], anims:[], ambients:[], spawns:[], notes:[], traps:[], explored:'', wedDoors:[], wedOverlays:null };
     if(!Array.isArray(a.recs.notes)) a.recs.notes=[]; return a.recs;
   }
+  // walls: a spot is a wall where the picture is nearer the camera than the floor at that spot, and someone can
+  // stand on that floor (a street behind a roof, the ground behind a fence); deep water and the inside of
+  // buildings are left out: nobody stands there. Out: the polygons and the floor's height grid
+  function wallsOf(G, sc, ppm, top, tab){
+    const W=sc.W*10, H=sc.H*10, HC=0.5, hw=Math.ceil(W/HC)+1, hh=Math.ceil(H/HC)+1, zlo=new Float32Array(hw*hh).fill(NaN), zhi=new Float32Array(hw*hh).fill(NaN), hsr=new Uint8Array(hw*hh);
+    const P=sc.walk.P, WM=sc.walk.M;
+    for(let f=0;f<P.length;f+=9){ const ax=P[f],ay=P[f+1],az=P[f+2],bx=P[f+3],by=P[f+4],bz=P[f+5],cx=P[f+6],cy=P[f+7],cz=P[f+8];
+      const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy); if(Math.abs(den)<1e-9) continue;
+      const i0=Math.max(0,Math.floor(Math.min(ax,bx,cx)/HC)), i1=Math.min(hw-1,Math.ceil(Math.max(ax,bx,cx)/HC)), j0=Math.max(0,Math.floor(Math.min(ay,by,cy)/HC)), j1=Math.min(hh-1,Math.ceil(Math.max(ay,by,cy)/HC));
+      for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const px=i*HC, py=j*HC;
+        const l0=((by-cy)*(px-cx)+(cx-bx)*(py-cy))/den, l1=((cy-ay)*(px-cx)+(ax-cx)*(py-cy))/den, l2=1-l0-l1;
+        if(l0<-0.02||l1<-0.02||l2<-0.02) continue;
+        const z=l0*az+l1*bz+l2*cz, k=j*hw+i; if(!(z>=zlo[k])) zlo[k]= isNaN(zlo[k])? z : Math.min(zlo[k],z);
+        if(!(z<=zhi[k])){ zhi[k]= isNaN(zhi[k])? z : Math.max(zhi[k],z); hsr[k]=tab[WM[f/9]]; } } }
+    const span=G.d1-G.d0, thr=Math.round(0.6/span*65535), occ=new Uint8Array(G.gw*G.gh), F=new Float32Array(G.gw*G.gh);
+    for(let gy=0;gy<G.gh;gy++) for(let gx=0;gx<G.gw;gx++){ const k=gy*G.gw+gx;
+      if(!G.mat[k] || BLOCK.has(tab[G.mat[k]-1]) || G.dv[k]===65535 || G.dv[k]>=G.dw[k]-thr) continue;
+      occ[k]=1;
+      const px=(gx+0.5)*G.cell, py=(gy+0.5)*G.cell, A=top-py/ppm, D=G.d0+G.dv[k]/65535*span, y=SE*A+CE*D, z=CE*A-SE*D, x=px/ppm;
+      const hk=Math.max(0,Math.min(hh-1,Math.round(y/HC)))*hw+Math.max(0,Math.min(hw-1,Math.round(x/HC)));
+      let zg= zhi[hk]<=z+0.3? zhi[hk] : zlo[hk]; if(isNaN(zg)) zg=z;
+      F[k]=Math.max(py,(top-SE*y-CE*zg)*ppm); }
+    return { WP:POR2AUTO.wallPolys({G:occ, F, gw:G.gw, gh:G.gh, CELL:G.cell}, 32), zhi, hsr, hw, hh, HC };
+  }
   // r: a render made with {grid}; writes into the open map's area
   async function apply(m, r, file){
     const G=r.grid, sc=r.scene, ppm=r.ppm, top=r.top, tab=await srTable();
@@ -156,28 +180,8 @@ const NWN1=(()=>{
       const v=lit/n/255;
       for(let c=0;c<3;c++) lm[i*3+c]=Math.round(255*Math.min(1,(L.amb[c]+L.dif[c]*v)/(L.amb[c]+L.dif[c]*flat)));
     }
-    // --- walls: a spot is a wall where the picture is nearer the camera than the floor at that spot, and someone can
-    //     stand on that floor (a street behind a roof, the ground behind a fence); deep water and the inside of
-    //     buildings are left out: nobody stands there
-    const W=sc.W*10, H=sc.H*10, HC=0.5, hw=Math.ceil(W/HC)+1, hh=Math.ceil(H/HC)+1, zlo=new Float32Array(hw*hh).fill(NaN), zhi=new Float32Array(hw*hh).fill(NaN), hsr=new Uint8Array(hw*hh);
-    const P=sc.walk.P, WM=sc.walk.M;
-    for(let f=0;f<P.length;f+=9){ const ax=P[f],ay=P[f+1],az=P[f+2],bx=P[f+3],by=P[f+4],bz=P[f+5],cx=P[f+6],cy=P[f+7],cz=P[f+8];
-      const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy); if(Math.abs(den)<1e-9) continue;
-      const i0=Math.max(0,Math.floor(Math.min(ax,bx,cx)/HC)), i1=Math.min(hw-1,Math.ceil(Math.max(ax,bx,cx)/HC)), j0=Math.max(0,Math.floor(Math.min(ay,by,cy)/HC)), j1=Math.min(hh-1,Math.ceil(Math.max(ay,by,cy)/HC));
-      for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const px=i*HC, py=j*HC;
-        const l0=((by-cy)*(px-cx)+(cx-bx)*(py-cy))/den, l1=((cy-ay)*(px-cx)+(ax-cx)*(py-cy))/den, l2=1-l0-l1;
-        if(l0<-0.02||l1<-0.02||l2<-0.02) continue;
-        const z=l0*az+l1*bz+l2*cz, k=j*hw+i; if(!(z>=zlo[k])) zlo[k]= isNaN(zlo[k])? z : Math.min(zlo[k],z);
-        if(!(z<=zhi[k])){ zhi[k]= isNaN(zhi[k])? z : Math.max(zhi[k],z); hsr[k]=tab[WM[f/9]]; } } }
-    const span=G.d1-G.d0, thr=Math.round(0.6/span*65535), occ=new Uint8Array(G.gw*G.gh), F=new Float32Array(G.gw*G.gh);
-    for(let gy=0;gy<G.gh;gy++) for(let gx=0;gx<G.gw;gx++){ const k=gy*G.gw+gx;
-      if(!G.mat[k] || BLOCK.has(tab[G.mat[k]-1]) || G.dv[k]===65535 || G.dv[k]>=G.dw[k]-thr) continue;
-      occ[k]=1;
-      const px=(gx+0.5)*G.cell, py=(gy+0.5)*G.cell, A=top-py/ppm, D=G.d0+G.dv[k]/65535*span, y=SE*A+CE*D, z=CE*A-SE*D, x=px/ppm;
-      const hk=Math.max(0,Math.min(hh-1,Math.round(y/HC)))*hw+Math.max(0,Math.min(hw-1,Math.round(x/HC)));
-      let zg= zhi[hk]<=z+0.3? zhi[hk] : zlo[hk]; if(isNaN(zg)) zg=z;
-      F[k]=Math.max(py,(top-SE*y-CE*zg)*ppm); }
-    const WP=POR2AUTO.wallPolys({G:occ, F, gw:G.gw, gh:G.gh, CELL:G.cell}, 32), Hm=mapPxH(m)-1, cy=v=>Math.max(0,Math.min(Hm,v));
+    // --- walls
+    const {WP, zhi, hsr, hw, hh, HC}=wallsOf(G, sc, ppm, top, tab), Hm=mapPxH(m)-1, cy=v=>Math.max(0,Math.min(Hm,v));
     const Wm=mapPxW(m), WPin=WP.map(w=>({...w, pts:w.pts.map((v,i)=>i%2? v-OY : v-OX), base:[w.base[0]-OX,w.base[1]-OY,w.base[2]-OX,w.base[3]-OY]}))
       .filter(w=>{ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; for(let i=0;i<w.pts.length;i+=2){ x0=Math.min(x0,w.pts[i]); x1=Math.max(x1,w.pts[i]); y0=Math.min(y0,w.pts[i+1]); y1=Math.max(y1,w.pts[i+1]); } return x1>0 && y1>0 && x0<Wm && y0<=Hm; });
     a.walls=a.walls.filter(w=>!w.nwn).concat(WPin.map(w=>({id:a.nextId++, pts:w.pts, base:[w.base[0],cy(w.base[1]),w.base[2],cy(w.base[3])], flags:13, auto:true, nwn:true})));
@@ -418,7 +422,7 @@ const NWN1=(()=>{
     (async()=>{ for(const m of mods){ const n=await modName(m); const op=[...selM.options].find(x=>x.value===m.file); if(op && n!==m.file) op.textContent=`${isUser(m)? '★ ' : ''}${n} — ${m.file}${m.kind==='userdir'? ' '+T('(carpeta)','(folder)') : ''}`; } })();
   }
 
-  return { load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
+  return { wallsOf, srTable, BLOCK, job, load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
     get userReady(){ return !!userFiles; }, get userInfo(){ return userInfo; }, isUser,
     get ready(){ return ready; }, get R(){ return R; }, has:m=>!!(m && m.source && m.source.kind==='nwn'),
     get counts(){ return {modules:modules().length, mine:modules().filter(isUser).length}; } };
