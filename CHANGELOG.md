@@ -1,5 +1,11 @@
 # Changelog — GateForge
 
+## v14.4 — Layers over the pieces, to cover what is left over
+- **⬛ Cover** (Terrain mode): a black layer that goes **over** the pieces and objects. Paint on it and what is under it is covered: floor that shows outside a wall, lava, water, the edge of a tile…
+- **Any texture or colour layer can go over**: choose the layer and tick «Over the pieces and objects». In the list, a line says where the pieces are.
+- **⬠ Shape (F)**: click the corners and it is filled whole, with a clean edge. Enter, double click or the first corner close it; with Ctrl, it erases. For covering straight walls, and for any other layer too.
+- It goes into the picture and into the area, and Ctrl+Z works as always. What is covered in black counts as an obstacle in the automatic search map.
+
 ## v14.3.1 — The automatic understands rooms made with NWN pieces
 - **Automatic walls**: in a map made with NWN's interior pieces, each piece came out as one wall that covered its whole floor, so in the game the party would have been hidden. Now the rooms and the NWN furniture are seen in 3D, and only what really hides someone makes a wall.
 - **Automatic search map**: in those maps it uses the walking meshes of the game: the floor of each room, blocked by walls and furniture, and nothing outside.

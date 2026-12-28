@@ -196,7 +196,7 @@ const NWNI=(()=>{
     // the middle of the rooms stays where it is
     let px=0, py=0; for(const o of rooms){ const [x,y]=footOf(o); px+=x/rooms.length; py+=y/rooms.length; }
     const go=(x,y)=>{ const X_=x-px, Y=-(y-py)/SE; return [px+c*X_-s*Y, py-SE*(s*X_+c*Y)]; };
-    const black=to && !(m.terrainLayers||[]).length;
+    const black=to && !hasGround(m), painted=(m.terrainLayers||[]).some(L=>isOver(L) && L.mask && !L.mask.isEmpty());
     const jobs=L.map(o=>[o, go(...foot(o)), foot(o)]);
     // the rooms on one exact grid, measured from the first one
     if(jobs.length){ const J=jobs.filter(j=>isObj(j[0])), a=J[0][1].map(Math.round); for(const j of J) if(viewOf(j[0])!==to){ const g=gridNear(a, j[1][0], j[1][1], to); if(Math.hypot(g[0]-j[1][0], g[1]-j[1][1])<6) j[1]=g; } }
@@ -210,7 +210,7 @@ const NWNI=(()=>{
     fitMap(m);
     S.last.view=to; saveLast(); if(P1) P1.objsMoved(L);
     if(typeof fitView==='function') fitView();
-    if(black) S.last.wall='b'; saveLast(); after('🎥 '+X('Vista: ','View: ')+X(...VIEW[to])+(black? ' · '+X('paredes como en BG (W las cambia)','walls as in BG (W changes them)') : '')+(hadWalls? ' · '+X('los muros se han quitado: hazlos otra vez con 🤖 Muros desde objetos','the walls were taken away: make them again with 🤖 Walls from objects') : ''));
+    if(black) S.last.wall='b'; saveLast(); after('🎥 '+X('Vista: ','View: ')+X(...VIEW[to])+(black? ' · '+X('paredes como en BG (W las cambia)','walls as in BG (W changes them)') : '')+(hadWalls? ' · '+X('los muros se han quitado: hazlos otra vez con 🤖 Muros desde objetos','the walls were taken away: make them again with 🤖 Walls from objects') : '')+(painted? ' · '+X('lo pintado por encima no gira','what is painted over does not turn') : ''));
   }); }
   // undo of the change of view: the objects and the area together
   function viewSnap(){ const a= state.map.area && typeof AREA!=='undefined'? AREA.snap() : null; if(a && a.data.recs) a.data.recs=JSON.parse(JSON.stringify(a.data.recs)); return {kind:'view', objs:snapshot(), area:a}; }

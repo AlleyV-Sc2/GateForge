@@ -6,7 +6,7 @@
 function terrainCoverage(){
   const m=state.map, W=mapPxW(m), H=mapPxH(m), k=Math.max(W,H)/256, ow=Math.max(1,Math.round(W/k)), oh=Math.max(1,Math.round(H/k));
   const acc=new Uint8Array(ow*oh), a=new Uint8Array(ow*oh);
-  for(const L of m.terrainLayers){ if(L.visible===false || (L.opacity??1)<0.02 || L.type==='curb') continue;
+  for(const L of m.terrainLayers){ if(L.visible===false || (L.opacity??1)<0.02 || L.type==='curb' || isOver(L)) continue;
     if(L.kind==='lhground' || !L.mask){ return 1; }
     L.mask.sampleAlpha(0,0,ow,oh,k,a); for(let i=0;i<a.length;i++) if(a[i]>acc[i]) acc[i]=a[i]; }
   let s=0; for(let i=0;i<acc.length;i++) s+=acc[i]; return s/(255*acc.length);
@@ -29,6 +29,7 @@ async function renderMapFull(onProgress, opts){
   x.imageSmoothingEnabled=true;
   OSHADE.finish(); OLIT.exporting(true);
   try{ paintObjects(x, m.objects.filter(effVisible), 1, v=>v, v=>v, k=>state.imgCache.get(k), null, opts&&opts.skip||null); } finally{ OLIT.exporting(false); }
+  if(hasOver(m)) await TV.exportInto(x, null, true);                  // the layers painted over the objects
   await DEV.bake(c, p=>onProgress&&onProgress(0.7+p*0.3));
   return c;
 }
@@ -41,7 +42,7 @@ $('btnExport').onclick=async ()=>{
   if(!c){ toast(t('t_exportFail'), true); return; }
   c.toBlob(b=>{ if(!b){ toast(t('t_exportFail'), true); return; }
     const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=mapBaseName()+'.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-    const cov=m.terrainLayers.length? terrainCoverage() : 0;
-    if(m.terrainLayers.length && cov<0.995) toast(t('t_exportCover',{p:Math.round((1-cov)*100)}), true);
+    const cov=hasGround(m)? terrainCoverage() : 0;
+    if(hasGround(m) && cov<0.995) toast(t('t_exportCover',{p:Math.round((1-cov)*100)}), true);
     else toast(t('t_exported',{w:W,h:H})); }, 'image/png');
 };

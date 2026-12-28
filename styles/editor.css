@@ -234,7 +234,7 @@ pre.code{background:#0d1014;border:1px solid var(--line);border-radius:8px;paddi
 .bp-name{font-size:10px;color:#c4cbd5;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bp-del{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);border:none;border-radius:4px;font-size:10px;padding:1px 4px;display:none}
 .bp-card:hover .bp-del{display:block}
-.tl-tools{display:flex;gap:4px;padding:0 8px 6px}
+.tl-tools{display:flex;gap:4px;padding:0 8px 6px;flex-wrap:wrap}
 .tl-tools .mini-btn{margin-left:0}
 #rightbar #terrList{flex:0 1 auto;max-height:42%;min-height:60px}
 #terrProps{flex:1 1 auto;overflow:auto;min-height:0;border-top:1px solid var(--line);padding:4px 8px 12px}
@@ -242,6 +242,8 @@ pre.code{background:#0d1014;border:1px solid var(--line);border-radius:8px;paddi
 .tl-row[data-active="1"]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .tl-row.hid .tl-thumb,.tl-row.hid .tl-mthumb,.tl-row.hid .tl-name{opacity:.38}
 .tl-row.dragging{opacity:.4}
+.tl-row.over{border-left:3px solid var(--gold)}
+.tl-line{color:var(--muted);font-size:11px;text-align:center;margin:1px 0 5px}
 .tl-row.dz-above{box-shadow:0 -2px 0 0 var(--gold)}
 .tl-row.dz-below{box-shadow:0 2px 0 0 var(--gold)}
 .tl-ic{width:18px;text-align:center;font-size:11px;cursor:pointer;flex:none}

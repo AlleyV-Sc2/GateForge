@@ -18,7 +18,7 @@ function serializeMap(){
     maskScale:maskScaleFor(m),
     terrainLayers:m.terrainLayers.map(L=> L.type==='curb' ? CURB.serialize(L) : L.kind==='lhground' ? LHG.serialize(L) : L.kind==='ietiles' ? IETILES.serialize(L) : L.kind==='toeeground' ? TOEE.serialize(L) : L.kind==='nwnground' ? NWN1.serialize(L)
       : ({ id:L.id, type:L.type||'texture', name:L.name, visible:L.visible!==false, locked:!!L.locked, opacity:(L.opacity==null?1:L.opacity), blend:L.blend||'source-over',
-           texKey:L.texKey||null, tex:L.tex||null, adj:L.adj||null, color:L.color||null, mask:L.mask?L.mask.serialize():'full' })),
+           texKey:L.texKey||null, tex:L.tex||null, adj:L.adj||null, ...(L.over? {over:true} : {}), color:L.color||null, mask:L.mask?L.mask.serialize():'full' })),
     activeTerr:m.activeTerr, nextTerrId:m.nextTerrId,
     objects:m.objects.map(o=>{ const r={path:o.path,x:o.x,y:o.y,w:o.w,h:o.h,visible:o.visible!==false,groupId:o.groupId??null,flipH:!!o.flipH,flipV:!!o.flipV};
       if(o.ax!=null){ r.ax=o.ax; r.ay=o.ay; r.anchored=!!o.anchored; } if(o.cat) r.cat=o.cat;
@@ -86,7 +86,7 @@ function loadMap(d){
       // v6 layer, or v4/v5 texture layer (low-res white×alpha mask → upscaled into the full-resolution mask)
       const L={ id:sl.id, type:sl.type||'texture', texKey:resolve(sl.texKey), name:sl.name||texLabel(sl.texKey), visible:sl.visible!==false, locked:!!sl.locked,
         opacity:(sl.opacity==null?1:sl.opacity), blend:sl.blend||'source-over', tex:{...TEX0,...(sl.tex||{})}, adj:{...ADJ0,...(sl.adj||{})}, color:sl.color||'#6b5a3e', mask:TiledMask.forMap(m) };
-      if(L.type==='color') L.texKey=null;
+      if(L.type==='color') L.texKey=null; if(sl.over) L.over=true;
       m.terrainLayers.push(L);
       if(sl.mask && typeof sl.mask==='object' && sl.mask.raw){ L.mask.fromRaw(sl.mask); done(); }      // from an autosave (ui/document.js)
       else if(sl.mask==='full' || sl.mask==null && (d.version||0)>=6) { L.mask.fill(255); done(); }

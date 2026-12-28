@@ -21,7 +21,7 @@ const TV = (()=>{
   function checkMap(){ const m=state.map, k=mapPxW(m)+'x'+mapPxH(m); if(!sig || sig.m!==m || sig.k!==k){ comp.clear(); compPx=0; sig={m,k}; return true; } return false; }
   function invalidateAll(){ if(!checkMap()) for(const e of comp.values()) e.stale=true; markDirty(); }
   function invalidateRect(x0,y0,x1,y1){
-    for(const [k,e] of comp){ const p=k.split('|'), lv=+p[0], cx=+p[1], cy=+p[2], s=chW(lv);
+    for(const [k,e] of comp){ const p=k.replace('o','').split('|'), lv=+p[0], cx=+p[1], cy=+p[2], s=chW(lv);
       if(cx*s<x1 && (cx+1)*s>x0 && cy*s<y1 && (cy+1)*s>y0) e.stale=true; }
   }
   function clearAll(){ comp.clear(); compPx=0; markDirty(); }
@@ -31,7 +31,7 @@ const TV = (()=>{
   function useChunks(zoom){ if(!state.map.terrainLayers.length) return false; return maskDims().s < Math.pow(2,-levelFor(zoom))*0.999; }
   function sized(c,w,h){ if(c.width!==w||c.height!==h){ c.width=w; c.height=h; } return c; }
 
-  /* ---- the renderer. opts: {only:L (single layer, no bg), noBg, allowPending, lhKey:[lv,cx,cy]} → canvas or null when a ground is still loading */
+  /* ---- the renderer. opts: {only:L (single layer, no bg), over (only the layers that go over the objects, see-through), noBg, allowPending, lhKey:[lv,cx,cy]} → canvas or null when a ground is still loading */
   // a broken ground never takes the whole map down: the error is reported once and the layer skipped
   function lhSafe(L,x0,y0,ow,oh,k){
     try{ return LHG.toCanvas(L,x0,y0,ow,oh,k); }
@@ -41,10 +41,10 @@ const TV = (()=>{
     opts=opts||{}; ow=Math.max(1,Math.ceil(ow)); oh=Math.max(1,Math.ceil(oh));
     const m=state.map, out=document.createElement('canvas'); out.width=ow; out.height=oh;
     const c=out.getContext('2d'); c.imageSmoothingEnabled=true;
-    if(!opts.noBg && !opts.only){ c.fillStyle=m.bgColor||'#000000'; c.fillRect(0,0,ow,oh); }
+    if(!opts.noBg && !opts.only && !opts.over){ c.fillStyle=m.bgColor||'#000000'; c.fillRect(0,0,ow,oh); }
     const sc=1/k;
     for(const L of (opts.only?[opts.only]:m.terrainLayers)){
-      if(L.visible===false && !opts.only) continue;
+      if(!opts.only && (L.visible===false || isOver(L)!==!!opts.over)) continue;
       const op=(L.opacity==null?1:L.opacity), blend=L.blend||'source-over';
       if(L.kind==='ietiles' || L.kind==='toeeground' || L.kind==='nwnground'){
         // Infinity Engine tiles / ToEE picture squares / NWN area picture: they load once; without the game folder the layer is simply not drawn
@@ -99,44 +99,49 @@ const TV = (()=>{
     }
     return out;
   }
-  // composite chunk
-  function chunk(lv,cx,cy){
-    const key=`${lv}|${cx}|${cy}`; const hit=lru(comp,key); if(hit && !hit.stale) return hit.cv;
+  // composite chunk (over: of the layers over the objects; where nothing is painted, a single clear pixel)
+  let clearPx=null; const clear=()=>{ if(!clearPx){ clearPx=document.createElement('canvas'); clearPx.width=clearPx.height=1; } return clearPx; };
+  const bare=(x0,y0,s)=>!state.map.terrainLayers.some(L=>isOver(L) && L.visible!==false && (!L.mask || L.mask.rectState(Math.floor(x0*L.mask.s),Math.floor(y0*L.mask.s),Math.ceil((x0+s)*L.mask.s),Math.ceil((y0+s)*L.mask.s))!=='empty'));
+  function chunk(lv,cx,cy,over){
+    const key=`${over?'o':''}${lv}|${cx}|${cy}`; const hit=lru(comp,key); if(hit && !hit.stale) return hit.cv;
     const s=chW(lv), k=1<<lv, mw=mapPxW(), mh=mapPxH(), x0=cx*s, y0=cy*s;
-    const cvs=renderRegion(x0,y0,Math.min(s,mw-x0)/k,Math.min(s,mh-y0)/k,k,{lhKey:[lv,cx,cy]});
+    const cvs= over && bare(x0,y0,s)? clear() : renderRegion(x0,y0,Math.min(s,mw-x0)/k,Math.min(s,mh-y0)/k,k,over? {over:true} : {lhKey:[lv,cx,cy]});
     if(cvs) put(comp,key,cvs,false); return cvs;
   }
-  function draw(ctx, W, H){
+  function draw(ctx, W, H, over){
     checkMap(); if(!useChunks(cam.zoom)) return false;
     const lv=levelFor(cam.zoom), s=chW(lv), mw=mapPxW(), mh=mapPxH();
-    if(terrainCanvas.width>0) ctx.drawImage(terrainCanvas, w2sX(0), w2sY(0), mw*cam.zoom, mh*cam.zoom);   // backdrop
+    const pre=over?'o':'';
+    if(!over && terrainCanvas.width>0) ctx.drawImage(terrainCanvas, w2sX(0), w2sY(0), mw*cam.zoom, mh*cam.zoom);   // backdrop
     const wx0=Math.max(0,s2wX(0)), wy0=Math.max(0,s2wY(0)), wx1=Math.min(mw,s2wX(W)), wy1=Math.min(mh,s2wY(H));
     if(wx1<=wx0||wy1<=wy0) return true;
     const cx0=Math.floor(wx0/s), cy0=Math.floor(wy0/s), cx1=Math.floor((wx1-1)/s), cy1=Math.floor((wy1-1)/s);
     const deadline=performance.now()+14; let pending=false;
     const ccx=(cx0+cx1)/2, ccy=(cy0+cy1)/2, list=[];
-    for(let cy=cy0;cy<=cy1;cy++) for(let cx=cx0;cx<=cx1;cx++){ const e=comp.get(`${lv}|${cx}|${cy}`); list.push([cx,cy,(cx-ccx)**2+(cy-ccy)**2-(e&&e.stale?1e9:0)]); }
+    for(let cy=cy0;cy<=cy1;cy++) for(let cx=cx0;cx<=cx1;cx++){ const e=comp.get(`${pre}${lv}|${cx}|${cy}`); list.push([cx,cy,(cx-ccx)**2+(cy-ccy)**2-(e&&e.stale?1e9:0)]); }
     list.sort((a,b)=>a[2]-b[2]);                                   // stale chunks first, then centre-out
     for(const [cx,cy] of list){
-      const e=lru(comp,`${lv}|${cx}|${cy}`); let cv=e&&e.cv;
-      if(!e || e.stale){ if(performance.now()<deadline){ const n=chunk(lv,cx,cy); if(n) cv=n; else pending=true; } else pending=true; }
-      if(!cv) continue;
+      const e=lru(comp,`${pre}${lv}|${cx}|${cy}`); let cv=e&&e.cv;
+      if(!e || e.stale){ if(performance.now()<deadline){ const n=chunk(lv,cx,cy,over); if(n) cv=n; else pending=true; } else pending=true; }
+      if(!cv && !over) continue;
       const x0=cx*s, y0=cy*s, x1=Math.min(mw,x0+s), y1=Math.min(mh,y0+s);
       const sx0=Math.round(w2sX(x0)), sy0=Math.round(w2sY(y0)), sx1=Math.round(w2sX(x1)), sy1=Math.round(w2sY(y1));
+      // over the objects there is no blurred copy below (its edges would show): only while the piece is not ready
+      if(!cv){ const q=maskDims().s; if(overCanvas.width>0) ctx.drawImage(overCanvas, x0*q,y0*q, (x1-x0)*q,(y1-y0)*q, sx0,sy0, sx1-sx0, sy1-sy0); continue; }
       ctx.drawImage(cv, 0,0, cv.width,cv.height, sx0,sy0, sx1-sx0, sy1-sy0);
     }
     if(pending) requestAnimationFrame(markDirty);
     return true;
   }
   // full-resolution terrain into ctx (export), 512-px strips, nothing cached
-  async function exportInto(ctx, onProgress){
+  async function exportInto(ctx, onProgress, over){
     for(const L of state.map.terrainLayers) if(L.kind==='lhground' && !L._tex) await LHG_ensure(L);
     for(const L of state.map.terrainLayers) if(L.kind==='ietiles' && !L._ready){ const p=IET_ensure(L); if(p) await p; }
     for(const L of state.map.terrainLayers) if(L.kind==='toeeground' && !L._ready){ const p=TOEE_ensure(L); if(p) await p; }
     for(const L of state.map.terrainLayers) if(L.kind==='nwnground' && !L._ready){ const p=NWN_ensure(L); if(p) await p; }
     const mw=mapPxW(), mh=mapPxH(), S=512, n=Math.ceil(mw/S)*Math.ceil(mh/S); let i=0;
     for(let y=0;y<mh;y+=S) for(let x=0;x<mw;x+=S){
-      const cvs=renderRegion(x,y,Math.min(S,mw-x),Math.min(S,mh-y),1,{}); if(cvs) ctx.drawImage(cvs,x,y);
+      const cvs=renderRegion(x,y,Math.min(S,mw-x),Math.min(S,mh-y),1,over? {over:true} : {}); if(cvs) ctx.drawImage(cvs,x,y);
       if(onProgress) onProgress(++i/n); await new Promise(r=>setTimeout(r,0));
     }
   }

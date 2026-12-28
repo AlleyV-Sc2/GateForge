@@ -7,7 +7,7 @@
    Tips: procedural round/square (hardness, roundness, angle, anti-aliased edge) or images
    (bilinear, mip-mapped). Spacing, scatter, size/angle/flow jitter, follow-direction,
    world-space grain, a lazy-mouse stabilizer, Shift+click straight lines.
-   Tools: brush · eraser · smooth (blurs the mask) · gradient (linear/radial) · layer picker. */
+   Tools: brush · eraser · smooth (blurs the mask) · gradient (linear/radial) · shape (click its corners, filled) · layer picker. */
 const PAINT = (()=>{
   const DEF={ tool:'brush', presetId:'p-soft', tip:'round', size:96, hardness:0.05, opacity:1, flow:0.5, spacing:0.08, angle:0, roundness:1,
     scatter:0, jSize:0, jAngle:0, jFlow:0, followDir:false, grain:0, grainScale:1, smoothing:0, gradShape:'linear' };
@@ -122,6 +122,36 @@ const PAINT = (()=>{
     compositeTerrain(); markDirty(); renderMinimap();
   }
   let gradErase=false;
+  /* ---------- shape (v14.4): click its corners; Enter, double click or the first point fill it (Ctrl: erase it) */
+  let poly=null;                                                  // {id: the layer's, pts:[[x,y]…]}
+  const polyNear=P=>poly && poly.pts.length>2 && Math.hypot((P.x-poly.pts[0][0])*cam.zoom,(P.y-poly.pts[0][1])*cam.zoom)<9;
+  function polyClick(L, P, e){
+    if(!poly || poly.id!==L.id) poly={id:L.id, pts:[]};
+    const last=poly.pts[poly.pts.length-1], er=e.ctrlKey||e.metaKey;
+    if(polyNear(P)) return polyEnd(er);
+    if(last && Math.hypot((P.x-last[0])*cam.zoom,(P.y-last[1])*cam.zoom)<5){ if(performance.now()-poly.t<450) polyEnd(er); else poly.t=performance.now(); return; }
+    poly.pts.push([P.x,P.y]); poly.t=performance.now(); markDirty();
+  }
+  function polyEnd(erase){
+    const p=poly; poly=null; markDirty(); if(!p || p.pts.length<3) return;
+    const L=state.map.terrainLayers.find(x=>x.id===p.id); if(!isPaintable(L) || L.locked) return;
+    fillPoly(L, p.pts, erase); refreshTerrThumbs(); renderMinimap();
+  }
+  function fillPoly(L, pts, erase){
+    const M=L.mask, s=M.s, X=pts.map(q=>q[0]*s), Y=pts.map(q=>q[1]*s);
+    const bx0=Math.max(0,Math.floor(Math.min(...X))-1), by0=Math.max(0,Math.floor(Math.min(...Y))-1), bx1=Math.min(M.W,Math.ceil(Math.max(...X))+1), by1=Math.min(M.H,Math.ceil(Math.max(...Y))+1);
+    if(bx1<=bx0||by1<=by0) return;
+    const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d',{willReadFrequently:true}), op=BR.opacity, snap=new Map();
+    for(let ty=by0>>8; ty<=(by1-1)>>8; ty++) for(let tx=bx0>>8; tx<=(bx1-1)>>8; tx++){
+      g.clearRect(0,0,256,256); g.beginPath(); X.forEach((x,i)=>g[i?'lineTo':'moveTo'](x-tx*256,Y[i]-ty*256)); g.closePath(); g.fill();
+      const d=g.getImageData(0,0,256,256).data; let any=false; for(let k=3;k<d.length;k+=4) if(d[k]){ any=true; break; } if(!any) continue;
+      const ti=ty*M.tw+tx, a0=M.t[ti]; snap.set(ti, a0 instanceof Uint8Array? a0.slice() : a0); const arr=M.arr(ti), xm=Math.min(256,M.W-tx*256), ym=Math.min(256,M.H-ty*256);
+      for(let y=0;y<ym;y++) for(let x=0;x<xm;x++){ const k=(y<<8)|x, a=d[k*4+3]*op/255; if(a) arr[k]=Math.round(erase? arr[k]*(1-a) : arr[k]+a*(255-arr[k])); } }
+    if(!snap.size) return;
+    M.ver++; terrUndoPush({kind:'mask', layerId:L.id, snap}); markTerrDirty(bx0/s,by0/s,bx1/s,by1/s);
+  }
+  // a brush for flat areas: hard edge and full strength (the size stays)
+  function solid(){ applyPreset('p-hard'); BR.flow=1; BR.opacity=1; if(BR.tool!=='poly') BR.tool='brush'; save(); syncUI(); markDirty(); }
   /* ---------- picker */
   function pickLayerAt(wx,wy){
     const a=state.map.terrainLayers;
@@ -139,6 +169,7 @@ const PAINT = (()=>{
     const P=evPoint(e);
     if(BR.tool==='picker' || e.altKey){ pickLayerAt(P.x,P.y); return true; }
     const L=canPaint(); if(!L) return true;
+    if(BR.tool==='poly'){ polyClick(L,P,e); return true; }
     if(BR.tool==='gradient'){ gradErase=e.ctrlKey||e.metaKey; grad={L,A:{x:P.x,y:P.y},B:{x:P.x,y:P.y}}; cv.setPointerCapture(e.pointerId); markDirty(); return true; }
     stroke=new Stroke(L); ptr={x:P.x,y:P.y};
     if(e.shiftKey && lastEnd && lastEnd.id===L.id){ stroke.last={x:lastEnd.x,y:lastEnd.y,p:P.p}; stroke.moveTo(P.x,P.y,P.p); }
@@ -183,6 +214,13 @@ const PAINT = (()=>{
       c.strokeStyle='#e3c64b'; c.lineWidth=1; c.setLineDash([6,4]); c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke(); c.setLineDash([]);
       if(BR.gradShape==='radial'){ c.beginPath(); c.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,Math.PI*2); c.stroke(); }
       c.fillStyle='#e3c64b'; c.beginPath(); c.arc(a.x,a.y,4,0,7); c.fill(); c.restore(); return; }
+    if(poly && (BR.tool!=='poly' || state.map.activeTerr!==poly.id)) poly=null;
+    if(BR.tool==='poly'){ const P=brushWX==null? null : {x:brushWX,y:brushWY}, S=q=>[w2sX(q[0]),w2sY(q[1])]; c.save(); c.lineJoin='round';
+      if(poly){ const near=P && polyNear(P), Q=poly.pts.map(S); if(P && !near) Q.push(S([P.x,P.y]));
+        c.beginPath(); Q.forEach((q,i)=>c[i?'lineTo':'moveTo'](q[0],q[1])); if(Q.length>2){ c.fillStyle='rgba(227,198,75,.18)'; c.fill(); } if(near) c.closePath(); c.lineWidth=3; c.strokeStyle='rgba(0,0,0,.6)'; c.stroke(); c.lineWidth=1.3; c.strokeStyle='#e3c64b'; c.stroke();
+        poly.pts.map(S).forEach((q,i)=>{ c.beginPath(); c.arc(q[0],q[1],i? 3 : near? 7 : 5,0,7); c.fillStyle= i? '#e3c64b' : '#fff'; c.fill(); c.strokeStyle='rgba(0,0,0,.7)'; c.stroke(); }); }
+      if(P){ const [x,y]=S([P.x,P.y]); c.lineWidth=1; c.strokeStyle='#fff'; c.beginPath(); c.moveTo(x-8,y); c.lineTo(x+8,y); c.moveTo(x,y-8); c.lineTo(x,y+8); c.stroke(); }
+      c.restore(); return; }
     if(brushWX==null) return;
     const bx= stroke&&stroke.brush? stroke.brush.x : brushWX, by= stroke&&stroke.brush? stroke.brush.y : brushWY;
     const sx=w2sX(bx), sy=w2sY(by);
@@ -274,6 +312,8 @@ const PAINT = (()=>{
     const k=e.key, low=k.toLowerCase(), set=tool=>{ BR.tool=tool; save(); syncUI(); markDirty(); };
     if(e.ctrlKey||e.metaKey) return false;
     if(typeof CURB!=='undefined' && CURB.key(e)) return true;
+    if(poly){ if(k==='Enter'){ polyEnd(false); return true; } if(k==='Escape'){ poly=null; markDirty(); return true; } if(k==='Backspace'||k==='Delete'){ poly.pts.pop(); if(!poly.pts.length) poly=null; markDirty(); return true; } }
+    if(low==='f'){ set('poly'); return true; }
     if(low==='b'){ set('brush'); return true; } if(low==='e'){ set('eraser'); return true; } if(low==='r'){ set('smooth'); return true; }
     if(low==='g'){ set('gradient'); return true; } if(low==='i'){ set('picker'); return true; }
     if(low==='x'){ set(BR.tool==='eraser'?'brush':'eraser'); return true; }
@@ -285,5 +325,5 @@ const PAINT = (()=>{
     if(e.code && /^Digit[0-9]$/.test(e.code) && e.shiftKey){ const d=+e.code.slice(5), v=d===0?1:d/10; BR.flow=v; save(); syncUI(); toast(t('bb_flow')+' '+Math.round(v*100)+'%'); return true; }
     return false;
   }
-  return { BR, drawCursor, wireUI, syncUI, key, applyPreset, pickLayerAt, isBusy:()=>!!(stroke||grad||(typeof CURB!=='undefined'&&CURB.isBusy())), _Stroke:Stroke, _applyGradient:applyGradient };
+  return { BR, solid, fillPoly, get poly(){ return poly; }, drawCursor, wireUI, syncUI, key, applyPreset, pickLayerAt, isBusy:()=>!!(stroke||grad||(typeof CURB!=='undefined'&&CURB.isBusy())), _Stroke:Stroke, _applyGradient:applyGradient };
 })();

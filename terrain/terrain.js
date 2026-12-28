@@ -4,8 +4,11 @@
    and colour adjustments · a flat colour · the imported Lionheart ground) × a full-resolution
    coverage mask (terrain/masks.js), composited bottom→top with a blend mode and opacity over
    the map's background colour. The screen, the minimap and the PNG/TIS export all use the
-   SAME renderer (terrain_view.js) → what you see is exactly what gets exported, always opaque. */
+   SAME renderer (terrain_view.js) → what you see is exactly what gets exported, always opaque.
+   A painted layer can also go OVER the objects (L.over, v14.4): to cover what is left over of a picture, for instance
+   in black. Those layers are kept at the end of the list and drawn in a pass of their own, after the objects. */
 const terrainCanvas = document.createElement('canvas');      // low-res composite (minimap, far zoom)
+const overCanvas = document.createElement('canvas');         // the same for the layers that go over the objects
 let terrDirty=false, terrDirtyRect=null, brushWX=null, brushWY=null, lastPaint=null;
 const LOWCAP=1024;
 const BLEND_MODES=[
@@ -21,6 +24,11 @@ function maskDims(mp){ mp=mp||state.map; const W=mapPxW(mp), H=mapPxH(mp); const
 function makeMaskCanvas(){ const {w,h}=maskDims(); const c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
 function texLabel(key){ if(!key) return 'Capa'; return key.replace(/\\/g,'/').split('/').pop().replace(/\.[^.]+$/,''); }
 function activeTerrLayer(){ return state.map.terrainLayers.find(L=>L.id===state.map.activeTerr) || null; }
+// the ground (what is under the objects) and the layers painted over the objects
+const isOver=L=>!!(L && L.over && L.kind==null && L.type!=='curb');
+const hasGround=m=>((m||state.map).terrainLayers||[]).some(L=>!isOver(L));
+const hasOver=m=>((m||state.map).terrainLayers||[]).some(isOver);
+function sortOver(m){ const a=(m||state.map).terrainLayers, s=a.filter(L=>!isOver(L)).concat(a.filter(isOver)); for(let i=0;i<s.length;i++) a[i]=s[i]; }
 function isPaintable(L){ return !!(L && L.mask && L.kind!=='lhground'); }
 
 function newTerrLayer(type, o){
@@ -29,7 +37,8 @@ function newTerrLayer(type, o){
     opacity:1, blend:'source-over', texKey:o.texKey||null, tex:{...TEX0}, adj:{...ADJ0}, color:o.color||'#6b5a3e',
     mask:TiledMask.forMap(m) };
   // the first layer of a map starts FULL (an opaque base) — no holes, nothing dark in the export
-  if(o.full || !m.terrainLayers.length) L.mask.fill(255);
+  if(o.over) L.over=true;
+  if(o.full || (!o.over && !hasGround(m))) L.mask.fill(255);
   return L;
 }
 function addTerrLayer(key, o){
@@ -39,9 +48,15 @@ function addTerrLayer(key, o){
 }
 function addColorLayer(){ terrUndoPush({kind:'lorder', before:state.map.terrainLayers.slice(), active:state.map.activeTerr});
   const L=newTerrLayer('color',{}); insertTerrLayer(L); return L; }
+// a black layer over the objects, empty and ready to paint: to cover what is left over
+function addCoverLayer(){ terrUndoPush({kind:'lorder', before:state.map.terrainLayers.slice(), active:state.map.activeTerr});
+  const en=state.lang==='en', L=newTerrLayer('color',{over:true, color:'#000000', name:en?'Cover (over)':'Tapar (por encima)'}); state.map.activeTerr=null; insertTerrLayer(L);
+  if(state.mode!=='paint') setMode('paint'); PAINT.solid();
+  toast('⬛ '+(en?'Paint in black over the pieces · F: click the corners of a shape and it is filled · E: eraser':'Pinta de negro por encima de las piezas · F: marca las esquinas de una forma y se rellena · E: borrador')); return L; }
 function insertTerrLayer(L){
   const a=state.map.terrainLayers, i=a.findIndex(x=>x.id===state.map.activeTerr);
   if(i>=0) a.splice(i+1,0,L); else a.push(L);
+  sortOver();
   state.map.activeTerr=L.id; compositeTerrain(); renderTerrList(); markDirty(); renderMinimap();
 }
 function duplicateTerrLayer(){
@@ -62,7 +77,7 @@ function delTerr(id){
 function moveTerrTo(id, newIdx){
   const a=state.map.terrainLayers, i=a.findIndex(L=>L.id===id); if(i<0) return;
   terrUndoPush({kind:'lorder', before:a.slice(), active:state.map.activeTerr});
-  const [L]=a.splice(i,1); a.splice(Math.max(0,Math.min(a.length,newIdx)),0,L);
+  const [L]=a.splice(i,1); a.splice(Math.max(0,Math.min(a.length,newIdx)),0,L); sortOver();
   compositeTerrain(); markDirty(); renderMinimap(); renderTerrList();
 }
 
@@ -89,12 +104,14 @@ function layerTexCanvas(L){
 function compositeTerrainLow(rect){
   const {w,h,s}=maskDims();
   if(terrainCanvas.width!==w||terrainCanvas.height!==h){ terrainCanvas.width=w; terrainCanvas.height=h; rect=null; }
+  if(hasOver() && (overCanvas.width!==w||overCanvas.height!==h)){ overCanvas.width=w; overCanvas.height=h; rect=null; }
   const tc=terrainCanvas.getContext('2d');
   if(!state.map.terrainLayers.length){ tc.fillStyle=state.map.bgColor||'#000'; tc.fillRect(0,0,w,h); return; }
   let x0=0,y0=0,x1=w,y1=h;
   if(rect){ x0=Math.max(0,Math.floor(rect[0]*s)-1); y0=Math.max(0,Math.floor(rect[1]*s)-1); x1=Math.min(w,Math.ceil(rect[2]*s)+1); y1=Math.min(h,Math.ceil(rect[3]*s)+1); if(x1<=x0||y1<=y0) return; }
   const k=1/s, full=!rect, cvs=TV.renderRegion(x0*k, y0*k, (x1-x0), (y1-y0), k, full ? {allowPending:true, cacheKey:`low${w}x${h}`, lhKey:['low',w,h]} : {allowPending:true});
   if(cvs) tc.drawImage(cvs, x0, y0);
+  if(hasOver()){ const o=TV.renderRegion(x0*k, y0*k, (x1-x0), (y1-y0), k, full ? {over:true, allowPending:true, cacheKey:`low${w}x${h}`} : {over:true, allowPending:true}), oc=overCanvas.getContext('2d'); oc.clearRect(x0,y0,x1-x0,y1-y0); if(o) oc.drawImage(o, x0, y0); }
 }
 function compositeTerrain(){ compositeTerrainLow(); if(typeof TV!=='undefined') TV.invalidateAll(); refreshTerrThumbs(); }
 function markTerrDirty(x0,y0,x1,y1){ const r=terrDirtyRect; terrDirtyRect= r? [Math.min(r[0],x0),Math.min(r[1],y0),Math.max(r[2],x1),Math.max(r[3],y1)] : [x0,y0,x1,y1]; TV.invalidateRect(x0,y0,x1,y1); markDirty(); }
@@ -123,7 +140,7 @@ function terrUndoApply(e){
   if(e.kind==='lorder'){ const inv={kind:'lorder', before:m.terrainLayers.slice(), active:m.activeTerr};
     m.terrainLayers=e.before.slice(); m.activeTerr=e.active; compositeTerrain(); renderTerrList(); markDirty(); renderMinimap(); return inv; }
   if(e.kind==='lprops'){ const L=m.terrainLayers.find(x=>x.id===e.layerId); if(!L) return null;
-    const inv={kind:'lprops', layerId:e.layerId, props:snapProps(L)}; Object.assign(L, JSON.parse(JSON.stringify(e.props))); delete L._texCv; delete L._geo;
+    const inv={kind:'lprops', layerId:e.layerId, props:snapProps(L)}; Object.assign(L, JSON.parse(JSON.stringify(e.props))); if('over' in inv.props && !('over' in e.props)) delete L.over; sortOver(m); delete L._texCv; delete L._geo;
     compositeTerrain(); renderTerrList(); markDirty(); renderMinimap(); return inv; }
   if(e.kind==='area') return AREA.undoApply(e);
   if(e.kind==='view') return (typeof NWNI!=='undefined') ? NWNI.undoApply(e) : null;           // 🎥 the view of the NWN rooms
@@ -132,7 +149,7 @@ function terrUndoApply(e){
   if(e.kind==='terr') return null;                                // pre-v18 entries: obsolete
   return null;
 }
-const PROPKEYS=['name','visible','locked','opacity','blend','texKey','tex','adj','color','curb','curbs'];
+const PROPKEYS=['over','name','visible','locked','opacity','blend','texKey','tex','adj','color','curb','curbs'];
 function snapProps(L){ const o={}; for(const k of PROPKEYS) if(L[k]!==undefined) o[k]=JSON.parse(JSON.stringify(L[k])); return o; }
 // coalesce slider drags into one undo step per layer/property burst
 let _propUndoT=0, _propUndoId=null;
@@ -189,8 +206,14 @@ function renderTerrList(){
   const layers=state.map.terrainLayers;
   $('terrCount').textContent = layers.length ? (layers.length+' '+t(layers.length===1?'u_layer':'u_layers')) : '';
   if(!layers.length){ const e=document.createElement('div'); e.className='terr-empty'; e.textContent=t('terr_empty'); box.appendChild(e); renderTerrProps(); return; }
-  for(let i=layers.length-1;i>=0;i--) box.appendChild(makeTerrRow(layers[i], i));
+  fillTerrRows(box, layers);
   renderTerrProps();
+}
+// the rows, from the top one down; with layers over the objects, a line says where the objects are
+function fillTerrRows(box, layers){
+  const line=s=>{ const e=document.createElement('div'); e.className='tl-line'; e.textContent=s; box.appendChild(e); }, en=state.lang==='en'; let under=!hasOver();
+  for(let i=layers.length-1;i>=0;i--){ if(!under && !isOver(layers[i])){ under=true; line(en?'— pieces and objects —':'— piezas y objetos —'); } box.appendChild(makeTerrRow(layers[i], i)); }
+  if(!under) line(en?'— pieces and objects —':'— piezas y objetos —');
 }
 function makeTerrRow(L, idx){
   const row=document.createElement('div'); row.className='tl-row'; if(L.id===state.map.activeTerr) row.dataset.active='1'; if(L.visible===false) row.classList.add('hid');
@@ -202,7 +225,7 @@ function makeTerrRow(L, idx){
   lock.onclick=e=>{ e.stopPropagation(); L.locked=!L.locked; renderTerrList(); };
   const th=document.createElement('canvas'); th.className='tl-thumb'; th.width=30; th.height=30; th.dataset.id=L.id; drawLayerThumb(th,L,false);
   const mt=document.createElement('canvas'); mt.className='tl-mthumb'; mt.width=30; mt.height=30; mt.dataset.id=L.id; if(L.mask) drawLayerThumb(mt,L,true); else mt.style.visibility='hidden';
-  const nm=document.createElement('div'); nm.className='tl-name'; nm.textContent=(isLh?'🗺 ':L.type==='color'?'🎨 ':L.type==='curb'?'🧱 ':'')+L.name;
+  const nm=document.createElement('div'); nm.className='tl-name'; nm.textContent=(isLh?'🗺 ':L.type==='color'?'🎨 ':L.type==='curb'?'🧱 ':'')+L.name; if(isOver(L)) row.classList.add('over');
   nm.title= L.kind==='nwnground' ? `Neverwinter Nights · ${L.module} · ${L.area} · ${L.w}×${L.h} px` : L.kind==='toeeground' ? `ToEE · ${L.map} · ${L.tw}×${L.th} × 256 px` : L.kind==='ietiles' ? `${L.res} · ${L.w}×${L.h} tiles · ${L.tis}.TIS${L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}` : isLh ? t('z_groundTip',{n:L.texKeys.length,b:L.blending,m:L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}) : L.name;
   nm.ondblclick=e=>{ e.stopPropagation(); nm.contentEditable='true'; nm.textContent=L.name; nm.focus(); document.getSelection().selectAllChildren(nm);
     const done=()=>{ nm.contentEditable='false'; const v=nm.textContent.trim(); if(v && v!==L.name){ terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); L.name=v; } renderTerrList(); };
@@ -229,7 +252,8 @@ function renderTerrProps(){
   if(L){
     h+=`<details class="tp" open><summary>${t('tp_layer')}</summary>
       <label class="tp-row"><span>${t('tp_blend')}</span><select id="tpBlend">${BLEND_MODES.map(b=>`<option value="${b[0]}" ${b[0]===(L.blend||'source-over')?'selected':''}>${en?b[2]:b[1]}</option>`).join('')}</select></label>
-      ${sl('tpOp',t('tp_opacity'),0,100,1,Math.round((L.opacity??1)*100),v=>v+'%')}</details>`;
+      ${sl('tpOp',t('tp_opacity'),0,100,1,Math.round((L.opacity??1)*100),v=>v+'%')}
+      ${isPaintable(L)?`<label class="tp-row" title="${en?'To cover what is left over of the pieces, for instance in black. It also goes into the picture and the area':'Para tapar lo que sobra de las piezas, por ejemplo en negro. También sale en la imagen y en el área'}"><span style="flex:1">${en?'Over the pieces and objects':'Por encima de las piezas y objetos'}</span><input type="checkbox" id="tpOver" ${isOver(L)?'checked':''}></label>`:''}</details>`;
     if(L.type==='texture'){
       h+=`<details class="tp" open><summary>${t('tp_tex')}</summary>
         <div class="tp-row"><span class="tp-tex" title="${esc(L.texKey||'')}">${esc(texLabel(L.texKey))}</span><button class="mini-btn" id="tpUseTex" title="${t('tp_usetex_t')}">↺ ${t('tp_usetex')}</button></div>
@@ -265,6 +289,9 @@ function renderTerrProps(){
   if(L){
     on('tpBlend','onchange',e=>{ terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); L.blend=e.target.value; compositeTerrain(); markDirty(); renderMinimap(); renderTerrList(); });
     live('tpOp',v=>L.opacity=v/100,v=>v+'%');
+    on('tpOver','onchange',e=>{ // a layer that fills the map (the first one does) would hide everything: over the pieces it starts empty
+      if(e.target.checked && L.mask.isFull()){ pushTerrUndo(L); L.mask.fill(0); toast(en?'The layer starts empty: paint what you want to cover':'La capa empieza vacía: pinta lo que quieras tapar'); }
+      terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); if(e.target.checked) L.over=true; else delete L.over; sortOver(); compositeTerrain(); markDirty(); renderMinimap(); renderTerrList(); });
     if(L.type==='texture'){
       live('tpScale',v=>L.tex.scale=v/100,v=>v+'%'); live('tpRot',v=>L.tex.rot=v,v=>v+'°'); live('tpOx',v=>L.tex.ox=v,v=>v+' px'); live('tpOy',v=>L.tex.oy=v,v=>v+' px');
       on('tpUseTex','onclick',()=>{ if(!state.paintTexture){ toast(t('t_needTex'),true); return; } terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); L.texKey=state.paintTexture; L.name=texLabel(L.texKey); delete L._texCv; getImage(L.texKey); compositeTerrain(); markDirty(); renderTerrList(); });
@@ -291,7 +318,7 @@ function renderTerrProps(){
   if(typeof setModeHint==='function') setModeHint();
   const bb=$('brushBar'); if(bb) bb.classList.toggle('cb-dim', !!(L && L.type==='curb'));   // the brush settings don't apply to curbs
 }
-function renderTerrListRowsOnly(){ clearTimeout(renderTerrListRowsOnly._t); renderTerrListRowsOnly._t=setTimeout(()=>{ const box=$('terrList'); if(!box) return; const layers=state.map.terrainLayers; box.innerHTML=''; for(let i=layers.length-1;i>=0;i--) box.appendChild(makeTerrRow(layers[i],i)); },120); }
+function renderTerrListRowsOnly(){ clearTimeout(renderTerrListRowsOnly._t); renderTerrListRowsOnly._t=setTimeout(()=>{ const box=$('terrList'); if(!box) return; const layers=state.map.terrainLayers; box.innerHTML=''; fillTerrRows(box, layers); },120); }
 
 /* ===================== MAIN DRAW ===================== */
 const _world=document.createElement('canvas');       // world pass (terrain + objects) for the colour grade
@@ -306,21 +333,22 @@ function draw(){
   let g=ctx;
   if(graded){ const dpr=window.devicePixelRatio||1; if(_world.width!==cv.width||_world.height!==cv.height){ _world.width=cv.width; _world.height=cv.height; }
     g=_world.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H); }
-  if(bgMode==='checker' && !m.terrainLayers.length){
+  const ground=hasGround(m);
+  if(bgMode==='checker' && !ground){
     g.save(); g.beginPath(); g.rect(mX,mY,mW,mH); g.clip();
     g.fillStyle='#d6d9de'; g.fillRect(mX,mY,mW,mH);
     g.fillStyle='#aab0b8'; const s=12;
     const x0=Math.max(mX,0),y0=Math.max(mY,0),x1=Math.min(mX+mW,W),y1=Math.min(mY+mH,H);
     for(let yy=Math.floor(y0/s)*s; yy<y1; yy+=s) for(let xx=Math.floor(x0/s)*s; xx<x1; xx+=s){ if((((xx/s)|0)+((yy/s)|0))&1) g.fillRect(xx,yy,s,s); }
     g.restore();
-  } else { g.fillStyle = m.terrainLayers.length ? (m.bgColor||'#000000') : (bgMode==='light'?'#eef1f5':'#15191e'); g.fillRect(mX,mY,mW,mH); }
+  } else { g.fillStyle = ground ? (m.bgColor||'#000000') : (bgMode==='light'?'#eef1f5':'#15191e'); g.fillRect(mX,mY,mW,mH); }
 
   const c0=Math.max(0,Math.floor(s2wX(0)/TILE)), r0=Math.max(0,Math.floor(s2wY(0)/TILE));
   const c1=Math.min(m.gridW-1,Math.ceil(s2wX(W)/TILE)), r1=Math.min(m.gridH-1,Math.ceil(s2wY(H)/TILE));
 
   // terrain — hi-res chunks when the composite is too coarse for this zoom, else the composite
   g.imageSmoothingEnabled=true;
-  if(m.terrainLayers.length && !TV.draw(g,W,H) && terrainCanvas.width>0) g.drawImage(terrainCanvas, mX, mY, mW, mH);
+  if(ground && !TV.draw(g,W,H) && terrainCanvas.width>0) g.drawImage(terrainCanvas, mX, mY, mW, mH);
 
   // objects — smoothing ON · off-screen ones skipped (big imported maps have 1000+) · shadows on the ground first
   const sel=[], vis=[];
@@ -334,6 +362,9 @@ function draw(){
   }
   vis._all=m.objects; OSHADE.tick();
   paintObjects(g, vis, cam.zoom, w2sX, w2sY, getImage, (o,x,y)=>{ const ww=o.w*cam.zoom, hh=o.h*cam.zoom; g.fillStyle='rgba(120,140,170,.25)'; g.fillRect(x,y,ww,hh); g.strokeStyle='#46505c'; g.strokeRect(x,y,ww,hh); });
+  // the layers painted over the objects
+  g.imageSmoothingEnabled=true;
+  if(hasOver(m) && !TV.draw(g,W,H,true) && overCanvas.width>0) g.drawImage(overCanvas, mX, mY, mW, mH);
   if(graded){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.filter=DEV.filterCss(); ctx.drawImage(_world,0,0); ctx.filter='none'; ctx.restore(); }
 
   // ---- overlays (never colour-graded)

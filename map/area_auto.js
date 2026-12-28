@@ -79,6 +79,8 @@ const AREAAUTO=(()=>{
     const def= a.srDefault!=null ? a.srDefault : 5, sr=new Uint8Array(gw*gh).fill(def);
     const LHL=m.terrainLayers.filter(L=>L.kind==='lhground' && L.visible!==false);
     const PL=m.terrainLayers.filter(L=>L.kind!=='lhground' && L.kind!=='ietiles' && L.visible!==false && L.texKey).reverse();   // top first
+    // a colour layer over the objects: what it covers in (nearly) black is outside, nobody goes there
+    const CL=m.terrainLayers.filter(L=>isOver(L) && L.type==='color' && L.visible!==false && (L.opacity??1)>0.5 && /^#[0-2][0-9a-f][0-2][0-9a-f][0-2][0-9a-f]$/i.test(L.color||''));
     const texMat=new Map(), mt=(name)=>{ let v=texMat.get(name); if(v===undefined){ v=matOf(name,indoor); texMat.set(name,v); } return v; };
     const stats={known:0, unknown:0, objs:0, polys:0, groundPolys:0, outside:0};
     // 1) ground under each cell centre
@@ -88,6 +90,7 @@ const AREAAUTO=(()=>{
       let v=-1;
       for(const L of PL){ const mk=L.mask; const al= mk? mk.get(Math.floor(wx*mk.s), Math.floor(wy*mk.s)) : 255;
         if(al>=128){ v=mt(keyName(L.texKey)); break; } }
+      for(const L of CL) if(L.mask.get(Math.floor(wx*L.mask.s), Math.floor(wy*L.mask.s))>=128){ v=OBST; break; }
       if(v<0) for(const L of LHL){ const T=LHG.texAt(L,wx+(L.ox||0),wy+(L.oy||0)); /* a map cut by «Recortar»: the ground from (ox, oy) */ const k= T.hi>=0 && T.a>=128 ? T.hi : T.lo; if(k>=0){ v=mt(L.texNames[k]||''); } if(v>=0) break; }
       if(v>=0){ sr[i]=v; stats.known++; } else stats.unknown++;
     }

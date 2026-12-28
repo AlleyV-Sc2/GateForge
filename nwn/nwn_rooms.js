@@ -58,7 +58,7 @@ const NWNROOMS=(()=>{
   }
   // sr: the search map the other things of the map make (objects, painted ground); the rooms are written over it
   async function search(m, a, d, sr){
-    const L=await NWN1.job(()=>look(m)); if(!L) return null; const {G,tab}=L, bare=!(m.terrainLayers||[]).length, cnt=new Uint16Array(16); let walk=0;
+    const L=await NWN1.job(()=>look(m)); if(!L) return null; const {G,tab}=L, bare=!hasGround(m), cnt=new Uint16Array(16); let walk=0;
     for(let y=0;y<a.gh;y++) for(let x=0;x<a.gw;x++){ const i=y*a.gw+x, x0=Math.floor(x*d.cw/G.cell), x1=Math.max(x0+1,Math.floor((x+1)*d.cw/G.cell)), y0=Math.floor(y*d.ch/G.cell), y1=Math.max(y0+1,Math.floor((y+1)*d.ch/G.cell)); let n=0; cnt.fill(0);
       for(let gy=y0;gy<y1&&gy<G.gh;gy++) for(let gx=x0;gx<x1&&gx<G.gw;gx++){ const t=G.mat[gy*G.gw+gx]; if(t){ cnt[tab[t-1]]++; n++; } }
       if(!n){ if(bare) sr[i]=0; }                                                                // nothing drawn there: nobody goes there

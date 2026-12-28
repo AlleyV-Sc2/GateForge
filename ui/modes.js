@@ -29,6 +29,7 @@ $('btnIeOpen2').onclick=()=>IEAREA.openDialog();
 // ---- terrain layer toolbar (the brush bar itself is wired by PAINT.wireUI) ----
 $('btnAddTerr').onclick=()=>addTerrLayer(state.paintTexture);
 $('btnAddColor').onclick=()=>addColorLayer();
+$('btnAddCover').onclick=()=>addCoverLayer();
 $('btnAddCurb').onclick=()=>addCurbLayer();
 $('btnDupTerr').onclick=()=>duplicateTerrLayer();
 $('btnDelTerr').onclick=()=>{ const L=activeTerrLayer(); if(L) delTerr(L.id); };
