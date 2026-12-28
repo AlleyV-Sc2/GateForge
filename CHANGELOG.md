@@ -1,5 +1,16 @@
 # Changelog — GateForge
 
+## v15 — Any kind of map with Neverwinter Nights: outdoors, indoors and your own tilesets
+- **🧱 Build a map with a tileset** (*Games ▸ Neverwinter Nights*): choose any tileset of the game or of your haks (★) and paint the map as in the Aurora Toolset. The city, the countryside, forest, desert, snow, tropics, the Underdark, castles, taverns, crypts, caves…
+  - **Terrain, heights, roads, rivers and walls** with the brush or in rectangles. The right tile is chosen by itself, and what is around is joined.
+  - **Buildings and features**, with their picture and a search box: click to put one, **R** turns it, and it is seen on the map before it is put. **Remove** and **Vary** change what is there.
+  - Seen from the corner, as Baldur's Gate, and the map is a full rectangle without black corners. One single picture: the shadow of a house falls on the street.
+  - **⚙️ Automatic** makes the search map, the walls, and an exit and an entrance at each door that is seen. NWN's furniture placed on it counts too.
+  - Ctrl+Z undoes each stroke. It is saved in the map, and you can go on building another day.
+- **Open an area of a module to change it**: new button in *Turn an area into a 2D map*. It brings its tiles, not its furniture or people.
+- **Files ▸ NWN · Buildings**: some 900 houses, temples, towers, bridges and gardens of the outdoor tilesets as loose objects, without their ground, to put on any map. In 8 turns, with their shadow, doors, walls and blocked cells.
+- **Files ▸ NWN · Outdoors (tiles)**: the outdoor tiles one by one, as the indoor ones.
+
 ## v14.4 — Layers over the pieces, to cover what is left over
 - **⬛ Cover** (Terrain mode): a black layer that goes **over** the pieces and objects. Paint on it and what is under it is covered: floor that shows outside a wall, lava, water, the edge of a tile…
 - **Any texture or colour layer can go over**: choose the layer and tick «Over the pieces and objects». In the list, a line says where the pieces are.

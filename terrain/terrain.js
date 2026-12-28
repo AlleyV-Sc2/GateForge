@@ -143,6 +143,7 @@ function terrUndoApply(e){
     const inv={kind:'lprops', layerId:e.layerId, props:snapProps(L)}; Object.assign(L, JSON.parse(JSON.stringify(e.props))); if('over' in inv.props && !('over' in e.props)) delete L.over; sortOver(m); delete L._texCv; delete L._geo;
     compositeTerrain(); renderTerrList(); markDirty(); renderMinimap(); return inv; }
   if(e.kind==='area') return AREA.undoApply(e);
+  if(e.kind==='nwnown') return (typeof NWNBUILD!=='undefined') ? NWNBUILD.undoApply(e) : null;   // 🧱 the tiles of a map made with a tileset
   if(e.kind==='view') return (typeof NWNI!=='undefined') ? NWNI.undoApply(e) : null;           // 🎥 the view of the NWN rooms
   if(e.kind==='iearea') return (typeof IEAREA!=='undefined') ? IEAREA.undoApply(e) : null;
   if(e.kind==='crop') return (typeof CROP!=='undefined') ? CROP.undoApply(e) : null;           // ✂ the whole map before / after the cut
@@ -226,7 +227,7 @@ function makeTerrRow(L, idx){
   const th=document.createElement('canvas'); th.className='tl-thumb'; th.width=30; th.height=30; th.dataset.id=L.id; drawLayerThumb(th,L,false);
   const mt=document.createElement('canvas'); mt.className='tl-mthumb'; mt.width=30; mt.height=30; mt.dataset.id=L.id; if(L.mask) drawLayerThumb(mt,L,true); else mt.style.visibility='hidden';
   const nm=document.createElement('div'); nm.className='tl-name'; nm.textContent=(isLh?'🗺 ':L.type==='color'?'🎨 ':L.type==='curb'?'🧱 ':'')+L.name; if(isOver(L)) row.classList.add('over');
-  nm.title= L.kind==='nwnground' ? `Neverwinter Nights · ${L.module} · ${L.area} · ${L.w}×${L.h} px` : L.kind==='toeeground' ? `ToEE · ${L.map} · ${L.tw}×${L.th} × 256 px` : L.kind==='ietiles' ? `${L.res} · ${L.w}×${L.h} tiles · ${L.tis}.TIS${L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}` : isLh ? t('z_groundTip',{n:L.texKeys.length,b:L.blending,m:L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}) : L.name;
+  nm.title= L.own ? `Neverwinter Nights · ${L.own.set} · ${L.w}×${L.h} px` : L.kind==='nwnground' ? `Neverwinter Nights · ${L.module} · ${L.area} · ${L.w}×${L.h} px` : L.kind==='toeeground' ? `ToEE · ${L.map} · ${L.tw}×${L.th} × 256 px` : L.kind==='ietiles' ? `${L.res} · ${L.w}×${L.h} tiles · ${L.tis}.TIS${L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}` : isLh ? t('z_groundTip',{n:L.texKeys.length,b:L.blending,m:L._missing?(state.lang==='en'?` · ${L._missing} missing`:` · faltan ${L._missing}`):''}) : L.name;
   nm.ondblclick=e=>{ e.stopPropagation(); nm.contentEditable='true'; nm.textContent=L.name; nm.focus(); document.getSelection().selectAllChildren(nm);
     const done=()=>{ nm.contentEditable='false'; const v=nm.textContent.trim(); if(v && v!==L.name){ terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); L.name=v; } renderTerrList(); };
     nm.onblur=done; nm.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter'){ ev.preventDefault(); nm.blur(); } if(ev.key==='Escape'){ nm.textContent=L.name; nm.blur(); } }; };
@@ -254,6 +255,7 @@ function renderTerrProps(){
       <label class="tp-row"><span>${t('tp_blend')}</span><select id="tpBlend">${BLEND_MODES.map(b=>`<option value="${b[0]}" ${b[0]===(L.blend||'source-over')?'selected':''}>${en?b[2]:b[1]}</option>`).join('')}</select></label>
       ${sl('tpOp',t('tp_opacity'),0,100,1,Math.round((L.opacity??1)*100),v=>v+'%')}
       ${isPaintable(L)?`<label class="tp-row" title="${en?'To cover what is left over of the pieces, for instance in black. It also goes into the picture and the area':'Para tapar lo que sobra de las piezas, por ejemplo en negro. También sale en la imagen y en el área'}"><span style="flex:1">${en?'Over the pieces and objects':'Por encima de las piezas y objetos'}</span><input type="checkbox" id="tpOver" ${isOver(L)?'checked':''}></label>`:''}</details>`;
+    if(L.own) h+=`<div class="tp-row"><button class="mini-btn" id="tpBuild" style="margin:6px 0">🧱 ${en?'Go on building this map':'Seguir montando este mapa'}</button></div>`;
     if(L.type==='texture'){
       h+=`<details class="tp" open><summary>${t('tp_tex')}</summary>
         <div class="tp-row"><span class="tp-tex" title="${esc(L.texKey||'')}">${esc(texLabel(L.texKey))}</span><button class="mini-btn" id="tpUseTex" title="${t('tp_usetex_t')}">↺ ${t('tp_usetex')}</button></div>
@@ -289,6 +291,7 @@ function renderTerrProps(){
   if(L){
     on('tpBlend','onchange',e=>{ terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); L.blend=e.target.value; compositeTerrain(); markDirty(); renderMinimap(); renderTerrList(); });
     live('tpOp',v=>L.opacity=v/100,v=>v+'%');
+    on('tpBuild','onclick',()=>NWNBUILD.start(L));
     on('tpOver','onchange',e=>{ // a layer that fills the map (the first one does) would hide everything: over the pieces it starts empty
       if(e.target.checked && L.mask.isFull()){ pushTerrUndo(L); L.mask.fill(0); toast(en?'The layer starts empty: paint what you want to cover':'La capa empieza vacía: pinta lo que quieras tapar'); }
       terrUndoPush({kind:'lprops',layerId:L.id,props:snapProps(L)}); if(e.target.checked) L.over=true; else delete L.over; sortOver(); compositeTerrain(); markDirty(); renderMinimap(); renderTerrList(); });
@@ -396,6 +399,7 @@ function draw(){
   if(typeof IEAREA!=='undefined') IEAREA.drawOverlay(ctx,W,H);
   if(typeof AREA!=='undefined') AREA.drawOverlay(ctx,W,H);
   if(state.mode==='paint') PAINT.drawCursor(ctx);
+  if(typeof NWNBUILD!=='undefined') NWNBUILD.drawOverlay(ctx,W,H);
   if(typeof CROP!=='undefined') CROP.drawOverlay(ctx,W,H);
   // multi-selection rectangle (Shift+drag in object mode)
   if(marquee){

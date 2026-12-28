@@ -53,23 +53,23 @@ const NWNI=(()=>{
     if(r.names) names=r.names(['set']); else for(const k of r.S.keys) for(const key of k.map.keys()) if(key.endsWith('.'+t)) names.add(key.slice(0,key.lastIndexOf('.')));
     for(const sn of [...names].sort()){
       let set=null; try{ const d=await r.get(sn,'set'); if(d) set=NWNF.parseSet(d); }catch(_e){}
-      if(!set || !set.interior || !set.tiles.length) continue;
+      if(!set || !set.tiles.length) continue;
       const tiles=[...new Set(set.tiles.map(x=>String(x.model||'').toLowerCase()).filter(m=>m && r.has(m,'mdl')))];
       if(!tiles.length) continue;
       const user= !!(r.origin && r.origin(sn,'set')!=='game');
-      const name=(user? '★ ' : '')+((r.tlk(+set.displayName)||set.name||sn).trim()||sn), E={res:sn, name, tiles, cave:CAVES.has(sn), user};
+      const name=(user? '★ ' : '')+((r.tlk(+set.displayName)||set.name||sn).trim()||sn), E={res:sn, name, tiles, cave:CAVES.has(sn), user, ext:!set.interior, rules:NWNTILES.rules(set)};
       S.sets.push(E); S.bySet.set(sn,E);
     }
     S.sets.sort((a,b)=>a.name.localeCompare(b.name));
-    const root=X('NWN · Interiores','NWN · Interiors');
-    for(const E of S.sets) for(const m of E.tiles){ const k=keyOf(E.res,m,0,'m','a');
+    const root0=X('NWN · Interiores','NWN · Interiors'), root1=X('NWN · Exteriores (casillas)','NWN · Outdoors (tiles)');
+    for(const E of S.sets) for(const m of E.tiles){ const root=E.ext? root1 : root0; const k=keyOf(E.res,m,0,'m','a');
       state.files.set(k,{kind:'obj', name:m, nwi:parse(k), treePath:`NWNI\\${root}\\${E.name} (${E.res})\\${m}`}); S.n++; }
     S.ready=true;
     // a map already open with pieces: their pictures can be drawn now
     for(const o of (state.map && state.map.objects)||[]) if(isObj(o)) ensure(o.path);
     if(typeof buildTree==='function'){ buildTree(); renderTree($('search')? $('search').value : ''); }
     markDirty();
-    toast('🏰 '+X(`NWN · Interiores: ${S.sets.length} tipos · ${S.n} casillas`,`NWN · Interiors: ${S.sets.length} kinds · ${S.n} tiles`));
+    toast('🏰 '+X(`NWN: ${S.sets.length} tilesets · ${S.n} casillas`,`NWN: ${S.sets.length} tilesets · ${S.n} tiles`));
   }
   // a key not listed (another turn or wall, a saved map): its entry, hidden from the list
   function ensure(key){
@@ -102,8 +102,8 @@ const NWNI=(()=>{
       let m=null; try{ const d=await r.get(p.model,'mdl'); if(d) m=NWNMDL.parse(d); }catch(e){ console.warn('NWNI', key, e); }
       if(!m){ S.metaP.delete(key); return null; }
       const D=new Set(); for(const N of m.nodes){ const tx=N.mesh && N.mesh.tex; if(tx && !D.has(tx.toLowerCase()) && await isDark(tx)) D.add(tx.toLowerCase()); }
-      const E=S.bySet.get(p.set), b=NWNPIECE.build(m,{turn:p.turn&3, yaw: p.turn&4? 45 : 0, wall:p.wall, floor:p.floor, cave:!!(E? E.cave : CAVES.has(p.set)), ppm:PPM, dark:t=>D.has(String(t).toLowerCase())});
-      const me={key, p, b, W:b.frame.W, H:b.frame.H, foot:b.foot, empty:b.empty};
+      const E=S.bySet.get(p.set), ext=!!(E && E.ext), b=NWNPIECE.build(m,ext? {turn:p.turn&3, yaw: p.turn&4? 45 : 0, wall:'e', floor: p.floor==='q'? 'q' : 'p', lids:true, ppm:PPM} : {turn:p.turn&3, yaw: p.turn&4? 45 : 0, wall:p.wall, floor:p.floor, cave:!!(E? E.cave : CAVES.has(p.set)), ppm:PPM, dark:t=>D.has(String(t).toLowerCase())});
+      const me={key, p, b, W:b.frame.W, H:b.frame.H, foot:b.foot, empty:b.empty, ext};
       S.meta.set(key,me); S.metaP.delete(key); return me; })());
     return S.metaP.get(key);
   }
@@ -114,7 +114,7 @@ const NWNI=(()=>{
       const me=await meta(key), r=R(); if(!me || !r) return null;
       if(me.empty){ const c=document.createElement('canvas'); c.width=me.W; c.height=me.H; c._mipOk=true; return c; }
       const p=parse(key), st= stOver!==undefined? stOver : styleOf(p && p.style);
-      const out=await NWNRENDER.render(NWNPIECE.scene(me.b), r, {frame:me.b.frame, ppm:PPM, back: me.b.wall==='b'? 'black' : '', tex: st? n=>ST().tex(r,n,st) : tex});
+      const out=await NWNRENDER.render(NWNPIECE.scene(me.b), r, {frame:me.b.frame, ppm:PPM, back: me.b.wall==='b' && !me.ext? 'black' : '', tex: st? n=>ST().tex(r,n,st) : tex});
       const cv=out.canvas; cv._mipOk=true; return cv; });
     chain=run.catch(()=>{}); return run;
   }

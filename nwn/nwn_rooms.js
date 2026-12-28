@@ -11,7 +11,9 @@ const NWNROOMS=(()=>{
   const X=(es,en)=> state.lang==='en'? en : es;
   const PPM=40, SE=Math.sin(48.6*Math.PI/180);
   const isNwn=o=>NWNI.isObj(o) || (typeof NWNP!=='undefined' && NWNP.isObj(o));
-  const has=m=>!!(m && !m.ie && typeof NWNI!=='undefined' && (m.objects||[]).some(o=>NWNI.isObj(o) && effVisible(o)));
+  // rooms, or buildings of a tileset put on any ground
+  const has=m=>!!(m && !m.ie && typeof NWNI!=='undefined' && (m.objects||[]).some(o=>(NWNI.isObj(o) || (typeof NWNP!=='undefined' && NWNP.isObj(o) && /^NWNP\\[gu]\\=/.test(o.path))) && effVisible(o)));
+  const AROUND=254, onBlack=m=>!hasGround(m) && m.objects.some(o=>NWNI.isObj(o));     // the walk mesh's own material for the ground around
   const ready=()=> typeof NWN1!=='undefined' && NWN1.ready;
 
   // the furniture's walk mesh, turned dir × 45°. It always blocks the way, whatever material it names (as in the game)
@@ -33,23 +35,34 @@ const NWNROOMS=(()=>{
     return M.length? {P,M} : null;
   }
   // every piece where it stands: metres, x = px / 40, the bottom of the map at y = 0
-  async function scene(m){
-    const Wm=mapPxW(m), Hm=mapPxH(m), G=new Map(), P=[], M=[], box={x0:0,y0:0,z0:0,x1:Wm/PPM,y1:Hm/PPM/SE,z1:0.1};
+  // (toW: a point of the map, on the floor → metres [x, y, height])
+  async function collect(m, box, toW){
+    const G=new Map(), P=[], M=[];
     for(const o of m.objects){ if(!isNwn(o) || !effVisible(o)) continue; const room=NWNI.isObj(o), N=room? NWNI : NWNP, me=await N.meta(o.path); if(!me) continue;
-      const [fx,fy]=N.footOf(o), x=fx/PPM, y=(Hm-fy)/PPM/SE, w= room? me.b.walk : await furnitureWalk(N.parse(o.path).model, N.parse(o.path).dir) || print(me.b);
-      if(w) { for(let i=0;i<w.P.length;i+=3) P.push(w.P[i]+x, w.P[i+1]+y, w.P[i+2]); for(const v of w.M) M.push(v); }
+      const [fx,fy]=N.footOf(o), [x,y,z0]=toW(fx,fy), w= room || me.b.walk? me.b.walk : await furnitureWalk(N.parse(o.path).model, N.parse(o.path).dir) || print(me.b);
+      if(w) { for(let i=0;i<w.P.length;i+=3) P.push(w.P[i]+x, w.P[i+1]+y, w.P[i+2]+(z0||0)); for(const v of w.M) M.push(v); }
       if(!room && me.flat) continue;                                                             // rugs, stains: they hide nobody
       for(const g of me.b.groups){ if(g.catch) continue; const k=g.tex+'|'+(g.alpha<0.98? 1 : 0); let q=G.get(k); if(!q){ q={tex:g.tex, alpha:g.alpha, cast:false, P:[], T:[], K:[], tint:[1,1,1], who:['room']}; G.set(k,q); }
-        const b=q.P.length/3; for(let i=0;i<g.P.length;i+=3){ const X_=g.P[i]+x, Y=g.P[i+1]+y, Z=g.P[i+2]; q.P.push(X_,Y,Z);
+        const b=q.P.length/3; for(let i=0;i<g.P.length;i+=3){ const X_=g.P[i]+x, Y=g.P[i+1]+y, Z=g.P[i+2]+(z0||0); q.P.push(X_,Y,Z);
           if(X_<box.x0)box.x0=X_; if(X_>box.x1)box.x1=X_; if(Y<box.y0)box.y0=Y; if(Y>box.y1)box.y1=Y; if(Z<box.z0)box.z0=Z; if(Z>box.z1)box.z1=Z; }
         for(const v of g.T) q.T.push(v); for(const v of g.K) q.K.push(b+v); } }
-    const groups=[...G.values()].map(g=>({...g, P:new Float32Array(g.P), N:new Float32Array(g.P.length), T:new Float32Array(g.T), K:new Uint32Array(g.K)}));
+    return {P, M, groups:[...G.values()].map(g=>({...g, P:new Float32Array(g.P), N:new Float32Array(g.P.length), T:new Float32Array(g.T), K:new Uint32Array(g.K)}))};
+  }
+  async function scene(m){
+    const Wm=mapPxW(m), Hm=mapPxH(m), box={x0:0,y0:0,z0:0,x1:Wm/PPM,y1:Hm/PPM/SE,z1:0.1}, {P,M,groups}=await collect(m, box, (fx,fy)=>[fx/PPM, (Hm-fy)/PPM/SE, 0]);
+    // on a ground of another kind: people can stand on it all round
+    if(!onBlack(m)){ const x=box.x1, y=box.y1; P.push(0,0,-0.02, x,0,-0.02, x,y,-0.02, 0,0,-0.02, x,y,-0.02, 0,y,-0.02); M.push(AROUND,AROUND); }
     return { W:Wm/PPM/10, H:Hm/PPM/SE/10, groups, box, maxTop:0, walk:{P:new Float32Array(P), M:new Uint8Array(M)}, light:{amb:[.4,.4,.4], dif:[1,1,1], shadows:false, interior:true, night:false} };
+  }
+  // the same pieces put in the scene of an NWN area or of a map made with a tileset (they stand on its ground)
+  async function join(m, sc, toW){
+    if(!m.objects.some(o=>isNwn(o) && effVisible(o))) return; const {P,M,groups}=await collect(m, sc.box, toW); if(!M.length && !groups.length) return;
+    const p=new Float32Array(sc.walk.P.length+P.length), q=new Uint8Array(sc.walk.M.length+M.length); p.set(sc.walk.P); p.set(P,sc.walk.P.length); q.set(sc.walk.M); q.set(M,sc.walk.M.length); sc.walk={P:p,M:q}; sc.groups.push(...groups);
   }
   async function look(m){
     const sc=await scene(m); if(!sc.walk.M.length) return null;
     const r=await NWNRENDER.render(sc, NWN1.R.base||NWN1.R, {ppm:PPM, shadows:false, picture:false, grid:{cell:4}, tex:NWNI.tex});
-    return { sc, r, G:r.grid, tab:await NWN1.srTable() };
+    const tab=(await NWN1.srTable()).slice(); tab[AROUND]=7; return { sc, r, G:r.grid, tab };
   }
   // the walls the rooms make: [{pts, base}]
   async function walls(m){
@@ -58,14 +71,14 @@ const NWNROOMS=(()=>{
   }
   // sr: the search map the other things of the map make (objects, painted ground); the rooms are written over it
   async function search(m, a, d, sr){
-    const L=await NWN1.job(()=>look(m)); if(!L) return null; const {G,tab}=L, bare=!hasGround(m), cnt=new Uint16Array(16); let walk=0;
-    for(let y=0;y<a.gh;y++) for(let x=0;x<a.gw;x++){ const i=y*a.gw+x, x0=Math.floor(x*d.cw/G.cell), x1=Math.max(x0+1,Math.floor((x+1)*d.cw/G.cell)), y0=Math.floor(y*d.ch/G.cell), y1=Math.max(y0+1,Math.floor((y+1)*d.ch/G.cell)); let n=0; cnt.fill(0);
-      for(let gy=y0;gy<y1&&gy<G.gh;gy++) for(let gx=x0;gx<x1&&gx<G.gw;gx++){ const t=G.mat[gy*G.gw+gx]; if(t){ cnt[tab[t-1]]++; n++; } }
-      if(!n){ if(bare) sr[i]=0; }                                                                // nothing drawn there: nobody goes there
+    const L=await NWN1.job(()=>look(m)); if(!L) return null; const {G,tab}=L, bare=onBlack(m), cnt=new Uint16Array(16); let walk=0;
+    for(let y=0;y<a.gh;y++) for(let x=0;x<a.gw;x++){ const i=y*a.gw+x, x0=Math.floor(x*d.cw/G.cell), x1=Math.max(x0+1,Math.floor((x+1)*d.cw/G.cell)), y0=Math.floor(y*d.ch/G.cell), y1=Math.max(y0+1,Math.floor((y+1)*d.ch/G.cell)); let n=0, z=0; cnt.fill(0);
+      for(let gy=y0;gy<y1&&gy<G.gh;gy++) for(let gx=x0;gx<x1&&gx<G.gw;gx++){ const t=G.mat[gy*G.gw+gx]; if(t===AROUND+1) z++; else if(t){ cnt[tab[t-1]]++; n++; } }
+      if(!n || z>3*n){ if(bare) sr[i]=0; }                                                                // nothing drawn there: nobody goes there
       else if(!NWN1.BLOCK.has(sr[i])){ let b=0; for(let v=1;v<16;v++) if(cnt[v]>cnt[b]) b=v; sr[i]=b; }
       if(!NWN1.BLOCK.has(sr[i])) walk++; }
     return { sr, walk:walk/sr.length };
   }
-  return { has, ready, isNwn, walls, search, X };
+  return { has, ready, isNwn, walls, search, join, X };
 })();
 if(typeof window!=='undefined') window.NWNROOMS=NWNROOMS;

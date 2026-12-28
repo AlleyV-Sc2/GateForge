@@ -2,6 +2,7 @@
 /* ============================================================ MODES */
 function setModeHint(){ const el=$('modeHint'); if(el) el.textContent = state.mode==='paint' ? ((typeof CURB!=='undefined' && CURB.modeHint()) || t('hint_paint')) : state.mode==='area' ? t('hint_area') : t('hint_place'); }
 function setMode(m){
+  if(typeof NWNBUILD!=='undefined' && NWNBUILD.on) NWNBUILD.stop();        // the tileset builder works by itself
   state.mode=m; stage.dataset.mode=m;
   $('btnModePaint').dataset.active = m==='paint'?'1':'0';
   $('btnModePlace').dataset.active = m==='place'?'1':'0';

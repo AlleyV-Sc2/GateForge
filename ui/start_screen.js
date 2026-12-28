@@ -18,7 +18,7 @@
    The target game (EET by default) is remembered; GateForge is made and tested for EET.
    ?nostart in the address (tests) skips the start screen. */
 const GFSTART=(()=>{
-  const VERSION='v14.4';
+  const VERSION='v15';
   const en=()=> typeof state!=='undefined' && state.lang==='en';
   const TX={
     es:{ lang:'Idioma', eyebrow:'Editor de mapas · Infinity Engine',
@@ -461,7 +461,7 @@ const GFSTART=(()=>{
 
   /* ---------------------------------------------------------------- the games a map uses */
   // the interior tilesets of NWN:EE itself (any other comes from the user's folder)
-  const NWN_BASE_SETS=new Set(['tin01','tic01','tdc01','tde01','tdm01','tdr01','tds01','tib01','tid01','tii01','tsw01','tdt01','tni01','tni02','twc03','tbw01']);
+  const NWN_BASE_SETS=new Set(['tin01','tic01','tdc01','tde01','tdm01','tdr01','tds01','tib01','tid01','tii01','tsw01','tdt01','tni01','tni02','twc03','tbw01','ttr01','tcn01','tms01','ttd01','ttf01','ttf02','tts01','tts02','tti01','ttu01','tno01','ttz01','trm02','trs02','tcm02','tss13','dag01']);
   function needs(m){
     const n=new Set(), src=m && m.source || {};
     for(const o of (m&&m.objects)||[]){ const p=String(o.path||'');

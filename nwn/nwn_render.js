@@ -246,7 +246,7 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
       let cell=Math.max(1, opts.grid.cell||4); while(Math.ceil(outW/cell)>Math.min(4096,maxRB) || Math.ceil(outH/cell)>Math.min(4096,maxRB)) cell*=2;
       const gw=Math.ceil(outW/cell), gh=Math.ceil(outH/cell);
       const kx=2*ppm/(gw*cell), ky=2*ppm/(gh*cell), kz=2/(d1-d0);
-      const GVP=rows([kx,0,0,-1], [0,ky*SE,ky*CE, 1-(2*ppm*top)/(gh*cell)], [0,CE*kz,-SE*kz,-d0*kz-1], [0,0,0,1]);
+      const GVP=rows([kx,0,0,-1-kx*fx0], [0,ky*SE,ky*CE, 1-(2*ppm*top)/(gh*cell)], [0,CE*kz,-SE*kz,-d0*kz-1], [0,0,0,1]);
       const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex); gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,gw,gh);
       const rb=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,rb); gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,gw,gh);
       const fb=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
@@ -284,7 +284,7 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
     for(const t of texCache.values()) if(t.tex!==white) gl.deleteTexture(t.tex);
     gl.deleteTexture(white); gl.deleteTexture(shTex);
     const lose=gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
-    return { canvas:out, ppm, top, w:outW, h:outH, shadowSize:SS, missing, grid, light:{amb, dif},
+    return { canvas:out, ppm, top, fx0, w:outW, h:outH, shadowSize:SS, missing, grid, light:{amb, dif},
       toPx:(x,y,z)=>[(x-fx0)*ppm, (top-SE*y-CE*(z||0))*ppm] };
   }
   return { render, EL, SUN };

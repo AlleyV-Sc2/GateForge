@@ -24,7 +24,7 @@ const NWNP=(()=>{
   const isKey=k=>!!parse(k), isObj=o=>!!(o && isKey(o.path));
 
   /* ---------------------------------------------------------------- the kinds: [name in the game, folder, Spanish word] */
-  const CAT={ mue:['Muebles','Furniture'], caj:['Cajas, barriles y cofres','Boxes, barrels and chests'], coc:['Comida y vajilla','Food and tableware'], alf:['Alfombras, telas y banderas','Rugs, cloth and flags'],
+  const CAT={ edi:['Edificios','Buildings'], mue:['Muebles','Furniture'], caj:['Cajas, barriles y cofres','Boxes, barrels and chests'], coc:['Comida y vajilla','Food and tableware'], alf:['Alfombras, telas y banderas','Rugs, cloth and flags'],
     luz:['Luces y fuego','Lights and fire'], par:['Cuadros y adornos de pared','Pictures and wall ornaments'], lib:['Libros, juegos y música','Books, games and music'], ofi:['Talleres y oficios','Workshops and trades'],
     arm:['Armas y guerra','Arms and war'], tes:['Tesoros y gemas','Treasure and gems'], est:['Estatuas, altares y magia','Statues, altars and magic'], tum:['Tumbas, muertos y tortura','Tombs, the dead and torture'],
     pla:['Plantas y árboles','Plants and trees'], roc:['Rocas, suelo y escombros','Rocks, ground and rubble'], con:['Construcción, puertas y vallas','Building parts, doors and fences'], car:['Carros, barcos y campamento','Wagons, boats and camp'],
@@ -79,6 +79,10 @@ const NWNP=(()=>{
       name=name.replace(/[\\\/]/g,'-').replace(/^[\s,]+/,''); name=name.charAt(0).toUpperCase()+name.slice(1); let q=name, i=2; while(used.has(c+q)) q=name+' ('+(i++)+')'; used.add(c+q);
       S.list.set(m,{model:m, name:q, cat:c, user});
       const k=keyOf(user?'u':'g', m, 0); state.files.set(k,{kind:'obj', name:q, nwp:parse(k), treePath:`NWNP\\${root}\\${user? '★ '+X('Míos','Mine') : X(...CAT[c])}\\${q}`}); S.n++; }
+    // the buildings and features of the outdoor tilesets, each one whole (v15): the model's name is «=tileset=group»
+    const root2=X('NWN · Edificios','NWN · Buildings'); if(typeof NWNBUILD!=='undefined') for(const E of NWNI.S.sets){ if(!E.ext || !E.rules) continue; const u2=new Set();
+      for(const g of E.rules.groups){ const m=`=${E.res}=${g.i}`, k=keyOf(E.user?'u':'g', m, 0); let n=NWNBUILD.nameOf(g).replace(/[\\\/@]/g,'-'), q=n, i=2; while(u2.has(q)) q=n+' ('+(i++)+')'; u2.add(q);
+        S.list.set(m,{model:m, name:q, cat:'edi', user:E.user}); state.files.set(k,{kind:'obj', name:q, nwp:parse(k), treePath:`NWNP\\${root2}\\${E.name} (${E.res})\\${q}`}); S.n++; } }
     S.ready=true;
     for(const o of (state.map && state.map.objects)||[]) if(isObj(o)){ ensure(o.path); getImage(o.path); }
     if(typeof buildTree==='function'){ buildTree(); renderTree($('search')? $('search').value : ''); }
@@ -132,9 +136,30 @@ const NWNP=(()=>{
     const hang= !empty && zLow>=0.5? Math.round(CE*(zLow+h)/2*PPM) : 0;                 // what hangs on a wall or from the ceiling: how high its middle is
     return {groups:list, box, empty, hang, flat, small, h, foot:[Ux,Vt], frame:{x0:-Ux/PPM, top:Vt/PPM, W:Wp, H:Hp}};
   }
+  // a building of a tileset: its tiles without their ground, its doors, and its shadow on the floor it is put on
+  async function building(p){
+    const [,set,gi]=p.model.split('='), q=await NWNBUILD.loadSet(set), g=q.X.groups.find(z=>z.i===+gi); if(!g) return null; const r=R(), a=p.dir*Math.PI/4, ca=Math.cos(a), sa=Math.sin(a), G=new Map(), walk={P:[],M:[]}, ox=g.C*5, oy=g.R*5;
+    const box={x0:1e9,y0:1e9,z0:0,x1:-1e9,y1:-1e9,z1:0.1}; let vT=-1e9, vB=1e9; const grow=(x,y,z)=>{ box.x0=Math.min(box.x0,x); box.x1=Math.max(box.x1,x); box.y0=Math.min(box.y0,y); box.y1=Math.max(box.y1,y); const w=SE*y+CE*z; vT=Math.max(vT,w); vB=Math.min(vB,w); };
+    const add=(L,dx,dy)=>{ for(const s of L){ if(s.catch) continue; const k=s.tex+'|'+(s.alpha<0.98?s.alpha:'o')+'|'+(s.cast?1:0)+(s.tex?'':s.tint.join()); let d=G.get(k); if(!d){ d={tex:s.tex, alpha:s.alpha, cast:s.cast, P:[],N:[],T:[],K:[], tint:s.tint, who:['plc']}; G.set(k,d); }
+      const b=d.P.length/3; for(let i=0;i<s.P.length;i+=3){ const x=s.P[i]+dx, y=s.P[i+1]+dy, z=s.P[i+2], X_=ca*x-sa*y, Y=sa*x+ca*y; d.P.push(X_,Y,z); d.N.push(ca*s.N[i]-sa*s.N[i+1], sa*s.N[i]+ca*s.N[i+1], s.N[i+2]); grow(X_,Y,z); box.z1=Math.max(box.z1,z); box.z0=Math.min(box.z0,z); }
+      for(const v of s.T) d.T.push(v); for(const v of s.K) d.K.push(b+v); } };
+    const cells=NWNTILES.groupCells(g,0), tiles=new Array(g.R*g.C).fill(null), doors=[];
+    for(const c of cells){ const t=q.X.tiles[c.id]; let m=null; try{ const d=await r.get(t.model,'mdl'); if(d) m=NWNMDL.parse(d); }catch(_e){} if(!m) continue; const dx=c.x*10+5-ox, dy=c.y*10+5-oy;
+      const b=NWNPIECE.build(m,{turn:0, wall:'e', floor:'q', ppm:PPM, dark:()=>false, lids:true, catcher:false, loose:true}); add(b.groups,dx,dy);
+      // what blocks the way, and what one can step up to (stairs, a porch); the rest of its ground is that of the map
+      for(let f=0;f<b.walk.M.length;f++){ const no=[0,2,7,8,15,16].includes(b.walk.M[f]); if(!no && Math.max(b.walk.P[f*9+2],b.walk.P[f*9+5],b.walk.P[f*9+8])<0.25) continue; for(let j=0;j<9;j+=3){ const x=b.walk.P[f*9+j]+dx, y=b.walk.P[f*9+j+1]+dy; walk.P.push(ca*x-sa*y, sa*x+ca*y, Math.max(0.02,b.walk.P[f*9+j+2])); } walk.M.push(no? 7 : b.walk.M[f]); }
+      for(const D of t.doors) doors.push({Appearance:D.type, GenericType:0, X:c.x*10+5+D.x, Y:c.y*10+5+D.y, Z:D.z, Bearing:D.ang*Math.PI/180}); }
+    if(doors.length){ const sc=await NWNSCENE.build(r, null, {own:{tileset:set, set:q.set, W:g.C, H:g.R, tiles, doors}, doors:true, placeables:false}); add(sc.groups,-ox,-oy); }
+    const list=[...G.values()].filter(s=>s.K.length), empty=!list.length; if(empty) grow(0,0,0);
+    if(!empty){ const h=box.z1, d=h*0.7072+0.12, x0=box.x0-.12, x1=box.x1+d, y0=box.y0-d, y1=box.y1+.12; list.push({tex:'',alpha:1,cast:false,catch:true,P:[x0,y0,0,x1,y0,0,x1,y1,0,x0,y1,0],N:[0,0,1,0,0,1,0,0,1,0,0,1],T:[0,0,0,0,0,0,0,0],K:[0,1,2,0,2,3],tint:[1,1,1],who:['floor']}); grow(x0,y0,0); grow(x1,y1,0); }
+    grow(0,0,0); const Ux=Math.ceil(-box.x0*PPM)+2, Vt=Math.ceil(vT*PPM)+2, Wp=Ux+Math.ceil(box.x1*PPM)+2, Hp=Vt+Math.ceil(-vB*PPM)+2;
+    for(const s of list){ s.K= s.P.length/3>65535? new Uint32Array(s.K) : new Uint16Array(s.K); for(const k of ['P','N','T']) s[k]=new Float32Array(s[k]); }
+    return {groups:list, box, empty, hang:0, flat:false, small:false, h:box.z1, walk, foot:[Ux,Vt], frame:{x0:-Ux/PPM, top:Vt/PPM, W:Wp, H:Hp}};
+  }
   function meta(key0){
     const key=baseKey(key0); if(S.meta.has(key)) return Promise.resolve(S.meta.get(key));
     if(!S.metaP.has(key)) S.metaP.set(key,(async()=>{ const p=parse(key), r=R(); if(!p || !r) return null;
+      if(p.model[0]==='='){ let b=null; try{ b=await building(p); }catch(e){ console.warn('NWNP',key,e); } S.metaP.delete(key); if(!b) return null; const me={key, p, b, W:b.frame.W, H:b.frame.H, foot:b.foot, empty:b.empty, flat:false, small:false, h:b.h}; if(S.meta.size>3000) S.meta.clear(); S.meta.set(key,me); return me; }
       let m=null; try{ const d=await r.get(p.model,'mdl'); if(d) m=NWNMDL.parse(d); }catch(e){ console.warn('NWNP',key,e); }
       S.metaP.delete(key); if(!m) return null;
       // the dark of a crack or a pit is part of it; elsewhere a black mesh with «render 0» only casts the shadow

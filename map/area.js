@@ -472,6 +472,14 @@ const AREA = (()=>{
     return r;
   }
   // wall polygons of one object from its silhouette (models loaded): [{pts, base:[x0,y,x1,y]}]
+  // after the automatic of an NWN map: the walls and the blocked cells of the objects of other games put on it
+  async function othersToo(){
+    const m=state.map, nwn=o=> typeof NWNROOMS!=='undefined' && NWNROOMS.isNwn(o), objs=m.objects.filter(o=>effVisible(o) && !nwn(o) && o.h>=40 && o.w>=16 && o.cat!=='ed' && o.cat!=='fx'); const a=A(), d=dims(); a.walls=a.walls.filter(w=>!(w.auto && w.objId)); if(!objs.length) return;
+    await Promise.all([...new Set(objs.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p)));
+    for(const o of objs) for(const W of objWalls(o)) a.walls.push({id:a.nextId++, pts:W.pts, base:W.base, flags:13, auto:true, objId:o.id});
+    for(const b of AREAAUTO.blockers({...m, objects:objs, lhPolys:null}, d.s)) AREAAUTO.raster(b.pts, a.gw, a.gh, d.cw, d.ch, (i,c)=>{ if(c>=4 && a.sr[i]!==0) a.sr[i]=b.mat; });
+    gridDirty=true;
+  }
   function objWalls(o){
     const CELL=4, out=[];
     const img=isMdlKey(o.path)?mdlObjImage(o):getImage(o.path); if(!img) return out;
@@ -1006,6 +1014,6 @@ PARA LLEGAR AL ÁREA
   function refresh(){ sel=null; draft=null; gridDirty=true; syncBar(); renderPanel(); markDirty(); }
   // the BG character has been read from the game: the bar and the scale note again
   function heroReady(){ if(state.mode==='area'){ syncBar(); renderPanel(); } }
-  return { heroReady, walkAt:(x,y)=>{ walkPlace(x,y,0); markDirty(); }, get mates(){ return mates; }, A, dims, prefix, setPrefix, nextRes, markRes, cleanPfx, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, snap, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
+  return { heroReady, walkAt:(x,y)=>{ walkPlace(x,y,0); markDirty(); }, get mates(){ return mates; }, A, dims, prefix, setPrefix, nextRes, markRes, cleanPfx, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, snap, othersToo, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
     get tool(){ return tool; } };
 })();

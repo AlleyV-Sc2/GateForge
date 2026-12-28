@@ -9,6 +9,8 @@
    closed state) — as triangles in world coordinates with the game's surface material (surfacemat.2da).
    opts.yaw 45 (v14.3): the whole area turned, so it is seen from its corner as the areas of Baldur's Gate are (the
    walls along the diagonals): everything is built as always and turned at the end (turned), the places of the GIT too.
+   opts.own (v15): not an area of a module but one made here (nwn_builder.js): {tileset, set, W, H, tiles:[{id,rot,lv}|null], doors:[…]};
+   opts.only: a Set with the tiles wanted (to draw again just a part) · opts.cache: models already read.
    Out: parts grouped by texture (one draw each), the walk triangles, the area's light, and the list of objects.
    No DOM and no WebGL: also used in the tests. */
 const NWNSCENE=(()=>{
@@ -54,12 +56,13 @@ const NWNSCENE=(()=>{
   }
   async function build(R, res, opts){
     opts=Object.assign({placeables:true, doors:true, hideFade:null, night:false}, opts||{});
-    const are=await R.gff(res,'are'); if(!are) throw new Error('No existe el área '+res);
-    const git=await R.gff(res,'git') || {};
-    const set=F.parseSet(await R.get(are.Tileset,'set') || new Uint8Array(0));
+    const O=opts.own, are= O? {Tileset:O.tileset, Width:O.W, Height:O.H, Flags:O.set.interior? 1 : 4, Tile_List:O.tiles.map(t=>t? {Tile_ID:t.id, Tile_Orientation:t.rot, Tile_Height:t.lv} : {Tile_ID:-1})} : await R.gff(res,'are');
+    if(!are) throw new Error('No existe el área '+res);
+    const git= O? {'Door List':O.doors||[]} : await R.gff(res,'git') || {};
+    const set= O? O.set : F.parseSet(await R.get(are.Tileset,'set') || new Uint8Array(0));
     const W=are.Width, H=are.Height, trans=set.transition||5, interior=!!(are.Flags&1);
     const hideFade= opts.hideFade==null? interior : !!opts.hideFade;
-    const cache=new Map(), groups=new Map(), objects=[], missing=new Set(), WP=[], WM=[];
+    const cache=opts.cache||new Map(), groups=new Map(), objects=[], missing=new Set(), WP=[], WM=[];
     const box={x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9};
     let maxTop=-1e9;                                     // the highest point near the north edge (for the picture's top)
     const S=Math.sin(48.6*Math.PI/180), C=Math.cos(48.6*Math.PI/180);
@@ -115,7 +118,8 @@ const NWNSCENE=(()=>{
     // tiles
     const tl=are.Tile_List||[];
     for(let i=0;i<tl.length;i++){
-      const t=tl[i], st=set.tiles[t.Tile_ID]; if(!st){ missing.add('tile '+t.Tile_ID); continue; }
+      if(opts.only && !opts.only.has(i)) continue;
+      const t=tl[i], st=set.tiles[t.Tile_ID]; if(!st && O) continue; if(!st){ missing.add('tile '+t.Tile_ID); continue; }
       const m=await model(R, cache, st.model); if(!m){ missing.add(st.model); continue; }
       const c=i%W, r=Math.floor(i/W);
       add(m, c*10+5, r*10+5, (t.Tile_Height||0)*trans, (t.Tile_Orientation||0)*Math.PI/2, 'tile');
@@ -149,6 +153,6 @@ const NWNSCENE=(()=>{
     const sc={ res, are, git, set, W, H, groups:list, walk, objects, box, maxTop, light, missing:[...missing], name:R.name(are.Name)||res, interior };
     return opts.yaw? turned(sc, opts.yaw) : sc;
   }
-  return { build, col };
+  return { build, col, model };
 })();
 if(typeof module!=='undefined') module.exports=NWNSCENE;

@@ -104,7 +104,7 @@ const NWNPIECE=(()=>{
         const nx=uy*wz-uz*wy, ny=uz*wx-ux*wz, nz=ux*wy-uy*wx, l=Math.hypot(nx,ny,nz);
         const z0=Math.min(P[a+2],P[b+2],P[c+2]), z1=Math.max(P[a+2],P[b+2],P[c+2]);
         if(m.dark){ if(bg) continue; if(!o.lids || z0<LID_Z){ m.isFloor[t/3]=2; stats.black++; } continue; }
-        if(z1<=0.05 && (Math.max(P[a+1],P[b+1],P[c+1])<=-4.9 || (corner && Math.max(P[a],P[b],P[c])<=-4.9))){ m.isFloor[t/3]=3; stats.gone++; continue; }   // the south skirt below the ground
+        if(!o.loose && z1<=0.05 && (Math.max(P[a+1],P[b+1],P[c+1])<=-4.9 || (corner && Math.max(P[a],P[b],P[c])<=-4.9))){ m.isFloor[t/3]=3; stats.gone++; continue; }   // the south skirt below the ground
         if(l>1e-9 && z1<-0.6 && nz/l>0.5) stats.deepA+=l/2*(nz/l);
         const flat= l>1e-9 && ((Math.abs(nz/l)>0.95 && z0>-FLOOR_Z && z1<FLOOR_Z) || (nz/l>0.7 && z0>-LOW_Z && z1<LOW_Z));   // flat, or facing up just above the ground (a cave's rubble)
         const onWalk= !flat && l>1e-9 && Math.abs(nz/l)>0.5 && z1<WALK_Z && z0>-LOW_Z && nearWalk((P[a]+P[b]+P[c])/3,(P[a+1]+P[b+1]+P[c+1])/3,(z0+z1)/2)

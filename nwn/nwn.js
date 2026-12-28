@@ -96,6 +96,8 @@ const NWN1=(()=>{
   const yawFor=(o,flags)=>{ const v=o[(flags&1)? 'viewIn' : 'viewOut']; return v===45 || v===0? v : (flags&1)? 45 : 0; };
   const sizeOf=(a,ppm,yaw)=> yaw? {w:Math.round((a.w+a.h)*10*Math.SQRT1_2*ppm), h:Math.round((a.w+a.h)*10*Math.SQRT1_2*Math.sin(EL)*ppm)} : {w:Math.round(a.w*10*ppm), h:Math.round(a.h*10*Math.sin(EL)*ppm)};
 
+  // the tiles of an area: {set, W, H, t:[[tile, turn, level]…]} (nwn_builder.js opens them to be changed)
+  const areaTiles=(file, res)=>job(async()=>{ await useModule(file); const are=await R.gff(res,'are'); return are && {set:String(are.Tileset).toLowerCase(), W:are.Width, H:are.Height, t:(are.Tile_List||[]).map(t=>[t.Tile_ID, t.Tile_Orientation||0, t.Tile_Height||0])}; });
   /* ---------- drawing an area */
   function render(file, res, o, extra){
     o={...OPT_DEF, ...(o||{})};
@@ -103,6 +105,7 @@ const NWN1=(()=>{
       await useModule(file);
       const sc=await NWNSCENE.build(R, res, {placeables:o.obj, doors:o.obj, hideFade: o.lowWalls? null : false, yaw:o.yaw});
       const st= o.style && typeof NWNSTYLE!=='undefined'? NWNSTYLE.get(o.style) : null;    // a texture style (v12.5)
+      if(extra && extra.join) await extra.join(sc);
       const r=await NWNRENDER.render(sc, R, {ppm:o.ppm, shadows:o.shadows, northTop:o.northTop || !!o.yaw, back:o.yaw && sc.interior? 'black' : '', ...(st? {tex:n=>NWNSTYLE.tex(R,n,st)} : {}), ...(extra||{})});
       r.scene=sc; return r;
     });
@@ -135,7 +138,8 @@ const NWN1=(()=>{
   // walls: a spot is a wall where the picture is nearer the camera than the floor at that spot, and someone can
   // stand on that floor (a street behind a roof, the ground behind a fence); deep water and the inside of
   // buildings are left out: nobody stands there. Out: the polygons and the floor's height grid
-  function wallsOf(G, sc, ppm, top, tab){
+  function wallsOf(G, sc, ppm, top, tab, fx0){
+    fx0=fx0||0;
     const W=sc.W*10, H=sc.H*10, HC=0.5, hw=Math.ceil(W/HC)+1, hh=Math.ceil(H/HC)+1, zlo=new Float32Array(hw*hh).fill(NaN), zhi=new Float32Array(hw*hh).fill(NaN), hsr=new Uint8Array(hw*hh);
     const P=sc.walk.P, WM=sc.walk.M;
     for(let f=0;f<P.length;f+=9){ const ax=P[f],ay=P[f+1],az=P[f+2],bx=P[f+3],by=P[f+4],bz=P[f+5],cx=P[f+6],cy=P[f+7],cz=P[f+8];
@@ -150,7 +154,7 @@ const NWN1=(()=>{
     for(let gy=0;gy<G.gh;gy++) for(let gx=0;gx<G.gw;gx++){ const k=gy*G.gw+gx;
       if(!G.mat[k] || BLOCK.has(tab[G.mat[k]-1]) || G.dv[k]===65535 || G.dv[k]>=G.dw[k]-thr) continue;
       occ[k]=1;
-      const px=(gx+0.5)*G.cell, py=(gy+0.5)*G.cell, A=top-py/ppm, D=G.d0+G.dv[k]/65535*span, y=SE*A+CE*D, z=CE*A-SE*D, x=px/ppm;
+      const px=(gx+0.5)*G.cell, py=(gy+0.5)*G.cell, A=top-py/ppm, D=G.d0+G.dv[k]/65535*span, y=SE*A+CE*D, z=CE*A-SE*D, x=px/ppm+fx0;
       const hk=Math.max(0,Math.min(hh-1,Math.round(y/HC)))*hw+Math.max(0,Math.min(hw-1,Math.round(x/HC)));
       let zg= zhi[hk]<=z+0.3? zhi[hk] : zlo[hk]; if(isNaN(zg)) zg=z;
       F[k]=Math.max(py,(top-SE*y-CE*zg)*ppm); }
@@ -161,7 +165,7 @@ const NWN1=(()=>{
     const G=r.grid, sc=r.scene, ppm=r.ppm, top=r.top, tab=await srTable();
     if(!G) throw new Error(T('Esta área no tiene suelo para andar','This area has no walking floor'));
     // everything that has to be read first, so the area changes all at once
-    let tg=null; try{ tg=await moduleTargets(curMod); }catch(e){ console.warn('nwn targets',e); tg=new Set(); }
+    let tg=null; if(r.own) tg=new Set((sc.git['Door List']||[]).map(d=>String(d.Tag||'').toLowerCase()).filter(Boolean)); else try{ tg=await moduleTargets(curMod); }catch(e){ console.warn('nwn targets',e); tg=new Set(); }
     if(state.map!==m) return null;
     const a=AREA.A(), d=AREA.dims();
     // a map cut by «Recortar»: its picture starts (OX, OY) px into the area's picture
@@ -181,13 +185,13 @@ const NWN1=(()=>{
       for(let c=0;c<3;c++) lm[i*3+c]=Math.round(255*Math.min(1,(L.amb[c]+L.dif[c]*v)/(L.amb[c]+L.dif[c]*flat)));
     }
     // --- walls
-    const {WP, zhi, hsr, hw, hh, HC}=wallsOf(G, sc, ppm, top, tab), Hm=mapPxH(m)-1, cy=v=>Math.max(0,Math.min(Hm,v));
+    const {WP, zhi, hsr, hw, hh, HC}=wallsOf(G, sc, ppm, top, tab, r.fx0), Hm=mapPxH(m)-1, cy=v=>Math.max(0,Math.min(Hm,v));
     const Wm=mapPxW(m), WPin=WP.map(w=>({...w, pts:w.pts.map((v,i)=>i%2? v-OY : v-OX), base:[w.base[0]-OX,w.base[1]-OY,w.base[2]-OX,w.base[3]-OY]}))
       .filter(w=>{ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; for(let i=0;i<w.pts.length;i+=2){ x0=Math.min(x0,w.pts[i]); x1=Math.max(x1,w.pts[i]); y0=Math.min(y0,w.pts[i+1]); y1=Math.max(y1,w.pts[i+1]); } return x1>0 && y1>0 && x0<Wm && y0<=Hm; });
     a.walls=a.walls.filter(w=>!w.nwn).concat(WPin.map(w=>({id:a.nextId++, pts:w.pts, base:[w.base[0],cy(w.base[1]),w.base[2],cy(w.base[3])], flags:13, auto:true, nwn:true})));
     out.walls=WPin.length;
     // --- exits: transition triggers and doors; entrances: where the module's transitions lead; notes
-    const px=(x,y,z)=>[Math.round(x*ppm)-OX, Math.round((top-SE*y-CE*(z||0))*ppm)-OY], git=sc.git||{};
+    const px=(x,y,z)=>[Math.round((x-(r.fx0||0))*ppm)-OX, Math.round((top-SE*y-CE*(z||0))*ppm)-OY], git=sc.git||{};
     const travel=a.travel.filter(t=>!t.nwn), entr=a.entr.filter(e=>!e.nwn), usedT=new Set(travel.map(t=>t.name)), usedE=new Set(entr.map(e=>e.name));
     const uniqIn=used=>b=>{ b=b||'Exit'; let n=b, i=2; while(used.has(n)) n=(b.slice(0,29)+i++); used.add(n); return n; };
     let uniq=uniqIn(usedT);
@@ -196,7 +200,9 @@ const NWN1=(()=>{
     for(const t of (git.TriggerList||[])){ if(t.Type!==1 && !t.LinkedTo) continue; const g=t.Geometry||[]; if(g.length<3) continue;
       const pts=[]; for(const q of g){ const [X,Y]=px(t.XPosition+q.PointX, t.YPosition+q.PointY, t.ZPosition+q.PointZ); pts.push(X,Y); }
       travel.push({id:a.nextId++, name:uniq(nm(t.Tag)||'Tran'), pts, dest:'', entrance:'', nwn:true, nwnDest:String(t.LinkedTo||'')}); }
-    for(const dr of (git['Door List']||[])){ if(!dr.LinkedTo) continue;
+    // a door at the back of a house, hidden by it, is no way in for anybody (only in maps made here: the game's own keep all theirs)
+    const seen=dr=>{ if(!r.own) return true; const y=dr.Y, z=(dr.Z||0)+1.1, X_=Math.floor((dr.X-(r.fx0||0))*ppm/G.cell), Y_=Math.floor((top-SE*y-CE*z)*ppm/G.cell); if(X_<0||Y_<0||X_>=G.gw||Y_>=G.gh) return false; return G.d0+G.dv[Y_*G.gw+X_]/65535*(G.d1-G.d0) > CE*y-SE*z-1.3; };
+    for(const dr of (git['Door List']||[])){ if(!dr.LinkedTo || !seen(dr)) continue;
       const c=Math.cos(dr.Bearing||0), s2=Math.sin(dr.Bearing||0), pts=[];
       for(const [u,v] of [[-1.3,-1],[1.3,-1],[1.3,1],[-1.3,1]]){ const [X,Y]=px(dr.X+c*u-s2*v, dr.Y+s2*u+c*v, dr.Z); pts.push(X,Y); }
       travel.push({id:a.nextId++, name:uniq(nm(dr.Tag)||'Door'), pts, dest:'', entrance:'', nwn:true, nwnDest:String(dr.LinkedTo), door:true}); }
@@ -205,7 +211,7 @@ const NWN1=(()=>{
     for(const w of (git.WaypointList||[])){ if(!tg.has(String(w.Tag||'').toLowerCase())) continue; const [X,Y]=px(w.XPosition,w.YPosition,w.ZPosition);
       entr.push({id:a.nextId++, name:uniq(nm(w.Tag)||'Entry'), x:X, y:Y, orient:orient(w.XOrientation||0,w.YOrientation||0), nwn:true}); }
     // a door that transitions lead to: the entrance is in front of it, on the side where one can stand, facing away
-    for(const dr of (git['Door List']||[])){ if(!tg.has(String(dr.Tag||'').toLowerCase())) continue;
+    for(const dr of (git['Door List']||[])){ if(!tg.has(String(dr.Tag||'').toLowerCase()) || !seen(dr)) continue;
       const c=Math.cos(dr.Bearing||0), s2=Math.sin(dr.Bearing||0), nx=-s2, ny=c; let best=null;
       for(const sd of [-1,1]){ const wx=dr.X+nx*1.6*sd, wy=dr.Y+ny*1.6*sd; if(standWorld(wx,wy)){ const [X,Y]=px(wx,wy,dr.Z); best={X,Y,dx:nx*sd,dy:ny*sd}; break; } }
       if(!best){ const [X,Y]=px(dr.X,dr.Y,dr.Z); best={X,Y,dx:0,dy:-1}; }
@@ -230,16 +236,24 @@ const NWN1=(()=>{
     if(busy) return null; busy=true;
     try{
       toast(T('⚙️ Automático: leyendo el suelo del área…','⚙️ Automatic: reading the area\'s floor…'));
-      const r=await render(L.module, L.area, L.opt, {grid:{cell:4}, picture:false});
+      // NWN's furniture and pieces put on it: they stand on its ground, block the way and hide who is behind
+      const top=L.own? 0 : (L.opt.yaw||L.opt.northTop? L.h/(L.opt.ppm||40) : null), pp=L.opt.ppm||40, S_=Math.sin(EL);
+      const toW=(X_,Y_)=>{ if(L.own) return NWNBUILD.world(L,X_,Y_); const x=X_+(L.ox||0), y=Y_+(L.oy||0); return [x/pp, ((top==null? L.h/pp : top)-y/pp)/S_, 0]; };
+      const r=await renderLayer(L, {grid:{cell:4}, picture:false, join: typeof NWNROOMS!=='undefined' && pp===40? sc=>NWNROOMS.join(m, sc, toW) : null});
       if(state.map!==m) return null;
       AREA.pushUndo();
-      const o=await job(()=>apply(m, r, L.module)); if(!o) return null;
+      const o=await job(()=>apply(m, r, L.module)); if(!o) return null; await AREA.othersToo();
       AREA.renderPanel(); markDirty(); toast(summary(o)); return o;
     }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); return null; }
     finally{ busy=false; }
   }
 
   /* ---------- texture styles (v12.5): an area as a source for the window, the open map's style, redraw on change */
+  // the open map made here (nwn_builder.js), as a source for the styles window
+  function ownSource(L){
+    return { id:'area', label:T('Este mapa: ','This map: ')+L.name.replace(/^\S+\s*/,''), tex:async()=>{ const sc=await NWNBUILD.scene(L); return [...new Set(sc.groups.map(g=>String(g.tex||'').toLowerCase()).filter(Boolean))].sort(); },
+      sample:async(st)=> (await NWNBUILD.sample(L, st? st.id : '')).canvas };
+  }
   function areaSource(file, res, label, w){
     let W=w||0;
     return { id:'area', label,
@@ -253,7 +267,7 @@ const NWN1=(()=>{
     const m=state.map, L=m && (m.terrainLayers||[]).find(x=>x.kind==='nwnground'), sel=(typeof selection==='function'? selection() : []).filter(o=>NWNI.isObj(o));
     if(!L || sel.length) return NWNI.styles();
     const set=id=>{ L.opt.style=id||''; redraw(L); markDirty(); };
-    NWNI.styles({ first:[areaSource(L.module, L.area, T('Este mapa: ','This map: ')+L.name.replace(/^👁\s*/,''), Math.round(L.w/((L.opt.ppm||40)*10)))], style:L.opt.style||null,
+    NWNI.styles({ first:[L.own? ownSource(L) : areaSource(L.module, L.area, T('Este mapa: ','This map: ')+L.name.replace(/^👁\s*/,''), Math.round(L.w/((L.opt.ppm||40)*10)))], style:L.opt.style||null,
       apply:{label:T('✔ Poner este estilo a este mapa','✔ Put this style on this map'), fn:async id=>set(id)},
       clear:{label:T('Quitar el estilo del mapa','Take the style off the map'), fn:async()=>set('')} });
   }
@@ -263,10 +277,12 @@ const NWN1=(()=>{
     for(const L of state.map.terrainLayers||[]) if(L.kind==='nwnground' && L.opt && L.opt.style && (id==null || L.opt.style===id)){ if(how==='gone') L.opt.style=''; if(ready) redraw(L); } });
 
   /* ---------- the ground layer ('nwnground') */
+  // its picture: an area of a module, or a map made here with a tileset (L.own, nwn_builder.js)
+  const renderLayer=(L,extra)=> L.own? NWNBUILD.render(L, extra) : render(L.module, L.area, L.opt, extra);
   async function ensure(L){
     if(!ready) throw new Error(T('Carga Neverwinter Nights para ver este mapa','Load Neverwinter Nights to see this map'));
     toast(T(`👁 Dibujando ${L.name.replace(/^👁\s*/,'')}…`,`👁 Drawing ${L.name.replace(/^👁\s*/,'')}…`));
-    const r=await render(L.module, L.area, L.opt, {bg:'#000000'});
+    const r=await renderLayer(L, {bg:'#000000'});
     L._cv=r.canvas; L._ready=true; return 0;
   }
   function toCanvas(L,x0,y0,ow,oh,k){
@@ -278,8 +294,8 @@ const NWN1=(()=>{
     if(ex>sx && ey>sy) c.drawImage(L._cv, sx, sy, ex-sx, ey-sy, (sx-x0)/k, (sy-y0)/k, (ex-sx)/k, (ey-sy)/k);
     return out;
   }
-  function serialize(L){ return {kind:'nwnground', id:L.id, name:L.name, module:L.module, area:L.area, user:!!L.user, opt:{...L.opt}, w:L.w, h:L.h, ox:L.ox||0, oy:L.oy||0, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked}; }
-  function deserialize(d){ return {kind:'nwnground', id:d.id, name:d.name, module:d.module, area:d.area, user:!!d.user, opt:{...OPT_DEF, ...(d.opt||{})}, w:d.w, h:d.h, ox:+d.ox||0, oy:+d.oy||0, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked}; }
+  function serialize(L){ return {kind:'nwnground', id:L.id, name:L.name, module:L.module, area:L.area, user:!!L.user, ...(L.own? {own:NWNBUILD.save(L.own)} : {}), opt:{...L.opt}, w:L.w, h:L.h, ox:L.ox||0, oy:L.oy||0, opacity:L.opacity, visible:L.visible!==false, blend:L.blend||'source-over', locked:!!L.locked}; }
+  function deserialize(d){ return {kind:'nwnground', id:d.id, name:d.name, module:d.module, area:d.area, user:!!d.user, ...(d.own? {own:NWNBUILD.open(d.own)} : {}), opt:{...OPT_DEF, ...(d.opt||{})}, w:d.w, h:d.h, ox:+d.ox||0, oy:+d.oy||0, opacity:d.opacity==null?1:d.opacity, visible:d.visible!==false, blend:d.blend||'source-over', locked:!!d.locked}; }
 
   /* ---------- an area → a new map */
   async function openArea(file, a, o){
@@ -365,10 +381,10 @@ const NWN1=(()=>{
           <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="${esc(T('Al abrirla: mapa de búsqueda, mapa de luz, muros, salidas, entradas y notas sacados del juego','When opened: search map, light map, walls, exits, entrances and notes from the game'))}"><input type="checkbox" id="nwAuto" ${o.auto?'checked':''}> ${T('Mapa de búsqueda, muros y salidas','Search map, walls and exits')}</label>
         </div></div>
         <div class="iex-row"><label>${T('Estilo de texturas','Texture style')}</label><div class="iex-val" style="display:flex;gap:6px"><select class="iex-in" id="nwStyle"></select><button class="iex-btn" id="nwStyleEd" style="white-space:nowrap" title="${esc(T('Cambiar texturas o colores de esta área','Change textures or colours of this area'))}">🎨 ${T('Estilos…','Styles…')}</button></div></div>
-        <div class="iex-btns"><button class="iex-btn" id="nwOpen" disabled>🗺 ${T('Abrir como mapa nuevo','Open as a new map')}</button><button class="iex-btn" id="nwPng" disabled>💾 ${T('Guardar PNG','Save PNG')}</button></div>
+        <div class="iex-btns"><button class="iex-btn" id="nwOpen" disabled>🗺 ${T('Abrir como mapa nuevo','Open as a new map')}</button><button class="iex-btn" id="nwEdit" disabled title="${esc(T('Abre el área con sus casillas para cambiarla: terreno, caminos, edificios… (sin sus muebles ni su gente)','Opens the area with its tiles, to change it: terrain, roads, buildings… (without its furniture or people)'))}">🧱 ${T('Abrir para cambiarla','Open to change it')}</button><button class="iex-btn" id="nwPng" disabled>💾 ${T('Guardar PNG','Save PNG')}</button></div>
       </div>`;
     const selM=box.querySelector('#nwMod'), selA=box.querySelector('#nwArea'), cv=box.querySelector('#nwPrev'), info=box.querySelector('#nwInfo');
-    const ppm=box.querySelector('#nwPpm'), bOpen=box.querySelector('#nwOpen'), bPng=box.querySelector('#nwPng');
+    const ppm=box.querySelector('#nwPpm'), bOpen=box.querySelector('#nwOpen'), bPng=box.querySelector('#nwPng'), bEdit=box.querySelector('#nwEdit');
     ppm.value=String(o.ppm);
     const selV=box.querySelector('#nwView'), views={viewIn:o.viewIn, viewOut:o.viewOut};
     const selS=box.querySelector('#nwStyle');
@@ -379,7 +395,7 @@ const NWN1=(()=>{
     const cur=()=>({ppm:+ppm.value||40, shadows:box.querySelector('#nwSh').checked, obj:box.querySelector('#nwObj').checked, lowWalls:box.querySelector('#nwLow').checked, northTop:box.querySelector('#nwTop').checked, auto:box.querySelector('#nwAuto').checked, style:selS.value||'', yaw:+selV.value||0, ...views});
     const area=()=>D.list.find(a=>a.res===selA.value)||null;
     const setView=()=>{ const a=area(); if(a) selV.value=String(yawFor(views, a.flags|0)); };
-    const showInfo=()=>{ const a=area(); bOpen.disabled=bPng.disabled=!a; if(!a){ info.textContent=''; return; }
+    const showInfo=()=>{ const a=area(); bOpen.disabled=bPng.disabled=bEdit.disabled=!a; if(!a){ info.textContent=''; return; }
       const s=sizeOf(a,cur().ppm,cur().yaw), big=s.w*s.h>60e6;
       const mh=(R && R.module && R.module.file===D.file && R.module.missingHaks)||[];
       info.innerHTML=`<b>${esc(a.name)}</b> · ${a.w}×${a.h} ${T('casillas de NWN','NWN tiles')} · ${esc(a.tileset)} · ${(a.flags&1)? T('interior','interior') : T('exterior','exterior')}<br>${T('Dibujo','Picture')}: ${s.w} × ${s.h} px`
@@ -416,13 +432,14 @@ const NWN1=(()=>{
         onClose:()=>{ if(!box.isConnected) return; const v=selS.value; fillStyles(v); preview(); } }); };
     ppm.onchange=()=>{ saveOpts(cur()); showInfo(); };
     bOpen.onclick=()=>{ const a=area(); if(a){ saveOpts(cur()); openArea(D.file, a, cur()); } };
+    bEdit.onclick=async()=>{ const a=area(); if(!a) return; saveOpts(cur()); const v=cur().yaw? 45 : 0; $('mdlToolModal').classList.remove('show'); toast('🧱 '+a.name+'…'); try{ await NWNBUILD.fromArea(D.file, a, v); }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); } };
     bPng.onclick=()=>{ const a=area(); if(a){ saveOpts(cur()); savePng(D.file, a, cur()); } };
     fillAreas();
     // module names (read from each module): put in the list as they come
     (async()=>{ for(const m of mods){ const n=await modName(m); const op=[...selM.options].find(x=>x.value===m.file); if(op && n!==m.file) op.textContent=`${isUser(m)? '★ ' : ''}${n} — ${m.file}${m.kind==='userdir'? ' '+T('(carpeta)','(folder)') : ''}`; } })();
   }
 
-  return { wallsOf, srTable, BLOCK, job, load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
+  return { areaTiles, renderLayer, moduleTargets, wallsOf, srTable, BLOCK, job, load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
     get userReady(){ return !!userFiles; }, get userInfo(){ return userInfo; }, isUser,
     get ready(){ return ready; }, get R(){ return R; }, has:m=>!!(m && m.source && m.source.kind==='nwn'),
     get counts(){ return {modules:modules().length, mine:modules().filter(isUser).length}; } };
