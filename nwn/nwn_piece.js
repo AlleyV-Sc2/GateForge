@@ -6,7 +6,7 @@
      level (a cave's bumpy ground too), flat triangles at ground level and what faces up just above it (rubble); in its
      place only the shadows that fall on it are kept (a «catcher»: see-through, dark where the walls and furniture
      shade it). What lies deeper (a pit, a sunken floor, a channel) always stays: it is the depth of the place.
-     By itself ('a'): kept in caves (o.cave: the tileset is a cave) and in sunken tiles (more than DEEP m² of ground
+     By itself ('a'): kept with the walls 'b' (a room on black), in caves (o.cave: the tileset is a cave) and in sunken tiles (more than DEEP m² of ground
      below the floor: a lava pit, a sewer channel), left out in the others (a house, a castle: flat rooms to put on
      any ground; a stair down or a cellar hole in them stays, it is deeper than the floor);
    · the BLACK FILL is left out (textures whose solid pixels are nearly black): around the walls at floor level and the
@@ -16,14 +16,20 @@
      can stay whole ('e'), be cut at half height ('m', 2 m) or be taken away ('q'). A triangle is «front» when its
      part above the cut hides the tile's floor from the camera (seen down the BG camera, 48.6°) and it belongs to a
      piece of geometry that reaches the south side of the tile; free-standing pillars and furniture stay whole.
+   · walls 'b' (v14.3), as in Baldur's Gate: cut where the game itself cuts them for its camera (what it fades out goes:
+     the high part of the walls, arches, banners), the cut black (the black fill and lids stay) and the backs black too
+     (nwn_render.js, back), so the front walls are only a black edge. For rooms on a black map.
    · turned 0, 90, 180 or 270° (the game's own tile orientations): the front is always the side facing the camera.
+   · o.yaw 45 (v14.3): the tile seen from its corner, as the rooms of Baldur's Gate are drawn: its walls run along the
+     diagonals and the front is made of TWO sides (the south-west and the south-east one). Everything is worked out in
+     the tile's own axes, with the camera looking along VX, VY; only what goes out is turned.
    Out: groups (one per texture) for nwn_render.js, a catcher group, and the frame of the picture: the tile's centre
    (its foot) falls on a whole pixel, so pieces put 400 × 300 px apart (10 m at 40 px per metre) fit together.
    No DOM: also used in the tests. */
 const NWNPIECE=(()=>{
   const MDL= typeof NWNMDL!=='undefined'? NWNMDL : require('./nwn_mdl.js');
   const EL=48.6*Math.PI/180, SE=Math.sin(EL), CE=Math.cos(EL);
-  const CUT={e:null, m:2.0, q:0.0}, WALLS=['m','e','q'];
+  const CUT={b:null, e:null, m:2.0, q:0.0}, WALLS=['b','m','e','q'];
   const FLOOR_Z=0.25, LOW_Z=0.5, WALK_Z=0.6, WALK_D=0.45, LID_Z=1.2, BAND=-2.8, EDGE=4.4, CELL=0.25;
   const NOWALK=new Set([0,7,8,15,16,17,23,24]);                   // surfacemat.2da: not walked on (nonwalk, lava, pits, deep water…)
   const FLOORS=['a','p','q'], DEEP=50;                            // the floor: by itself · kept · left out
@@ -39,9 +45,14 @@ const NWNPIECE=(()=>{
 
   /* model: the parsed MDL (NWNMDL.parse); o: {turn 0-3, wall 'e'|'m'|'q', ppm 40, dark(tex) → true for a black fill} */
   function build(model, o){
-    o=Object.assign({turn:0, wall:'m', floor:'a', cave:false, ppm:40, dark:()=>false, catcher:true, lids:false, walkable:m=>!NOWALK.has(m)}, o||{});
+    o=Object.assign({turn:0, yaw:0, wall:'m', floor:'a', cave:false, ppm:40, dark:()=>false, catcher:true, lids:false, walkable:m=>!NOWALK.has(m)}, o||{});
     const W=MDL.worldMatrices(model), ang=(o.turn&3)*Math.PI/2, ca=Math.round(Math.cos(ang)), sa=Math.round(Math.sin(ang));
-    const cutH=CUT[o.wall]===undefined? CUT.m : CUT[o.wall];
+    const cutH=CUT[o.wall]===undefined? CUT.m : CUT[o.wall], bg=o.wall==='b';
+    // the view: the way the camera looks along the ground (VX, VY) and the turn of what goes out
+    const yaw=(+o.yaw||0)*Math.PI/180, yc=Math.cos(yaw), ys=Math.sin(yaw), VX=ys, VY=yc, corner=Math.abs(ys)>0.01;
+    const rx=(x,y)=>yc*x-ys*y, ry=(x,y)=>ys*x+yc*y;
+    // seen from the corner the edges of two tiles meet along a diagonal: 1 px more on each side, so no line shows between them
+    const bleed=v=> corner && Math.abs(v)>4.97? v*1.005 : v;
     const meshes=[], stats={nodes:0, black:0, floor:0, kept:0, cut:0, gone:0, flatA:0, bumpA:0, deepA:0};
     // 1) every visible mesh in tile coordinates (metres, the tile's centre at 0,0, turned)
     const GN=Math.round(12/CELL), g0=-6, cellOf=(x,y)=>{ const i=Math.floor((x-g0)/CELL), j=Math.floor((y-g0)/CELL); return i>=0 && j>=0 && i<GN && j<GN? j*GN+i : -1; };
@@ -65,7 +76,7 @@ const NWNPIECE=(()=>{
         raster(Q[0],Q[1],Q[3],Q[4],Q[6],Q[7],(k,l0,l1,l2)=>{ const z=l0*Q[2]+l1*Q[5]+l2*Q[8]; if(!(walkZ[k]>=z)) walkZ[k]=z; }); } });
     const nearWalk=(x,y,z)=>{ const k=cellOf(x,y); return k>=0 && walkZ[k]===walkZ[k] && Math.abs(z-walkZ[k])<WALK_D; };
     model.nodes.forEach((N,ni)=>{
-      const me=N.mesh; if(!me || me.aabb || !me.vN || !me.faces.length || (!me.render && !me.tex) || N.alpha<0.02) return;
+      const me=N.mesh; if(!me || me.aabb || !me.vN || !me.faces.length || (!me.render && !me.tex) || N.alpha<0.02 || (bg && me.tilefade)) return;
       stats.nodes++;
       const dark= me.tex? o.dark(me.tex) : !!(me.diffuse && me.diffuse[0]+me.diffuse[1]+me.diffuse[2]<0.12);
       const M=W[ni], v=me.verts, nn=me.normals || normalsOf(v, me.faces), n=me.vN, P=new Float32Array(n*3), Nn=new Float32Array(n*3), T=new Float32Array(n*2);
@@ -88,8 +99,8 @@ const NWNPIECE=(()=>{
         const ux=P[b]-P[a], uy=P[b+1]-P[a+1], uz=P[b+2]-P[a+2], wx=P[c]-P[a], wy=P[c+1]-P[a+1], wz=P[c+2]-P[a+2];
         const nx=uy*wz-uz*wy, ny=uz*wx-ux*wz, nz=ux*wy-uy*wx, l=Math.hypot(nx,ny,nz);
         const z0=Math.min(P[a+2],P[b+2],P[c+2]), z1=Math.max(P[a+2],P[b+2],P[c+2]);
-        if(m.dark){ if(!o.lids || z0<LID_Z){ m.isFloor[t/3]=2; stats.black++; } continue; }
-        if(z1<=0.05 && Math.max(P[a+1],P[b+1],P[c+1])<=-4.9){ m.isFloor[t/3]=3; stats.gone++; continue; }   // the south skirt below the ground
+        if(m.dark){ if(bg) continue; if(!o.lids || z0<LID_Z){ m.isFloor[t/3]=2; stats.black++; } continue; }
+        if(z1<=0.05 && (Math.max(P[a+1],P[b+1],P[c+1])<=-4.9 || (corner && Math.max(P[a],P[b],P[c])<=-4.9))){ m.isFloor[t/3]=3; stats.gone++; continue; }   // the south skirt below the ground
         if(l>1e-9 && z1<-0.6 && nz/l>0.5) stats.deepA+=l/2*(nz/l);
         const flat= l>1e-9 && ((Math.abs(nz/l)>0.95 && z0>-FLOOR_Z && z1<FLOOR_Z) || (nz/l>0.7 && z0>-LOW_Z && z1<LOW_Z));   // flat, or facing up just above the ground (a cave's rubble)
         const onWalk= !flat && l>1e-9 && Math.abs(nz/l)>0.5 && z1<WALK_Z && z0>-LOW_Z && nearWalk((P[a]+P[b]+P[c])/3,(P[a+1]+P[b+1]+P[c+1])/3,(z0+z1)/2)
@@ -99,16 +110,16 @@ const NWNPIECE=(()=>{
         raster(P[a],P[a+1],P[b],P[b+1],P[c],P[c+1],k=>{ grid[k]=1; });
         CP.push(P[a],P[a+1],P[a+2], P[b],P[b+1],P[b+2], P[c],P[c+1],P[c+2]); } }
     // kept or left out: by itself, a cave or a tile with depth keeps it
-    const fl= FLOORS.includes(o.floor)? o.floor : 'a', keepFloor= fl==='p' || (fl==='a' && (o.cave || stats.deepA>DEEP));
+    const fl= FLOORS.includes(o.floor)? o.floor : 'a', keepFloor= fl==='p' || (fl==='a' && (bg || o.cave || stats.deepA>DEEP));
     // a point hides the floor when, seen down the camera, the floor is behind it
-    const hidesFloor=(x,y,z)=>{ if(Math.abs(x)>EDGE) return false; const yf=y+z*CE/SE; return !!gridAt(x,yf); };
+    const hidesFloor=(x,y,z)=>{ if(!corner && Math.abs(x)>EDGE) return false; const k=z*CE/SE; return !!gridAt(x+k*VX, y+k*VY); };
     // 3) pieces of geometry (triangles sharing corners) that reach the south side of the tile
     for(const m of meshes){
       const P=m.P, F=m.F, n=P.length/3, par=new Int32Array(n).map((_,i)=>i), key=new Map();
       const find=i=>{ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; }, join=(a,b)=>{ a=find(a); b=find(b); if(a!==b) par[a]=b; };
       for(let i=0;i<n;i++){ const k=Math.round(P[i*3]*50)+','+Math.round(P[i*3+1]*50)+','+Math.round(P[i*3+2]*50); const j=key.get(k); if(j===undefined) key.set(k,i); else join(i,j); }
       for(let t=0;t<F.length;t+=3) if(!m.isFloor[t/3]){ join(F[t],F[t+1]); join(F[t],F[t+2]); }
-      const south=new Set(); for(let i=0;i<n;i++) if(P[i*3+1]<BAND) south.add(find(i));
+      const south=new Set(); for(let i=0;i<n;i++) if(P[i*3+1]<BAND || (corner && P[i*3]<BAND)) south.add(find(i));
       m.front=new Uint8Array(F.length/3);
       if(cutH===null) continue;
       for(let t=0;t<F.length;t+=3){ if(m.isFloor[t/3] || !south.has(find(F[t]))) continue;
@@ -128,7 +139,7 @@ const NWNPIECE=(()=>{
       const me=m.me, N=m.N, tex=me.tex||'', k=tex+'|'+(N.alpha<0.98?'a':'o')+'|'+(me.shadow?1:0);
       let g=groups.get(k); if(!g){ g={tex, alpha:N.alpha, cast:me.shadow, P:[], N:[], T:[], K:[], tint:tex? [1,1,1] : me.diffuse.slice(), who:['piece']}; groups.set(k,g); }
       const P=m.P, Nn=m.Nn, T=m.T, F=m.F;
-      const put=(p,nrm,uv)=>{ g.P.push(p[0],p[1],p[2]); g.N.push(nrm[0],nrm[1],nrm[2]); g.T.push(uv[0],uv[1]); grow(p[0],p[1],p[2]); return g.P.length/3-1; };
+      const put=(p,nrm,uv)=>{ const bx=bleed(p[0]), by=bleed(p[1]), X=rx(bx,by), Y=ry(bx,by); g.P.push(X,Y,p[2]); g.N.push(rx(nrm[0],nrm[1]),ry(nrm[0],nrm[1]),nrm[2]); g.T.push(uv[0],uv[1]); grow(X,Y,p[2]); return g.P.length/3-1; };
       const vx=i=>({p:[P[i*3],P[i*3+1],P[i*3+2]], n:[Nn[i*3],Nn[i*3+1],Nn[i*3+2]], t:[T[i*2],T[i*2+1]]});
       for(let t=0;t<F.length;t+=3){ const fk=m.isFloor[t/3]; if(fk>1 || (fk===1 && !keepFloor)) continue;
         let poly=[vx(F[t]),vx(F[t+1]),vx(F[t+2])];
@@ -143,12 +154,13 @@ const NWNPIECE=(()=>{
     const list=[...groups.values()].filter(g=>g.K.length).map(g=>({...g, P:new Float32Array(g.P), N:new Float32Array(g.N), T:new Float32Array(g.T),
       K: g.P.length/3>65535? new Uint32Array(g.K) : new Uint16Array(g.K)}));
     // the catcher: the floor's triangles, only to show the shadows on it
+    if(corner) for(let i=0;i<CP.length;i+=3){ const x=bleed(CP[i]), y=bleed(CP[i+1]); CP[i]=rx(x,y); CP[i+1]=ry(x,y); }
     if(o.catcher && !keepFloor && CP.length){ const n=CP.length/3, Nn=new Float32Array(n*3), K=n>65535? new Uint32Array(n) : new Uint16Array(n);
       for(let i=0;i<n;i++){ Nn[i*3+2]=1; K[i]=i; } list.push({tex:'', alpha:1, cast:false, catch:true, P:new Float32Array(CP), N:Nn, T:new Float32Array(n*2), K, tint:[1,1,1], who:['floor']}); }
     // the floor square is always in the picture: the tile's centre (its foot) at the same place of every piece
-    for(const [x,y] of [[-5,-5],[5,-5],[-5,5],[5,5]]) grow(x,y,0);
+    for(const [x,y] of [[-5,-5],[5,-5],[-5,5],[5,5]]) grow(rx(x,y),ry(x,y),0);
     const ppm=o.ppm, Ux=Math.ceil(-uL*ppm)+2, Wp=Ux+Math.ceil(uR*ppm)+2, Vt=Math.ceil(vTop*ppm)+2, Hp=Vt+Math.ceil(-vBot*ppm)+2;
-    return { groups:list, box, stats, empty:!stats.kept, frame:{x0:-Ux/ppm, top:Vt/ppm, W:Wp, H:Hp}, foot:[Ux,Vt], ppm, turn:o.turn&3, wall:o.wall, floor:fl, keepFloor };
+    return { groups:list, box, stats, empty:!stats.kept, frame:{x0:-Ux/ppm, top:Vt/ppm, W:Wp, H:Hp}, foot:[Ux,Vt], ppm, turn:o.turn&3, yaw:+o.yaw||0, wall:o.wall, floor:fl, keepFloor };
   }
   // a scene for nwn_render.js: the BG light, sun and shadows
   const scene=(b)=>({ W:1, H:1, groups:b.groups, box:b.box, maxTop:0, walk:null, light:{amb:[0.42,0.44,0.5], dif:[1,0.93,0.8], shadows:true, interior:true, night:false} });

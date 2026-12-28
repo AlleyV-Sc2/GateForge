@@ -999,6 +999,6 @@ PARA LLEGAR AL ÁREA
   function refresh(){ sel=null; draft=null; gridDirty=true; syncBar(); renderPanel(); markDirty(); }
   // the BG character has been read from the game: the bar and the scale note again
   function heroReady(){ if(state.mode==='area'){ syncBar(); renderPanel(); } }
-  return { heroReady, walkAt:(x,y)=>{ walkPlace(x,y,0); markDirty(); }, get mates(){ return mates; }, A, dims, prefix, setPrefix, nextRes, markRes, cleanPfx, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
+  return { heroReady, walkAt:(x,y)=>{ walkPlace(x,y,0); markDirty(); }, get mates(){ return mates; }, A, dims, prefix, setPrefix, nextRes, markRes, cleanPfx, serialize, load, undoApply, refresh, drawOverlay, key, syncBar, renderPanel, setTool, setOverlay, VIEW, selInfo, setSel, pushUndo, snap, removeSel, get tool(){ return tool; }, get dest(){ return destVal; }, MATC:MAT.map(m=>m[2]), get walker(){ return walker; }, walkClick, walkGrid, autoWalls, objWalls, autoSR, autoLM, edgeExit, fromLH, setDest:v=>{ destVal=String(v||'').toUpperCase(); }, exportZip, contours, simplify, orientOf, typeWord, MAT,
     get tool(){ return tool; } };
 })();

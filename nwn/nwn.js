@@ -16,7 +16,7 @@
 const NWN1=(()=>{
   const T=(es,en)=>state.lang==='en'? en : es;
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const OPT_KEY='gf.nwnopt', OPT_DEF={ppm:40, shadows:true, obj:true, lowWalls:true, northTop:false, auto:true, style:''};
+  const OPT_KEY='gf.nwnopt', OPT_DEF={ppm:40, shadows:true, obj:true, lowWalls:true, northTop:false, auto:true, style:'', yaw:0};   // yaw: 45 seen from its corner, as BG's areas (v14.3); 0 straight on
   const SE=Math.sin(48.6*Math.PI/180), CE=Math.cos(48.6*Math.PI/180), U32=0xFFFFFFFF;
   const opts=()=>{ try{ return {...OPT_DEF, ...JSON.parse(localStorage.getItem(OPT_KEY)||'{}')}; }catch(_e){ return {...OPT_DEF}; } };
   const saveOpts=o=>{ try{ localStorage.setItem(OPT_KEY, JSON.stringify(o)); }catch(_e){} };
@@ -92,16 +92,18 @@ const NWN1=(()=>{
     areaCache.set(file,p); p.catch(()=>areaCache.delete(file)); return p;
   }
   // the size of the picture for an area: width = W·10 m, height = H·10 m seen at 48.6°
-  const sizeOf=(a,ppm)=>({w:Math.round(a.w*10*ppm), h:Math.round(a.h*10*Math.sin(EL)*ppm)});
+  // the view chosen for each kind of area: interiors from the corner and exteriors straight on (they are square: from the corner their picture has black corners), unless changed
+  const yawFor=(o,flags)=>{ const v=o[(flags&1)? 'viewIn' : 'viewOut']; return v===45 || v===0? v : (flags&1)? 45 : 0; };
+  const sizeOf=(a,ppm,yaw)=> yaw? {w:Math.round((a.w+a.h)*10*Math.SQRT1_2*ppm), h:Math.round((a.w+a.h)*10*Math.SQRT1_2*Math.sin(EL)*ppm)} : {w:Math.round(a.w*10*ppm), h:Math.round(a.h*10*Math.sin(EL)*ppm)};
 
   /* ---------- drawing an area */
   function render(file, res, o, extra){
     o={...OPT_DEF, ...(o||{})};
     return job(async()=>{
       await useModule(file);
-      const sc=await NWNSCENE.build(R, res, {placeables:o.obj, doors:o.obj, hideFade: o.lowWalls? null : false});
+      const sc=await NWNSCENE.build(R, res, {placeables:o.obj, doors:o.obj, hideFade: o.lowWalls? null : false, yaw:o.yaw});
       const st= o.style && typeof NWNSTYLE!=='undefined'? NWNSTYLE.get(o.style) : null;    // a texture style (v12.5)
-      const r=await NWNRENDER.render(sc, R, {ppm:o.ppm, shadows:o.shadows, northTop:o.northTop, ...(st? {tex:n=>NWNSTYLE.tex(R,n,st)} : {}), ...(extra||{})});
+      const r=await NWNRENDER.render(sc, R, {ppm:o.ppm, shadows:o.shadows, northTop:o.northTop || !!o.yaw, back:o.yaw && sc.interior? 'black' : '', ...(st? {tex:n=>NWNSTYLE.tex(R,n,st)} : {}), ...(extra||{})});
       r.scene=sc; return r;
     });
   }
@@ -289,7 +291,7 @@ const NWN1=(()=>{
     state.map=m; state.undo.length=0; state.redo.length=0; deselect();
     if(typeof AREA!=='undefined') AREA.load(m,null);
     if(typeof IEAREA!=='undefined') IEAREA.load(m,null);
-    const L={id:m.nextTerrId++, kind:'nwnground', name:'👁 '+a.name, module:file, area:a.res, user:userMod(file), opt:{ppm:o.ppm, shadows:o.shadows, obj:o.obj, lowWalls:o.lowWalls, northTop:o.northTop, style:o.style||''},
+    const L={id:m.nextTerrId++, kind:'nwnground', name:'👁 '+a.name, module:file, area:a.res, user:userMod(file), opt:{ppm:o.ppm, shadows:o.shadows, obj:o.obj, lowWalls:o.lowWalls, northTop:o.northTop, style:o.style||'', yaw:+o.yaw||0},
       w:W, h:H, opacity:1, visible:true, blend:'source-over', locked:true, _cv:r.canvas, _ready:true};
     m.terrainLayers.push(L); m.activeTerr=L.id;
     if(typeof AREA!=='undefined'){ const A=AREA.A(), fl=a.flags|0, inside=!!(fl&1), under=!!(fl&2), natural=!!(fl&4);
@@ -347,6 +349,8 @@ const NWN1=(()=>{
         </div>
       </div>
       <div class="iex-card plain">
+        <div class="iex-row"><label>${T('Vista','View')}</label><div class="iex-val"><select class="iex-in" id="nwView" title="${esc(T('De esquina: paredes en diagonal, como en Baldur\'s Gate. De frente: paredes rectas','From the corner: walls along the diagonals, as in Baldur\'s Gate. Straight on: level walls'))}">
+          <option value="45">${T('de esquina, como en Baldur\'s Gate','from the corner, as in Baldur\'s Gate')}</option><option value="0">${T('de frente','straight on')}</option></select></div></div>
         <div class="iex-row"><label>${T('Escala','Scale')}</label><div class="iex-val"><select class="iex-in" id="nwPpm">
           <option value="40">${T('40 px por metro (tamaño BG)','40 px per metre (BG size)')}</option><option value="30">30 px ${T('por metro','per metre')}</option><option value="20">20 px ${T('por metro','per metre')}</option></select></div></div>
         <div class="iex-row"><label></label><div class="iex-val" style="display:flex;flex-wrap:wrap;gap:6px 18px">
@@ -362,21 +366,24 @@ const NWN1=(()=>{
     const selM=box.querySelector('#nwMod'), selA=box.querySelector('#nwArea'), cv=box.querySelector('#nwPrev'), info=box.querySelector('#nwInfo');
     const ppm=box.querySelector('#nwPpm'), bOpen=box.querySelector('#nwOpen'), bPng=box.querySelector('#nwPng');
     ppm.value=String(o.ppm);
+    const selV=box.querySelector('#nwView'), views={viewIn:o.viewIn, viewOut:o.viewOut};
     const selS=box.querySelector('#nwStyle');
     const fillStyles=v=>{ const L= typeof NWNSTYLE!=='undefined'? NWNSTYLE.list() : [];
       selS.innerHTML=`<option value="">${T('Ninguno (las del juego)','None (the game\'s own)')}</option>`+L.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
       selS.value= L.some(s=>s.id===v)? v : ''; };
     fillStyles(o.style);
-    const cur=()=>({ppm:+ppm.value||40, shadows:box.querySelector('#nwSh').checked, obj:box.querySelector('#nwObj').checked, lowWalls:box.querySelector('#nwLow').checked, northTop:box.querySelector('#nwTop').checked, auto:box.querySelector('#nwAuto').checked, style:selS.value||''});
+    const cur=()=>({ppm:+ppm.value||40, shadows:box.querySelector('#nwSh').checked, obj:box.querySelector('#nwObj').checked, lowWalls:box.querySelector('#nwLow').checked, northTop:box.querySelector('#nwTop').checked, auto:box.querySelector('#nwAuto').checked, style:selS.value||'', yaw:+selV.value||0, ...views});
     const area=()=>D.list.find(a=>a.res===selA.value)||null;
+    const setView=()=>{ const a=area(); if(a) selV.value=String(yawFor(views, a.flags|0)); };
     const showInfo=()=>{ const a=area(); bOpen.disabled=bPng.disabled=!a; if(!a){ info.textContent=''; return; }
-      const s=sizeOf(a,cur().ppm), big=s.w*s.h>60e6;
+      const s=sizeOf(a,cur().ppm,cur().yaw), big=s.w*s.h>60e6;
       const mh=(R && R.module && R.module.file===D.file && R.module.missingHaks)||[];
       info.innerHTML=`<b>${esc(a.name)}</b> · ${a.w}×${a.h} ${T('casillas de NWN','NWN tiles')} · ${esc(a.tileset)} · ${(a.flags&1)? T('interior','interior') : T('exterior','exterior')}<br>${T('Dibujo','Picture')}: ${s.w} × ${s.h} px`
         +(mh.length? `<br><span style="color:#e8b54b">⚠ ${T('Faltan haks de este módulo (ponlos en tu carpeta hak)','This module\'s haks are missing (put them in your hak folder)')}: ${esc(mh.join(', '))}</span>` : '')
+        +(cur().yaw && !(a.flags&1)? '<br>'+T('De esquina, las cuatro puntas del dibujo quedan en negro: se quitan con ✂ Recortar','From the corner, the four corners of the picture stay black: cut them off with ✂ Crop') : '')
         +(big? ` · <span style="color:#e8b54b">${T('⚠ muy grande: mejor a 30 o 20 px por metro','⚠ very big: better at 30 or 20 px per metre')}</span>` : ''); };
     const preview=async()=>{ const a=area(); showInfo(); if(!a) return; const tok=++D.prevTok; cv.dataset.res='';
-      const o2=cur(), k=Math.min(8, 520/(a.w*10));
+      const o2=cur(), k=Math.min(8, 520/(o2.yaw? (a.w+a.h)*10*Math.SQRT1_2 : a.w*10));
       try{ const r=await render(D.file, a.res, {...o2, ppm:k}, {bg:'#000000', shadowMax:2048, chunk:1024});
         if(tok!==D.prevTok || !document.body.contains(cv)) return;
         cv.width=r.w; cv.height=r.h; cv.getContext('2d').drawImage(r.canvas,0,0); cv.dataset.res=a.res;
@@ -390,11 +397,12 @@ const NWN1=(()=>{
       // the last one chosen, else the biggest outdoor area
       const big=D.list.filter(a=>!(a.flags&1)).sort((x,y)=>y.w*y.h-x.w*x.h)[0];
       const pick=D.list.find(a=>a.res===D.area)||big||D.list[0];
-      if(pick){ selA.value=pick.res; D.area=pick.res; preview(); } else showInfo();
+      if(pick){ selA.value=pick.res; D.area=pick.res; setView(); preview(); } else showInfo();
     };
     selM.value=D.file||''; selM.onchange=()=>{ D.file=selM.value; D.area=null; fillAreas(); };
     const bU=box.querySelector('#nwUser'); if(bU) bU.onclick=()=>{ if(typeof GFSTART!=='undefined') GFSTART.choose('nwnu'); else $('nwnuInput').click(); };
-    selA.onchange=()=>{ D.area=selA.value; preview(); };
+    selA.onchange=()=>{ D.area=selA.value; setView(); preview(); };
+    selV.onchange=()=>{ const a=area(); if(a) views[(a.flags&1)? 'viewIn' : 'viewOut']=+selV.value||0; saveOpts(cur()); preview(); };
     for(const id of ['nwSh','nwObj','nwLow','nwTop']) box.querySelector('#'+id).onchange=()=>{ saveOpts(cur()); preview(); };
     box.querySelector('#nwAuto').onchange=()=>saveOpts(cur());
     selS.onchange=()=>{ saveOpts(cur()); preview(); };

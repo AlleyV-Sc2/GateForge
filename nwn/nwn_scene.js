@@ -7,6 +7,8 @@
    door's Appearance is 0); both at X, Y, Z turned by Bearing.
    Walking: the walk meshes — tiles (their AABB node, the same as the .wok), placeables (.pwk) and doors (.dwk, the
    closed state) — as triangles in world coordinates with the game's surface material (surfacemat.2da).
+   opts.yaw 45 (v14.3): the whole area turned, so it is seen from its corner as the areas of Baldur's Gate are (the
+   walls along the diagonals): everything is built as always and turned at the end (turned), the places of the GIT too.
    Out: parts grouped by texture (one draw each), the walk triangles, the area's light, and the list of objects.
    No DOM and no WebGL: also used in the tests. */
 const NWNSCENE=(()=>{
@@ -30,7 +32,25 @@ const NWNSCENE=(()=>{
     return n;
   }
 
-  /* opts: {hideFade (hide the upper parts that fade out indoors), placeables, doors, night} */
+  /* opts: {hideFade (hide the upper parts that fade out indoors), placeables, doors, night, yaw (degrees)} */
+  // the finished scene turned yaw degrees and moved so that it starts at 0,0 again; W, H: the tiles its new box takes
+  function turned(sc, yaw){
+    const k=yaw*Math.PI/180, c=Math.cos(k), s=Math.sin(k), w=sc.W*10, h=sc.H*10, C4=[[0,0],[w,0],[0,h],[w,h]], S=Math.sin(48.6*Math.PI/180), C=Math.cos(48.6*Math.PI/180);
+    const x0=Math.min(...C4.map(([x,y])=>c*x-s*y)), x1=Math.max(...C4.map(([x,y])=>c*x-s*y)), y0=Math.min(...C4.map(([x,y])=>s*x+c*y)), y1=Math.max(...C4.map(([x,y])=>s*x+c*y));
+    const X=(x,y)=>c*x-s*y-x0, Y=(x,y)=>s*x+c*y-y0, box={x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9}; let maxTop=-1e9;
+    for(const g of sc.groups){ const P=g.P, N=g.N; for(let i=0;i<P.length;i+=3){ const wx=X(P[i],P[i+1]), wy=Y(P[i],P[i+1]), wz=P[i+2], nx=c*N[i]-s*N[i+1], ny=s*N[i]+c*N[i+1]; P[i]=wx; P[i+1]=wy; N[i]=nx; N[i+1]=ny;
+      if(wx<box.x0)box.x0=wx; if(wx>box.x1)box.x1=wx; if(wy<box.y0)box.y0=wy; if(wy>box.y1)box.y1=wy; if(wz<box.z0)box.z0=wz; if(wz>box.z1)box.z1=wz;
+      if(wx>=0 && wx<=x1-x0 && wy<=y1-y0+1){ const t=S*wy+C*wz; if(t>maxTop) maxTop=t; } } }
+    const P=sc.walk.P; for(let i=0;i<P.length;i+=3){ const wx=X(P[i],P[i+1]), wy=Y(P[i],P[i+1]); P[i]=wx; P[i+1]=wy; }
+    // the places: exits and their outlines, doors, waypoints, objects (the GIT is read anew for each scene)
+    const at=(o,kx,ky)=>{ const x=o[kx], y=o[ky]; if(typeof x==='number' && typeof y==='number'){ o[kx]=X(x,y); o[ky]=Y(x,y); } }, dir=(o,kx,ky)=>{ const x=o[kx]||0, y=o[ky]||0; o[kx]=c*x-s*y; o[ky]=s*x+c*y; };
+    const g=sc.git;
+    for(const t of g.TriggerList||[]){ at(t,'XPosition','YPosition'); for(const q of t.Geometry||[]) dir(q,'PointX','PointY'); }
+    for(const p of g.WaypointList||[]){ at(p,'XPosition','YPosition'); dir(p,'XOrientation','YOrientation'); }
+    for(const d of [...(g['Door List']||[]), ...(g['Placeable List']||[])]){ at(d,'X','Y'); d.Bearing=(d.Bearing||0)+k; }
+    for(const o of sc.objects){ at(o,'x','y'); o.bearing=(o.bearing||0)+k; }
+    sc.W=(x1-x0)/10; sc.H=(y1-y0)/10; sc.box=box; sc.maxTop=maxTop; sc.yaw=yaw; return sc;
+  }
   async function build(R, res, opts){
     opts=Object.assign({placeables:true, doors:true, hideFade:null, night:false}, opts||{});
     const are=await R.gff(res,'are'); if(!are) throw new Error('No existe el área '+res);
@@ -124,7 +144,8 @@ const NWNSCENE=(()=>{
     const list=[...groups.values()].map(g=>({...g, who:[...g.who], P:new Float32Array(g.P), N:new Float32Array(g.N), T:new Float32Array(g.T),
       K: g.P.length/3>65535? new Uint32Array(g.K) : new Uint16Array(g.K)}));
     const walk={P:new Float32Array(WP), M:new Uint8Array(WM)};
-    return { res, are, git, set, W, H, groups:list, walk, objects, box, maxTop, light, missing:[...missing], name:R.name(are.Name)||res, interior };
+    const sc={ res, are, git, set, W, H, groups:list, walk, objects, box, maxTop, light, missing:[...missing], name:R.name(are.Name)||res, interior };
+    return opts.yaw? turned(sc, opts.yaw) : sc;
   }
   return { build, col };
 })();

@@ -126,6 +126,7 @@ function terrUndoApply(e){
     const inv={kind:'lprops', layerId:e.layerId, props:snapProps(L)}; Object.assign(L, JSON.parse(JSON.stringify(e.props))); delete L._texCv; delete L._geo;
     compositeTerrain(); renderTerrList(); markDirty(); renderMinimap(); return inv; }
   if(e.kind==='area') return AREA.undoApply(e);
+  if(e.kind==='view') return (typeof NWNI!=='undefined') ? NWNI.undoApply(e) : null;           // 🎥 the view of the NWN rooms
   if(e.kind==='iearea') return (typeof IEAREA!=='undefined') ? IEAREA.undoApply(e) : null;
   if(e.kind==='crop') return (typeof CROP!=='undefined') ? CROP.undoApply(e) : null;           // ✂ the whole map before / after the cut
   if(e.kind==='terr') return null;                                // pre-v18 entries: obsolete

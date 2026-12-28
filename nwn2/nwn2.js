@@ -96,6 +96,8 @@ const NWN2=(()=>{
       await setKey(o, keyOf(w.g,w.mi,v)); S.last.set(w.g,{mi:w.mi,v}); msg=`${S.groups.get(w.g).models[w.mi].name} · ${X('giro','turn')} ${v+1}/${n} (${v*45}°)`; }
     after(msg);
   }
+  // d × 45° more, without a word (the whole map changes its view: nwn/nwn_interior.js, changeView)
+  async function turnTo(o, d){ const w=where(o.path); if(!w) return; const n=nViews(w.g,w.mi); if(n>=8) await setKey(o, keyOf(w.g,w.mi,(w.v+d+n)%n)); }
   function after(msg){ markDirty(); renderMinimap(); updateStatus(); if(typeof renderObjList==='function') renderObjList(); if(msg) toast(msg); }
 
   // dropped from Files: the group's last variation and turn, its foot where it is dropped
@@ -157,6 +159,6 @@ const NWN2=(()=>{
   // the toolbar button: show its models, or load the folder the first time
   if(typeof document!=='undefined' && document.getElementById('btnNwn2'))
     $('btnNwn2').onclick=()=>{ if(S.ready) reveal(); else if(typeof GFSTART!=='undefined') GFSTART.use('nwn2').then(ok=> ok? reveal() : GFSTART.choose('nwn2')); else $('nwn2Input').click(); };
-  return { load, isObj, cycle, rotate, drop, label, preview, reveal, dims, keyOf, where, get ready(){ return S.ready; }, get groups(){ return S.groups; },
+  return { load, isObj, cycle, rotate, turnTo, drop, label, preview, reveal, dims, keyOf, where, get ready(){ return S.ready; }, get groups(){ return S.groups; },
     get counts(){ return {groups:S.groups.size, models:S.nModels, pics:S.nPics}; }, S };
 })();

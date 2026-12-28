@@ -32,6 +32,8 @@ window.addEventListener('keydown', e=>{
       e.preventDefault(); return; }
     // --- NWN interior pieces: E the texture styles window ---
     if(typeof NWNI!=='undefined' && NWNI.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key==='e'||e.key==='E')){ NWNI.styles(); e.preventDefault(); return; }
+    // --- NWN interior pieces: C the view of the whole map (from the corner, as in BG · straight on) ---
+    if(typeof NWNI!=='undefined' && NWNI.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key==='c'||e.key==='C')){ if(!e.repeat) NWNI.changeView(); e.preventDefault(); return; }
     // --- NWN interior pieces: «,» «.» / R / Shift+R turn 90° · W / Shift+W the front wall (half · whole · taken away) · F / Shift+F the floor ---
     if(typeof NWNI!=='undefined' && NWNI.isObj(o) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key===','||e.key==='.'||e.key==='r'||e.key==='R'||e.key==='w'||e.key==='W'||e.key==='f'||e.key==='F')){
       if(!e.repeat) pushUndo(); const sel=selection().filter(NWNI.isObj);
@@ -74,6 +76,9 @@ window.addEventListener('keydown', e=>{
     const was=new Map(P2? sel.filter(s=>P2.isPiece(s)).map(s=>[s,[s.x,s.y]]) : []), selSet=new Set(sel);
     const snap=()=>{ if(NI){ NI.objsMoved(sel); NWNP.objsMoved(sel); } if(P2){ for(const s of sel) if(P2.isPiece(s)){ P2.snapObj(s); const [fx,fy]=was.get(s); P2.pieceMoved(s,fx,fy,selSet); } P2.objsMoved(sel); } };
     const p2=s=>(P2 && (P2.isPiece(s) || P2.isObj(s))) || (typeof TOEE!=='undefined' && TOEE.isObj(s)) || (typeof NWN2!=='undefined' && NWN2.isObj(s)) || (NI && (NI.isObj(s) || NWNP.isObj(s)));   // drawn in 3D (or with its own light): not mirrored
+    if(/^Arrow/.test(e.key) && sel.some(s=>tile(s) && NI.viewOf(s))){                              // seen from the corner: the next tile is along a diagonal (↑ up right, ↓ down left, ← up left, → down right)
+      const [ax,ay]={ArrowUp:[1,-1], ArrowDown:[-1,1], ArrowLeft:[-1,-1], ArrowRight:[1,1]}[e.key], dx=Math.round(ax*NI.HALF[0]), dy=Math.round(ay*NI.HALF[1]);
+      for(const s of sel){ s.x+=dx; s.y+=dy; } snap(); e.preventDefault(); markDirty(); renderMinimap(); updateStatus(); return; }
     if(e.key==='ArrowUp'){ for(const s of sel) s.y-=sy(s); snap(); mv=true; } else if(e.key==='ArrowDown'){ for(const s of sel) s.y+=sy(s); snap(); mv=true; }
     else if(e.key==='ArrowLeft'){ for(const s of sel) s.x-=sx(s); snap(); mv=true; } else if(e.key==='ArrowRight'){ for(const s of sel) s.x+=sx(s); snap(); mv=true; }
     else if((e.key==='h'||e.key==='H') && !e.ctrlKey && !e.metaKey){ pushUndo(); for(const s of sel) if(!p2(s)) s.flipH=!s.flipH; mv=true; }

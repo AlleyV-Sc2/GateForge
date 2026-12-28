@@ -26,7 +26,7 @@ void main(){ vN=aN; vT=aT; vL=uLVP*vec4(aP+aN*0.03,1.0); gl_Position=uVP*vec4(aP
 precision highp float; precision highp sampler2DShadow;
 in vec3 vN; in vec2 vT; in vec4 vL;
 uniform sampler2D uTex; uniform sampler2DShadow uSh;
-uniform vec3 uSun, uView, uAmb, uDif, uTint; uniform float uCut, uMode, uShOn, uTexel, uAlpha, uShStr, uCatch;
+uniform vec3 uSun, uView, uAmb, uDif, uTint; uniform float uCut, uMode, uShOn, uTexel, uAlpha, uShStr, uCatch, uBack;
 out vec4 o;
 float shadow(){
   vec3 p=vL.xyz/vL.w*0.5+0.5;
@@ -39,6 +39,7 @@ void main(){
   if(uCatch>0.0){ float c= uShOn>0.5? 1.0-shadow() : 0.0; float a=c*uCatch; if(a<0.004) discard; o=vec4(0.0,0.0,0.0,a); return; }   // a shadow catcher: only the shade
   vec4 t=texture(uTex,vT); t.rgb*=uTint; t.a*=uAlpha;
   if(uMode<0.5){ if(t.a<uCut) discard; t.a=1.0; } else { if(t.a>=uCut || t.a<0.01) discard; }
+  if(uBack>0.5){ o=vec4(0.0,0.0,0.0,t.a); return; }
   vec3 n=normalize(vN); if(dot(n,uView)<0.0) n=-n;
   float ndl=max(dot(n,uSun),0.0);
   float sh= uShOn>0.5? mix(1.0, shadow(), uShStr) : 1.0;
@@ -98,6 +99,8 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
             northTop false (the picture also shows what rises above the north edge; otherwise it ends there, as in BG),
             bg null (colour behind: '#000' fills what nothing covers; null leaves it see-through), shadowMax 8192,
             frame {x0, top (metres), W, H (px)}: the picture's own frame instead of the area's (a loose piece),
+            back 'black': what is seen from behind comes out black, unless its texture has holes (the front walls of an
+            interior: in the game, where backs are not drawn, only black is seen there),
             tex(name) → the texture (instead of reading it again), catch 0.45: how dark a shadow on a catcher group is} */
   async function render(scene, R, opts){
     opts=Object.assign({ppm:40, shadows:true, shadowStrength:0.75, bright:1, chunk:2048, light:'bg', northTop:false, bg:null, shadowMax:8192}, opts||{});
@@ -211,8 +214,14 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
       // 1) solid pixels
       gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(prog.u.uMode,0);
-      for(const d of draws){ if(d.add || d.catch) continue; gl.uniform1f(prog.u.uCut, d.soft? 0.9 : 0.0); gl.uniform1f(prog.u.uAlpha, d.g.alpha<0.98? d.g.alpha : 1);
-        gl.uniform3fv(prog.u.uTint, d.g.tint); gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
+      const solid=back=>{ for(const d of draws){ if(d.add || d.catch || (back && d.soft)) continue; const bk=opts.back==='black' && !d.soft;
+          if(bk){ gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.cullFace(back? gl.FRONT : gl.BACK); } else gl.disable(gl.CULL_FACE);
+          gl.uniform1f(prog.u.uCut, d.soft? 0.9 : 0.0); gl.uniform1f(prog.u.uAlpha, d.g.alpha<0.98? d.g.alpha : 1);
+          gl.uniform3fv(prog.u.uTint, d.g.tint); gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
+        gl.disable(gl.CULL_FACE); };
+      gl.uniform1f(prog.u.uBack,0); solid(false);
+      // the backs in black, a hair behind (a leaf made of two faces, one on each side, keeps the one that faces the camera)
+      if(opts.back==='black'){ gl.uniform1f(prog.u.uBack,1); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0,4); gl.depthFunc(gl.LESS); solid(true); gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthFunc(gl.LEQUAL); gl.uniform1f(prog.u.uBack,0); }
       // 2) soft edges and see-through parts, blended
       gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(prog.u.uMode,1);
       // shadow catchers first (the floor left out of a piece: only its shade), then the rest

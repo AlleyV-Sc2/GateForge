@@ -1,5 +1,13 @@
 # Changelog — GateForge
 
+## v14.3 — Neverwinter Nights seen as Baldur's Gate shows it
+- **The NWN maps came out too straight on**: walls level with the screen, as if seen from the front and above. In Baldur's Gate the camera is just as high, but it looks at the rooms from their corner. Now NWN can be drawn like that: walls along the diagonals.
+- **Interiors as loose pieces**: new pieces come seen from the corner, and they fit together in diamonds. The arrow keys move them to the next place along the diagonals.
+- **Turn a map you already have: choose a piece and press C** (or *Games ▸ Neverwinter Nights ▸ Change the view of the map*). The rooms, the furniture of NWN and NWN2, the exits, the entrances and the search map turn together, and Ctrl+Z puts it back. The walls of the area mode are taken away: make them again with ⚙️ Automatic. Objects of other games change place but cannot be turned.
+- **Walls «as in BG»** (first choice of **W**): without arches or anything else that covers the room, and the front walls are only a black edge. For rooms on a black map; for a room on a ground of your own, use the others.
+- **Whole areas**: new choice «View» in *Turn an area into a 2D map*. Interiors come from the corner by themselves. Outdoors it stays straight on unless you change it, as the areas are square and their four corners come out black. The search map, walls, exits and entrances turn too.
+- Maps already saved open as they were.
+
 ## v14.2.1 — Cropping also moves the use point of the exits
 - **✂ Crop to BG size**: the exits kept their use point (the place the party walks to) where it was before the cut, so in a cropped map it fell in another place or outside. Now it moves with the exit. Maps cropped before: open the exit and set its use point again.
 

@@ -175,6 +175,8 @@ const NWNP=(()=>{
     const o={id:state.map.nextId++, path:'', x:0,y:0,w:0,h:0, visible:true, groupId:null}; await place(o,k,Math.round(wx),Math.round(wy)+me.b.hang); onTop(o);   // a picture: its middle under the pointer
     state.map.objects.push(o); selectObject(o.id); renderObjList(); markDirty(); renderMinimap(); updateStatus();
   }
+  // turned d × 45° with its foot at another place (the whole map changes its view: nwn_interior.js, changeView)
+  async function setDir(o, d, fx, fy){ const p=parse(o.path); if(p) await place(o, keyOf(p.src,p.model,(p.dir+d+DIRS)&7,p.style), Math.round(fx), Math.round(fy)); }
   function moved(list){ const L=(list||[]).filter(isObj), skip=new Set(list||[]); for(const o of L){ const z=(o.zo||0)+(o.sortY||0); settle(o); const me=M(o.path); if(me && me.small){
     // moved together with what it stands on: it stays on it
     const sup=(list||[]).some(q=>q!==o && isObj(q) && M(q.path) && !M(q.path).small); if(sup && o.zo){ onTop(o,null); } else onTop(o,skip); } } }
@@ -227,5 +229,5 @@ const NWNP=(()=>{
   if(typeof NWN1!=='undefined'){ const l0=NWN1.load; NWN1.load=async function(...a){ const r=await l0.apply(this,a); if(NWN1.ready){ try{ await catalog(); }catch(e){ console.error(e); } } return r; }; }
   // for the sheet that shows every turn (nwn2/nwn2_hover.js)
   const turns=key=>{ const p=parse(key); return p && {name:nameOf(p), dir:p.dir, keys:[...Array(DIRS).keys()].map(d=>keyOf(p.src,p.model,d,p.style))}; };
-  return { catalog, ensure, isKey, isObj, parse, keyOf, meta, picture, drop, turn, setStyle, styles, label, preview, reveal, dragSnap, objsMoved, settle, footOf, turns, kind, CAT, S, get ready(){ return S.ready; } };
+  return { catalog, ensure, isKey, isObj, parse, keyOf, meta, picture, drop, turn, setDir, setStyle, styles, label, preview, reveal, dragSnap, objsMoved, settle, footOf, turns, kind, CAT, S, get ready(){ return S.ready; } };
 })();
