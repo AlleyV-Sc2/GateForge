@@ -1,5 +1,14 @@
 # Changelog — GateForge
 
+## v16.1
+
+- **🚪 Las puertas de los mapas montados con piezas de NWN se abren y se cierran en el juego.** Antes salían pintadas y cerradas, y no se podía pasar.
+  - Al exportar se dibuja cada puerta abierta y cerrada (con la postura que trae el modelo del juego). Tienen su contorno, su muro en cada posición y las casillas que bloquean cerradas.
+  - El suelo que tapa la hoja y el paso de un lado a otro quedan libres con la puerta abierta.
+  - Están en el editor de área, pestaña **Puertas**: nombre, cerradura, llave, trampa y script. Botones nuevos: que empiece abierta y **que abra hacia el otro lado**. Se guardan con el mapa.
+  - En interiores salen todas marcadas. En exteriores no: allí la puerta es la entrada a la casa.
+- Una puerta entre dos salas se dibujaba dos veces, una encima de otra. Ahora, una.
+
 ## v16.0.2
 
 - **La ventana de salas y piezas de NWN se puede volver a abrir.** Al cerrarla queda un botón arriba a la izquierda del mapa: 🧱 *Salas y piezas* (en exteriores, *Terreno y edificios*). También con **Mayús+B**, en *Ver* y en el menú de Neverwinter Nights (*Seguir montando este mapa*).

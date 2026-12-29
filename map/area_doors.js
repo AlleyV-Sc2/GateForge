@@ -13,10 +13,12 @@
    are ticked by default; chests, coffins, switches… with open/closed states can be ticked by hand.
    Planescape: Torment areas (pst/pst.js) bring their own doors: tiles that change in the PST ground
    (open / closed), the WED polygons and the ARE outlines and blocked cells. They are listed and
-   exported the same way; their «object» is a stand-in {pstDoor} made here. */
+   exported the same way; their «object» is a stand-in {pstDoor} made here. So are the doors of a map
+   made with a Neverwinter Nights tileset ({nwnDoor}, nwn/nwn_doors.js, v16.1). */
 const ARDOOR=(()=>{
   const DOORISH=/door|gate|puerta|porton|portcullis|reja|verja|cancela/i;
   const P2=()=> typeof POR2!=='undefined' ? POR2 : null;      // Pool of Radiance doors: 3D models with an «open» animation (por2/por2.js)
+  const NW=o=> o && o.nwnDoor && typeof NWNDOOR!=='undefined' ? NWNDOOR : null;
   const baseName=p=>String(p).split(/[\\/]/).pop().replace(/\.[^.]+$/,'');
   const norm=s=>String(s||'').trim().toLowerCase();
   const pick=(list, exact, loose)=> list.find(n=>exact.test(n.trim())) || list.find(n=>loose.test(n));
@@ -69,6 +71,7 @@ const ARDOOR=(()=>{
   function scan(m){
     m=m||state.map; const out=[];
     for(const D of pstList(m)) out.push({o:pstObj(m,D), open:'Open', closed:'Closed', name:D.name||D.id, isDoor:true, startOpen:pstIsOpen(m,D), pst:true});
+    if(typeof NWNDOOR!=='undefined') out.push(...NWNDOOR.list(m));
     for(const o of m.objects){
       if(P2() && P2().isDoor(o)){ if(effVisible(o)) out.push({o, open:'Open', closed:'Closed', name:baseName(o.path), isDoor:true, startOpen:/^open$/i.test(o.seq||''), por2:true}); continue; }   // Pool of Radiance doors
       if(!effVisible(o) || o.edOnly || o.cat==='ed' || !isMdlKey(o.path) || !mdlData.get(o.path) || mdlBroken.has(o.path)) continue;
@@ -78,13 +81,14 @@ const ARDOOR=(()=>{
     return out;
   }
   const isOn=(a,c)=> a && a.doorSel && a.doorSel[c.o.id]!=null ? !!a.doorSel[c.o.id] : c.isDoor;
-  function isDoorObj(a, o){ if(o && o.pstDoor) return false; if(P2() && P2().isDoor(o)) return !!a && a.doorsOn!==false && isOn(a,{o, isDoor:true});
+  function isDoorObj(a, o){ if(o && (o.pstDoor || o.nwnDoor)) return false; if(P2() && P2().isDoor(o)) return !!a && a.doorsOn!==false && isOn(a,{o, isDoor:true});
     if(!a || a.doorsOn===false || !isMdlKey(o.path) || !mdlData.get(o.path)) return false; const st=statesOf(o); if(!st) return false;
     return isOn(a,{o, isDoor: o.door===true || (o.door==null && DOORISH.test(o.path))}); }
 
   // puts a placed model in another state keeping its entity position (mirroring and moves included)
   function switchTo(o, name){
     if(o && o.pstDoor) return pstSet(o, /^open$/i.test(name));
+    if(NW(o)) return NWNDOOR.set(o, /^open$/i.test(name));
     if(P2() && P2().isObj(o)) return P2().setDoorState(o, name);
     const S0=mdlSprite(o.path, o.seq); if(!S0) return false;
     const P=mdlEntityPos(o,S0), sx=o.w/S0.mw, sy=o.h/S0.mh;
@@ -98,18 +102,20 @@ const ARDOOR=(()=>{
   // every door in one state; returns the function that puts everything back
   function setState(list, which){
     const keep=list.map(c=>({o:c.o, k:{x:c.o.x, y:c.o.y, w:c.o.w, h:c.o.h, seq:c.o.seq, sortY:c.o.sortY}, pst: c.o.pstDoor? pstIsOpen(state.map, pstD(c.o)||{id:c.o.pstDoor}) : null}));
-    for(const c of list) switchTo(c.o, c[which]);
-    return ()=>{ for(const {o,k,pst} of keep){ if(o.pstDoor) pstSet(o, pst); else Object.assign(o,k); } };
+    for(const c of list) if(NW(c.o)) NWNDOOR.put(c.o, which); else switchTo(c.o, c[which]);
+    return ()=>{ for(const {o,k,pst} of keep){ if(NW(o)){ NWNDOOR.put(o,'keep'); o.seq=k.seq; } else if(o.pstDoor) pstSet(o, pst); else Object.assign(o,k); } };
   }
   // shape of a door in its current state (map px): wall polygons, click outline, drawn rect
   function shape(o, objWalls){
     if(o && o.pstDoor) return pstShape(o, /^open$/i.test(o.seq||'') ? 'open' : 'closed');
+    if(NW(o)) return NWNDOOR.shape(o, /^open$/i.test(o.seq||'') ? 'open' : 'closed');
     const W= P2() && P2().isObj(o) ? P2().objWalls(o) : objWalls(o), R=mdlDrawRect(o), big=W.slice().sort((a,b)=>(b.area||0)-(a.area||0))[0];
     return { walls:W, outline: big? big.pts : [R.x,R.y+R.h, R.x+R.w,R.y+R.h, R.x+R.w,R.y, R.x,R.y], rect:R, base: big? big.base[1] : R.y+R.h };
   }
   // search-map cells the closed door blocks: its footprint, else a band at its foot → [cx,cy,…]
   function blocked(o, sh, a, d){
     if(o && o.pstDoor) return pstBlocked(o, sh, a, d);
+    if(NW(o)) return NWNDOOR.blocked(o, sh, a, d);
     const cells=[], seen=new Set(), add=i=>{ if(!seen.has(i)){ seen.add(i); cells.push(i%a.gw, (i/a.gw)|0); } };
     const fp= P2() && P2().isObj(o) ? P2().footprint(o) : mdlFootprint(o);
     if(fp) AREAAUTO.raster(fp, a.gw, a.gh, d.cw, d.ch, (i,c)=>{ if(c>=4) add(i); });

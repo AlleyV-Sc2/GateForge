@@ -146,7 +146,7 @@ const AREAWIN=(()=>{
   function selLDoor(){ const id=a().doorPick; if(id==null) return null; return ARDOOR.scan(state.map).find(c=>c.o.id===id)||null; }
   function ldoorInspector(c){
     return `<div class="aw-insp"><div class="iex-head"><div class="iex-title">🚪 ${esc(c.name)}</div><div class="iex-sub">${esc(c.o.path.split('/').pop())} · ${c.startOpen?T('empieza abierta','starts open'):T('empieza cerrada','starts closed')}</div>
-      <div class="iex-btns"><button class="iex-btn" id="awLDoorGo">🎯 ${T('Centrar','Centre')}</button><button class="iex-btn" id="awLDoorFlip">🔁 ${c.startOpen?T('Que empiece cerrada','Start closed'):T('Que empiece abierta','Start open')}</button></div></div>
+      <div class="iex-btns"><button class="iex-btn" id="awLDoorGo">🎯 ${T('Centrar','Centre')}</button><button class="iex-btn" id="awLDoorFlip">🔁 ${c.startOpen?T('Que empiece cerrada','Start closed'):T('Que empiece abierta','Start open')}</button>${c.nwn? `<button class="iex-btn" id="awNwnSwing">↔ ${T('Que abra hacia el otro lado','Make it open to the other side')}</button>` : ''}</div></div>
       <div class="iex-hint">${T('Los tiles, contornos, muros y celdas bloqueadas de esta puerta se crean solos al exportar.','This door\'s tiles, outlines, walls and blocked cells are made by themselves on export.')}</div>
       ${IEAREA.cards('ldoor',IEAREA.adapter('ldoor'),'ldoor')}</div>`;
   }
@@ -315,6 +315,7 @@ const AREAWIN=(()=>{
     // Lionheart doors (new areas): the list picks the door whose options are shown
     W.querySelectorAll('[data-doorpick]').forEach(r=>r.onclick=ev=>{ if(ev.target.closest('input,a,button')) return; { const v=r.dataset.doorpick; a().doorPick= /^\d+$/.test(v)? +v : v; } AREA.renderPanel(); });
     on('awLDoorGo',()=>{ const c=selLDoor(); if(c) IEAREA.center([c.o.x+c.o.w/2, c.o.y+c.o.h/2]); });
+    on('awNwnSwing',()=>{ const c=selLDoor(); if(!c || !c.nwn) return; NWNDOOR.swing(c.o); AREA.renderPanel(); markDirty(); });
     on('awLDoorFlip',()=>{ const c=selLDoor(); if(!c) return; if(typeof window.pushUndo==='function') window.pushUndo(); ARDOOR.switchTo(c.o, c.startOpen? c.closed : c.open); renderMinimap(); AREA.renderPanel(); markDirty(); });
   }
   function bindPop(pb){

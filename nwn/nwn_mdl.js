@@ -103,6 +103,28 @@ const NWNMDL=(()=>{
     return { name, superModel, nodes, ascii:true };
   }
 
+  /* ---------- the pose of an animation («opened1» of a door): node name → its place at the first key (v16.1) */
+  function pose(d, want){
+    const out=new Map();
+    if(u32(d,0)!==0){                                                           // a text model
+      let on=false, cur=null; for(const l of F.str(d,0,d.length).split(/\r?\n/)){ const s=l.trim().split(/\s+/), k=(s[0]||'').toLowerCase();
+        if(k==='newanim') on=(s[1]||'').toLowerCase()===want; else if(k==='doneanim'){ if(on) break; } else if(!on) continue;
+        else if(k==='node') out.set((s[2]||'').toLowerCase(), cur={}); else if(!cur) continue;
+        else if(k==='position' && s.length>3) cur.pos=[+s[1],+s[2],+s[3]];
+        else if(k==='orientation' && s.length>4){ const ax=[+s[1],+s[2],+s[3]], an=+s[4], q=Math.hypot(...ax)||1, h=Math.sin(an/2); cur.rot=[ax[0]/q*h,ax[1]/q*h,ax[2]/q*h,Math.cos(an/2)]; }
+        else if(k==='positionkey'||k==='orientationkey') cur.key=k; else if(cur.key && s.length>=4 && !isNaN(+s[0])){ if(cur.key==='positionkey') cur.pos=[+s[1],+s[2],+s[3]]; else if(s.length>4){ const ax=[+s[1],+s[2],+s[3]], an=+s[4], q=Math.hypot(...ax)||1, h=Math.sin(an/2); cur.rot=[ax[0]/q*h,ax[1]/q*h,ax[2]/q*h,Math.cos(an/2)]; } cur.key=null; } }
+      return out.size? out : null;
+    }
+    const M=12, off=u32(d,M+120), n=u32(d,M+124); let root=-1;
+    for(let k=0;k<n && k<200;k++){ const a=M+u32(d,M+off+k*4); if(str(d,a+8,64).toLowerCase()===want){ root=u32(d,a+72); break; } }
+    if(root<0) return null;
+    (function node(o0){ const o=M+o0, q={}, ch=[u32(d,o+72),u32(d,o+76)], ck=[u32(d,o+84),u32(d,o+88)], cd=u32(d,o+96);
+      for(let i=0;i<ck[1];i++){ const k=M+ck[0]+i*12, type=u32(d,k), rows=u16(d,k+4), di=u16(d,k+8), cols=d[k+10]&0x0F; if(!rows) continue; const v=j=>f32(d, M+cd+(di+j)*4);
+        if(type===8 && cols>=3) q.pos=[v(0),v(1),v(2)]; else if(type===20 && cols>=4) q.rot=[v(0),v(1),v(2),v(3)]; }
+      out.set(str(d,o+32,32).toLowerCase(), q); for(let i=0;i<ch[1];i++) node(u32(d,M+ch[0]+i*4)); })(root);
+    return out;
+  }
+
   /* ---------- world matrices: each node = parent × translate(pos) × rotate(rot) × scale */
   function worldMatrices(model){
     const W=new Array(model.nodes.length);
@@ -149,6 +171,6 @@ const NWNMDL=(()=>{
       if(k) out.push({k, p:[W[i][12],W[i][13],W[i][14]]}); });
     return out;
   }
-  return { parse, parseAscii, clean, lightsOf, worldMatrices, FLAG };
+  return { parse, parseAscii, clean, lightsOf, worldMatrices, pose, FLAG };
 })();
 if(typeof module!=='undefined') module.exports=NWNMDL;

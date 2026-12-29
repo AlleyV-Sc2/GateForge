@@ -776,8 +776,9 @@ const AREA = (()=>{
       if(typeof POR2!=='undefined') await POR2.prepareObjects(m);          // Pool of Radiance objects and doors known and drawn
       if(typeof TOEE!=='undefined') await TOEE.prepareObjects(m);          // ToEE objects
       // doors (map/area_doors.js): the picture all open + all closed, their shapes in each state
+      if(typeof NWNDOOR!=='undefined' && a.doorsOn!==false && typeof NWN1!=='undefined' && NWN1.ready) await NWNDOOR.prepare(m, c=>ARDOOR.isOn(a,c));     // the doors of a map made with an NWN tileset: both pictures
       const DOORS= a.doorsOn===false ? [] : ARDOOR.scan(m).filter(c=>ARDOOR.isOn(a,c)).slice(0,99);
-      const doorIds=new Set(DOORS.map(c=>c.o.id));          // every door object (before doors that share tiles are joined)
+      const nwnObjs=DOORS.filter(c=>c.nwn).map(c=>c.o), doorIds=new Set(DOORS.map(c=>c.o.id));          // every door object (before doors that share tiles are joined)
       const scaled=pic=>{ const cv=document.createElement('canvas'); cv.width=d.Wp; cv.height=d.Hp; const x=cv.getContext('2d',{willReadFrequently:true});
         x.fillStyle=m.bgColor||'#000'; x.fillRect(0,0,d.Wp,d.Hp); if(d.s===1) x.drawImage(pic,0,0); else drawScaled(x, pic, d.s); return cv; };
       let padded, paddedC=null; const DS=[];
@@ -787,7 +788,7 @@ const AREA = (()=>{
           DOORS.forEach((c,i)=>{ DS[i]={open:ARDOOR.shape(c.o,objWalls)}; }); } finally { back(); }
         back=ARDOOR.setState(DOORS,'closed');
         try{ const pic=await renderMapFull(p=>prog('ar_s_render',0.5+p*0.5), {skip:AN.skip}); if(!pic) throw new Error('render'); paddedC=scaled(pic);
-          DOORS.forEach((c,i)=>{ DS[i].closed=ARDOOR.shape(c.o,objWalls); DS[i].cells=ARDOOR.blocked(c.o, DS[i].closed, a, d); }); } finally { back(); }
+          DOORS.forEach((c,i)=>{ DS[i].closed=ARDOOR.shape(c.o,objWalls); DS[i].cells=ARDOOR.blocked(c.o, DS[i].closed, a, d); if(c.nwn) DS[i].use=NWNDOOR.use(c.o); }); } finally { back(); }
         await yieldUI();
       } else {
         const day=await renderMapFull(p=>prog('ar_s_render',p), {skip:AN.skip}); if(!day) throw new Error('render');
@@ -817,7 +818,7 @@ const AREA = (()=>{
         }
         // the closed door blocks only the cells under its moving part: footprint cells whose column changes between
         // open and closed (from the door's top down to the cell); the rest of the footprint (frame, posts) blocks always
-        DS.forEach((D,i)=>{ const c=D.cells; if(!c.length) return;
+        DS.forEach((D,i)=>{ const c=D.cells; if(!c.length || DOORS[i].nwn) return;
           const r=rects[i], X0=Math.max(0,Math.floor(r[0])), X1=Math.min(d.Wp,Math.ceil(r[2])), Y0=Math.max(0,Math.floor(r[1]));
           let yMax=0; for(let k=1;k<c.length;k+=2) yMax=Math.max(yMax,(c[k]+1)*12); const Y1=Math.min(d.Hp,Math.max(Y0+1,yMax));
           if(X1<=X0 || Y1<=Y0) return;
@@ -837,7 +838,7 @@ const AREA = (()=>{
             const rect=k=>{ const rs=ids.map(i=>DS[i][k].rect), x0=Math.min(...rs.map(r=>r.x)), y0=Math.min(...rs.map(r=>r.y)); return {x:x0, y:y0, w:Math.max(...rs.map(r=>r.x+r.w))-x0, h:Math.max(...rs.map(r=>r.y+r.h))-y0}; };
             D2.push({...DOORS[f], startOpen:ids.every(i=>DOORS[i].startOpen), members:ids.length});
             DS2.push({ open:{walls:cat('open'), outline:hullOf('open'), rect:rect('open'), base:Math.max(...ids.map(i=>DS[i].open.base))},
-                       closed:{walls:cat('closed'), outline:hullOf('closed'), rect:rect('closed'), base:Math.max(...ids.map(i=>DS[i].closed.base))}, cells:ids.flatMap(i=>DS[i].cells), frame:ids.flatMap(i=>DS[i].frame||[]) });
+                       closed:{walls:cat('closed'), outline:hullOf('closed'), rect:rect('closed'), base:Math.max(...ids.map(i=>DS[i].closed.base))}, cells:ids.flatMap(i=>DS[i].cells), frame:ids.flatMap(i=>DS[i].frame||[]), use:DS[f].use });
             C2.push(ids.flatMap(i=>doorCells[i])); }
           DOORS.length=0; DOORS.push(...D2); DS.length=0; DS.push(...DS2); doorCells.length=0; doorCells.push(...C2);
         }
@@ -853,7 +854,7 @@ const AREA = (()=>{
       const WS=w=>({...w, pts:w.pts.map(S), base:w.base?w.base.map(S):null});
       const wedDoors=DOORS.map((c,i)=>({ name:'DOOR'+String(i+1).padStart(2,'0'), isClosed:!c.startOpen, cells:doorCells[i],
         polyOpen:DS[i].open.walls.map(w=>WS({...w, flags:0x89})), polyClosed:DS[i].closed.walls.map(w=>WS({...w, flags:0x89})) }));
-      const startClosed= DOORS.some(c=>!c.startOpen);
+      const startClosed= DOORS.some(c=>!c.startOpen), bareW= DOORS.some(c=>c.nwn) && NWNDOOR.walls(), WALLS= bareW? a.walls.filter(w=>!w.nwn).concat(bareW) : a.walls;     // NWN: a leaf that opens leaves no wall behind
       for(const [suf,cvx,cvC] of variants){
         const c=cvx.getContext('2d',{willReadFrequently:true}), tis=IEW.tisStart(d.tw*d.th+altList.length);
         const tileOf=(ctx,tx,ty)=>{ const im=ctx.getImageData(tx*64,ty*64,64,64).data; return new Uint8ClampedArray(im.buffer); };
@@ -862,7 +863,7 @@ const AREA = (()=>{
           prog(suf?'ar_s_tisN':'ar_s_tis',(ty+1)/d.th); await yieldUI(); }
         if(altList.length){ const cc=cvC.getContext('2d',{willReadFrequently:true}); for(const i of altList) IEW.tisTile(tis, tileOf(cc, i%d.tw, (i/d.tw)|0)); }
         files.push({name:dir+RES+suf+'.TIS', data:tis.u});
-        files.push({name:dir+RES+suf+'.WED', data:IEW.wed({tilesW:d.tw,tilesH:d.th,tis:RES+suf, walls:a.walls.filter(w=>!(w.auto && doorIds.has(w.objId))).map(WS), alt, doors:wedDoors})});
+        files.push({name:dir+RES+suf+'.WED', data:IEW.wed({tilesW:d.tw,tilesH:d.th,tis:RES+suf, walls:WALLS.filter(w=>!(w.auto && doorIds.has(w.objId))).map(WS), alt, doors:wedDoors})});
         const mw=Math.round(d.Wp/6.4), mh=Math.round(d.Hp/6.4), mc=document.createElement('canvas'); mc.width=mw; mc.height=mh; const mx=mc.getContext('2d',{willReadFrequently:true});
         mx.imageSmoothingEnabled=true; mx.imageSmoothingQuality='high'; mx.drawImage(startClosed&&cvC? cvC : cvx,0,0,mw,mh);      // minimap: doors as they start
         files.push({name:dir+RES+suf+'.MOS', data:IEW.mos(mx.getImageData(0,0,mw,mh).data,mw,mh)});
@@ -871,7 +872,9 @@ const AREA = (()=>{
       }
       // search map: a door's own cells must be walkable (the engine blocks them while it is closed)
       const srOut=a.sr.slice(), BLOCK=new Set([0,8,10,12,13]);
-      DS.forEach(D=>{ for(let k=0;k<D.cells.length;k+=2){ const x=D.cells[k], y=D.cells[k+1], i=y*a.gw+x; if(!BLOCK.has(srOut[i])) continue;
+      if(DOORS.some(c=>c.nwn)) NWNDOOR.floor(srOut, nwnObjs, a, d);
+      DS.forEach((D,di)=>{ if(DOORS[di].nwn){ D.cells=D.cells.filter((_,k,c)=>{ const j=k&~1; return !BLOCK.has(srOut[c[j+1]*a.gw+c[j]]); }); return; }     // NWN: the frame is already in the search map
+        for(let k=0;k<D.cells.length;k+=2){ const x=D.cells[k], y=D.cells[k+1], i=y*a.gw+x; if(!BLOCK.has(srOut[i])) continue;
         const cnt={}; for(let r=1;r<=4;r++) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){ const X=x+dx, Y=y+dy; if(X<0||Y<0||X>=a.gw||Y>=a.gh) continue; const v=a.sr[Y*a.gw+X]; if(!BLOCK.has(v)) cnt[v]=(cnt[v]||0)+1; }
         const best=Object.entries(cnt).sort((p,q)=>q[1]-p[1])[0]; srOut[i]= best? +best[0] : (BLOCK.has(a.srDefault)? 5 : a.srDefault); }
         for(let k=0;k<(D.frame||[]).length;k+=2) srOut[D.frame[k+1]*a.gw+D.frame[k]]=0; });                  // frame / posts: blocked open or closed
@@ -895,7 +898,7 @@ const AREA = (()=>{
       const doorsRec=DOORS.map((c,i)=>{ const D=DS[i], cells=D.cells, O={...(opts[c.o.id]||{})}; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(let k=0;k<cells.length;k+=2){ x0=Math.min(x0,cells[k]); x1=Math.max(x1,cells[k]); y0=Math.min(y0,cells[k+1]); y1=Math.max(y1,cells[k+1]); }
         const Rc=D.closed.rect, mx=cells.length? (x0+x1+1)*8 : cl(Rc.x+Rc.w/2), top=cells.length? y0*12 : cl(D.closed.base)-12, bot=cells.length? (y1+1)*12 : cl(D.closed.base), fl=O.flags||0; delete O.flags;
         return { cursor:30, ...O, name:(O.name||('Door'+String(i+1).padStart(2,'0'))).slice(0,32), id:wedDoors[i].name, flags:((fl&~1)|(c.startOpen?1:0))>>>0, open:D.open.outline.map(cl), closed:D.closed.outline.map(cl), impOpen:[], impClosed:cells,
-          launchX:mx, launchY:Math.round((top+bot)/2), p1x:mx, p1y:Math.min(d.Hp-1,bot+18), p2x:mx, p2y:Math.max(0,top-18) }; });
+          launchX:mx, launchY:Math.round((top+bot)/2), ...(D.use? {p1x:cl(D.use[0]), p1y:cl(D.use[1]), p2x:cl(D.use[2]), p2y:cl(D.use[3])} : {p1x:mx, p1y:Math.min(d.Hp-1,bot+18), p2x:mx, p2y:Math.max(0,top-18)}) }; });
       const ieOut={ header:{...R.header}, songs:R.songs, rest:R.rest, variables:R.variables, tiled:[], explored:'',
         actors:R.actors.map(o=>toBG('actors',o)), triggers:R.triggers.map(o=>toBG('triggers',o)), infos:R.infos.map(o=>toBG('infos',o)), containers:R.containers.map(o=>toBG('containers',o)),
         doors:doorsRec, anims:[...R.anims.map(animBG), ...AN.anims], ambients:R.ambients.map(o=>toBG('ambients',o)), spawns:R.spawns.map(o=>toBG('spawns',o)),

@@ -30,8 +30,8 @@ const NWNBUILD=(()=>{
     const n=q.name||''; if(state.lang!=='en' && WORDS[n.toLowerCase()]) return WORDS[n.toLowerCase()]; const s=n.replace(/[_ ]?\d+x\d+$/i,'').replace(/_/g,' ').trim()||n; return s.charAt(0).toUpperCase()+s.slice(1); }
 
   /* ---------------------------------------------------------------- the layer's data */
-  const save=o=>({v:1, set:o.set, view:o.view, W:o.W, H:o.H, x0:o.x0, y0:o.y0, w:o.w, h:o.h, t: o.m? TL.list(o.m) : o.t});
-  const open=d=>({set:String(d.set||'').toLowerCase(), view:d.view? 45 : 0, W:+d.W||1, H:+d.H||1, x0:+d.x0||0, y0:+d.y0||0, w:+d.w||1, h:+d.h||1, t:Array.isArray(d.t)? d.t : [], m:null});
+  const save=o=>({v:1, ...(o.open&&o.open.length? {open:o.open} : {}), ...(o.swing&&o.swing.length? {swing:o.swing} : {}), set:o.set, view:o.view, W:o.W, H:o.H, x0:o.x0, y0:o.y0, w:o.w, h:o.h, t: o.m? TL.list(o.m) : o.t});
+  const open=d=>({set:String(d.set||'').toLowerCase(), view:d.view? 45 : 0, W:+d.W||1, H:+d.H||1, x0:+d.x0||0, y0:+d.y0||0, w:+d.w||1, h:+d.h||1, t:Array.isArray(d.t)? d.t : [], open:Array.isArray(d.open)? d.open.map(String) : [], swing:Array.isArray(d.swing)? d.swing.map(String) : [], m:null});
   const toMap=(X_,o,t)=>TL.fromTiles(X_, o.W, o.H, t.map(q=>q[0]>=0? {id:q[0], rot:q[1], h:q[2], g:q[3]||0} : null));
   async function need(o){ if(o.m && o.X) return o; const q=await loadSet(o.set); o.X=q.X; if(!o.m) o.m=toMap(q.X,o,o.t); return o; }
   const layer=()=>state.map && (state.map.terrainLayers||[]).find(L=>L.own)||null;
@@ -69,19 +69,24 @@ const NWNBUILD=(()=>{
     return [a-60, b-20, d+60+hi*0.72*PPM, e+20+hi*0.72*SE*PPM];
   }
   const meets=(a,b)=>a[0]<b[2] && a[2]>b[0] && a[1]<b[3] && a[3]>b[1];
-  function doorsOf(o, only){
-    const out=[]; let n=0; o.m.cells.forEach((c,i)=>{ if(!c) return; const t=o.X.tiles[c.id]; if(!t || !t.doors.length) return; const k=c.rot*Math.PI/2, cs=Math.cos(k), sn=Math.sin(k);
-      for(const D of t.doors){ n++; if(only && !only.has(i)) continue; const tag='Puerta'+String(n).padStart(2,'0');
+  // a door stands on the edge of two places: it is drawn when either is
+  const near=(o,only,x,y)=>{ for(const [u,v] of [[-.6,0],[.6,0],[0,-.6],[0,.6]]){ const c=Math.floor((x+u)/10), r=Math.floor((y+v)/10); if(c>=0 && r>=0 && c<o.W && r<o.H && only.has(r*o.W+c)) return true; } return false; };
+  // openSet: the doors to draw open (their keys); without it, those that start open
+  function doorsOf(o, only, openSet){
+    const out=[], OP=openSet||new Set(o.open||[]), had=new Set(); let n=0; o.m.cells.forEach((c,i)=>{ if(!c) return; const t=o.X.tiles[c.id]; if(!t || !t.doors.length) return; const k=c.rot*Math.PI/2, cs=Math.cos(k), sn=Math.sin(k);
+      let nd=0; for(const D of t.doors){ n++; const key=i+'.'+(nd++), dx=(i%o.W)*10+5+cs*D.x-sn*D.y, dy=Math.floor(i/o.W)*10+5+sn*D.x+cs*D.y, spot=Math.round(dx*2)+','+Math.round(dy*2)+','+c.lv;
+        if(had.has(spot)) continue; had.add(spot);                                       // the two rooms on each side of a doorway name the same door
+        if(only && !only.has(i) && !near(o,only,dx,dy)) continue; const tag='Puerta'+String(n).padStart(2,'0');
         // outdoors a door is a way into a house: it gets its exit and its entrance
-        out.push({Appearance:D.type, GenericType:0, X:(i%o.W)*10+5+cs*D.x-sn*D.y, Y:Math.floor(i/o.W)*10+5+sn*D.x+cs*D.y, Z:D.z+c.lv*o.X.transition, Bearing:D.ang*Math.PI/180+k, Tag:o.X.interior? '' : tag, LinkedTo:o.X.interior? '' : tag}); } });
+        out.push({key, cell:i, type:D.type, open: OP.has(key)? ((o.swing||[]).includes(key)? 'opened2' : 'opened1') : '', Appearance:D.type, GenericType:0, X:(i%o.W)*10+5+cs*D.x-sn*D.y, Y:Math.floor(i/o.W)*10+5+sn*D.x+cs*D.y, Z:D.z+c.lv*o.X.transition, Bearing:D.ang*Math.PI/180+k, Tag:o.X.interior? '' : tag, LinkedTo:o.X.interior? '' : tag}); } });
     return out;
   }
-  async function scene(L, only){ const o=await need(L.own), opt=L.opt||{}, act=only||active(o);
-    return NWNSCENE.build(R(), null, {own:{tileset:o.set, set:o.X.set, W:o.W, H:o.H, tiles:o.m.cells, doors:opt.obj===false? [] : doorsOf(o,act)}, only:act, cache:MODELS, doors:opt.obj!==false, placeables:false, hideFade: opt.lowWalls===false? false : null, yaw:o.view}); }
+  async function scene(L, only, openSet, bare){ const o=await need(L.own), opt=L.opt||{}, act=only||active(o);
+    return NWNSCENE.build(R(), null, {own:{tileset:o.set, set:o.X.set, W:o.W, H:o.H, tiles:o.m.cells, doors:opt.obj===false || bare? [] : doorsOf(o,act,openSet)}, only:act, cache:MODELS, doors:opt.obj!==false, placeables:false, hideFade: opt.lowWalls===false? false : null, yaw:o.view}); }
   const frame=(o,r,p)=>({x0:(o.x0+r[0])/PPM, top:top(o)-(o.y0+r[1])/PPM, W:Math.max(1,Math.round((r[2]-r[0])*p/PPM)), H:Math.max(1,Math.round((r[3]-r[1])*p/PPM))});
   const styleTex=id=>{ const st=id && typeof NWNSTYLE!=='undefined'? NWNSTYLE.get(id) : null; return st? n=>NWNSTYLE.tex(R(),n,st) : NWNI.tex; };
   // extra: what NWNRENDER takes (grid…); part: {rect, only} just a piece of it
-  function render(L, extra, part){ return NWN1.job(async()=>{ const o=await need(L.own), sc=await scene(L, part && part.only), opt=L.opt||{}; if(extra && extra.join) await extra.join(sc);
+  function render(L, extra, part){ return NWN1.job(async()=>{ const o=await need(L.own), sc=await scene(L, part && part.only, part && part.open, extra && extra.bare), opt=L.opt||{}; if(extra && extra.join) await extra.join(sc);
     const r=await NWNRENDER.render(sc, R(), {ppm:PPM, shadows:opt.shadows!==false, frame:frame(o, part? part.rect : [0,0,o.w,o.h], PPM), back:o.view && sc.interior? 'black' : '', tex:styleTex(opt.style), ...(extra||{})});
     r.scene=sc; r.own=true; return r; }); }
   function sample(L, style){ return NWN1.job(async()=>{ const o=await need(L.own), sc=await scene(L), p=Math.min(8, 420/(o.w/PPM)); return NWNRENDER.render(sc, R(), {ppm:p, frame:frame(o,[0,0,o.w,o.h],p), bg:'#000000', shadowMax:2048, chunk:1024, tex:styleTex(style)}); }); }
@@ -102,6 +107,9 @@ const NWNBUILD=(()=>{
     } }catch(e){ console.error(e); toast('⚠ '+(e&&e.message||e),true); }
     finally{ pumping=false; busy(-1); }
   }
+  // the places whose picture falls in a rectangle of the layer's picture; those places drawn again (a door that opens)
+  async function cellsAt(L, r){ const o=await need(L.own), only=new Set(); for(const i of active(o)){ const c=o.m.cells[i]; if(c && meets(await touches(o,i,c), r)) only.add(i); } return only; }
+  function redraw(L, cells){ mark(L, cells); }
   function busy(d){ S.busy+=d; const e=$('nwbBusy'); if(e) e.style.visibility= S.busy>0? 'visible' : 'hidden'; }
 
   /* ---------------------------------------------------------------- undo: the tiles before the stroke */
@@ -318,6 +326,6 @@ const NWNBUILD=(()=>{
     let n=0; for(const g of X_.groups){ if(g.R*g.C<2 || g.R>3 || g.C>3) continue; for(const [c,r] of X_.interior? [[2,1],[4,3]] : [[3,0],[0,4],[4,4]]) if(m.cells[r*W+c] && !m.cells[r*W+c].g && TL.drop(X_,m,g,c,r,0)){ n++; break; } if(n>=(X_.interior?1:3)) break; }
     return {W,H,tiles:m.cells};
   }
-  return { world, topOf:top, loadSet, nameOf, save, open, need, layer, render, scene, sample, px, at, pick, active, start, stop, toggle, create, fromArea, dialog, undoApply, drawOverlay, setTool, act, S, get on(){ return !!S.L; }, get pumping(){ return pumping||dirty.size>0; } };
+  return { world, topOf:top, loadSet, nameOf, save, open, need, layer, doorsOf, cellsAt, redraw, render, scene, sample, px, at, pick, active, start, stop, toggle, create, fromArea, dialog, undoApply, drawOverlay, setTool, act, S, get on(){ return !!S.L; }, get pumping(){ return pumping||dirty.size>0; } };
 })();
 if(typeof window!=='undefined') window.NWNBUILD=NWNBUILD;

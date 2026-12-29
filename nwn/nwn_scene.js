@@ -19,11 +19,12 @@ const NWNSCENE=(()=>{
   const NOWALK=new Set([0,2,7,8,15,16,17]);                       // surfacemat.2da: not walked on
   const col=v=>{ v=Number(v)||0; return [(v&255)/255, ((v>>8)&255)/255, ((v>>16)&255)/255]; };   // 0x00BBGGRR
 
-  async function model(R, cache, name, tile){
-    name=String(name||'').toLowerCase(); if(!name || name==='****') return null;
-    if(cache.has(name)) return cache.get(name);
-    let m=null; try{ const d=await R.get(name,'mdl'); if(d){ m=MDL.clean(MDL.parse(d), R, tile); m.W=MDL.worldMatrices(m); } }catch(e){ m=null; }
-    cache.set(name,m); return m;
+  // pose: an animation of the model whose first key it takes (a door's «opened1»); without it, m.posed is false
+  async function model(R, cache, name, tile, pose){
+    name=String(name||'').toLowerCase(); if(!name || name==='****') return null; const key= pose? name+'|'+pose : name;
+    if(cache.has(key)) return cache.get(key);
+    let m=null; try{ const d=await R.get(name,'mdl'); if(d){ m=MDL.clean(MDL.parse(d), R, tile); const P= pose? MDL.pose(d,pose) : null; m.posed=!!P; if(P) for(const N of m.nodes){ const q=P.get(N.name); if(q){ if(q.pos) N.pos=q.pos; if(q.rot) N.rot=q.rot; } } m.W=MDL.worldMatrices(m); } }catch(e){ m=null; }
+    cache.set(key,m); return m;
   }
   // smooth normals from the triangles, when the model has none
   function normalsOf(me){
@@ -142,11 +143,11 @@ const NWNSCENE=(()=>{
     const GD=opts.doors? await R.twoda('genericdoors') : null, DT=opts.doors? await R.twoda('doortypes') : null;
     for(const d of (opts.doors? git['Door List']||[] : [])){
       const mn= d.Appearance? (DT && DT.rows[d.Appearance] && DT.rows[d.Appearance].model) : (GD && GD.rows[d.GenericType] && GD.rows[d.GenericType].modelname);
-      const m=await model(R, cache, mn); if(!m){ if(mn) missing.add(mn); continue; }
+      const m=await model(R, cache, mn, false, d.open||''); if(!m){ if(mn) missing.add(mn); continue; }
       const id='door:'+objects.length;
       objects.push({id, kind:'door', tag:d.Tag||'', name:R.name(d.LocName)||d.Tag||mn, model:String(mn).toLowerCase(), x:d.X, y:d.Y, z:d.Z, bearing:d.Bearing||0, linked:d.LinkedTo||''});
       add(m, d.X, d.Y, d.Z, d.Bearing||0, id);
-      if(opts.walk!==false) addWalk(await walkFile(mn,'dwk'), d.X, d.Y, d.Z, d.Bearing||0, n=>/wg_closed/i.test(n));
+      if(opts.walk!==false) addWalk(await walkFile(mn,'dwk'), d.X, d.Y, d.Z, d.Bearing||0, d.open && m.posed? (n=>/wg_open/i.test(n) && n.endsWith(String(d.open).slice(-1))) : (n=>/wg_closed/i.test(n)));
     }
     const night=!!opts.night;
     const light={ amb: col(night? are.MoonAmbientColor : are.SunAmbientColor), dif: col(night? are.MoonDiffuseColor : are.SunDiffuseColor),

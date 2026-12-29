@@ -227,6 +227,18 @@ const NWN1=(()=>{
     out.walkPct=Math.round(out.walk/Math.max(1,a.gw*a.gh)*100);
     return out;
   }
+  // the map without its doors (nwn_doors.js): its walls, in map px and as «apply» leaves them, and its search map (the floor a leaf hides)
+  async function wallsBare(m, L){
+    const top=NWNBUILD.world, toW=(X_,Y_)=>top(L,X_,Y_);
+    const r=await renderLayer(L, {grid:{cell:4}, picture:false, bare:true, join: typeof NWNROOMS!=='undefined'? sc=>NWNROOMS.join(m, sc, toW) : null}); if(!r.grid) return null;
+    const tab=await srTable(), OX=L.ox||0, OY=L.oy||0, Wm=mapPxW(m), Hm=mapPxH(m)-1, cy=v=>Math.max(0,Math.min(Hm,v));
+    const G=r.grid, a=AREA.A(), d=AREA.dims(), sr=new Uint8Array(a.gw*a.gh), cnt=new Uint16Array(16);
+    for(let sy=0;sy<a.gh;sy++) for(let sx=0;sx<a.gw;sx++){ const gx0=Math.floor((sx*d.cw+OX)/G.cell), gx1=Math.max(gx0+1,Math.floor(((sx+1)*d.cw+OX)/G.cell)), gy0=Math.floor((sy*d.ch+OY)/G.cell), gy1=Math.max(gy0+1,Math.floor(((sy+1)*d.ch+OY)/G.cell));
+      cnt.fill(0); for(let gy=gy0;gy<gy1&&gy<G.gh;gy++) for(let gx=gx0;gx<gx1&&gx<G.gw;gx++){ const mt=G.mat[gy*G.gw+gx]; if(mt) cnt[tab[mt-1]]++; } let best=0; for(let v=1;v<16;v++) if(cnt[v]>cnt[best]) best=v; sr[sy*a.gw+sx]=best; }
+    const walls=wallsOf(r.grid, r.scene, r.ppm, r.top, tab, r.fx0).WP.map(w=>({...w, pts:w.pts.map((v,i)=>i%2? v-OY : v-OX), base:[w.base[0]-OX,cy(w.base[1]-OY),w.base[2]-OX,cy(w.base[3]-OY)], flags:13, auto:true, nwn:true}))
+      .filter(w=>{ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(let i=0;i<w.pts.length;i+=2){ x0=Math.min(x0,w.pts[i]); x1=Math.max(x1,w.pts[i]); y0=Math.min(y0,w.pts[i+1]); y1=Math.max(y1,w.pts[i+1]); } return x1>0 && y1>0 && x0<Wm && y0<=Hm; });
+    return {walls, sr};
+  }
   const summary=o=>T(`✅ ${o.walkPct} % transitable · ${o.walls} muros · ${o.exits} salidas · ${o.entr} entradas · ${o.notes} notas`,`✅ ${o.walkPct} % walkable · ${o.walls} walls · ${o.exits} exits · ${o.entr} entrances · ${o.notes} notes`);
   let busy=false;
   async function auto(){
@@ -439,7 +451,7 @@ const NWN1=(()=>{
     (async()=>{ for(const m of mods){ const n=await modName(m); const op=[...selM.options].find(x=>x.value===m.file); if(op && n!==m.file) op.textContent=`${isUser(m)? '★ ' : ''}${n} — ${m.file}${m.kind==='userdir'? ' '+T('(carpeta)','(folder)') : ''}`; } })();
   }
 
-  return { areaTiles, renderLayer, redraw, moduleTargets, wallsOf, srTable, BLOCK, job, load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
+  return { areaTiles, renderLayer, wallsBare, redraw, moduleTargets, wallsOf, srTable, BLOCK, job, load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
     get userReady(){ return !!userFiles; }, get userInfo(){ return userInfo; }, isUser,
     get ready(){ return ready; }, get R(){ return R; }, has:m=>!!(m && m.source && m.source.kind==='nwn'),
     get counts(){ return {modules:modules().length, mine:modules().filter(isUser).length}; } };
