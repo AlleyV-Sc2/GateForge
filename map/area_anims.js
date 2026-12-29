@@ -80,6 +80,8 @@ const ARANIM=(()=>{
         if(o.fx) src=OLIT.bake(src,o.fx);                       // its brightness, colour…
         scaledDraw(c, src, r.x*s-X0, r.y*s-Y0, r.w*s, r.h*s);
         const d=c.getImageData(0,0,W,H).data;
+        const lz= !g.amp && typeof LUZ!=='undefined' && !ARLIGHT.isLightName(it.p.name) && !ARLIGHT.isLightName(o.path.split(/[\\/]/).pop())? LUZ.shade(o.x+r.x,o.y+r.y,r.w,r.h) : null;      // a banner waves in the light of its place; a flame has its own
+        if(lz) for(let j=0;j<d.length;j+=4){ d[j]*=lz[0]; d[j+1]*=lz[1]; d[j+2]*=lz[2]; }
         if(g.amp) for(let j=0;j<d.length;j+=4){ const al=d[j+3]/255; d[j]=Math.round(d[j]*al); d[j+1]=Math.round(d[j+1]*al); d[j+2]=Math.round(d[j+2]*al); d[j+3]=(d[j]|d[j+1]|d[j+2])? 255 : 0; }
         else for(let j=3;j<d.length;j+=4) if(d[j]<4) d[j]=0;
         let bx0=W,by0=H,bx1=-1,by1=-1;

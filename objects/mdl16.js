@@ -342,6 +342,7 @@ function paintObjects(c, list, unit, X, Y, getImg, onMissing, skip){
   const cmp=(a,b)=>(a.k-b.k) || (a.li-b.li) || (a.pi-b.pi) || (a.si-b.si);
   G.sort(cmp); U.sort(cmp);
   const one=it=>{
+    if(c.luz){ c.luz(it); return; }                       // the relief of the map (map/lighting.js) wants the order, not the pictures
     const o=it.o, x=X(o.x), y=Y(o.y);
     try{ OLIT.set(o, it.p && (it.p.shadow || (it.p.mode==='amplify' && !o.fx)), it.p && [it.p.x/it.img.mw, it.p.y/it.img.mh, it.p.cv.width/it.img.mw, it.p.cv.height/it.img.mh]);   // its own light, the shade of the others
       if(it.p){ drawMdlPart(c,o,x,y,unit,it.img,it.p,it.st||null); return; }

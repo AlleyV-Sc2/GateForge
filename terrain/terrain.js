@@ -112,6 +112,7 @@ function compositeTerrainLow(rect){
   const k=1/s, full=!rect, cvs=TV.renderRegion(x0*k, y0*k, (x1-x0), (y1-y0), k, full ? {allowPending:true, cacheKey:`low${w}x${h}`, lhKey:['low',w,h]} : {allowPending:true});
   if(cvs) tc.drawImage(cvs, x0, y0);
   if(hasOver()){ const o=TV.renderRegion(x0*k, y0*k, (x1-x0), (y1-y0), k, full ? {over:true, allowPending:true, cacheKey:`low${w}x${h}`} : {over:true, allowPending:true}), oc=overCanvas.getContext('2d'); oc.clearRect(x0,y0,x1-x0,y1-y0); if(o) oc.drawImage(o, x0, y0); }
+  if(typeof LUZ!=='undefined') LUZ.groundDrawn();
 }
 function compositeTerrain(){ compositeTerrainLow(); if(typeof TV!=='undefined') TV.invalidateAll(); refreshTerrThumbs(); }
 function markTerrDirty(x0,y0,x1,y1){ const r=terrDirtyRect; terrDirtyRect= r? [Math.min(r[0],x0),Math.min(r[1],y0),Math.max(r[2],x1),Math.max(r[3],y1)] : [x0,y0,x1,y1]; TV.invalidateRect(x0,y0,x1,y1); markDirty(); }
@@ -143,6 +144,7 @@ function terrUndoApply(e){
     const inv={kind:'lprops', layerId:e.layerId, props:snapProps(L)}; Object.assign(L, JSON.parse(JSON.stringify(e.props))); if('over' in inv.props && !('over' in e.props)) delete L.over; sortOver(m); delete L._texCv; delete L._geo;
     compositeTerrain(); renderTerrList(); markDirty(); renderMinimap(); return inv; }
   if(e.kind==='area') return AREA.undoApply(e);
+  if(e.kind==='luz') return LUZ.undoApply(e);                          // 💡 the light of the map
   if(e.kind==='nwnown') return (typeof NWNBUILD!=='undefined') ? NWNBUILD.undoApply(e) : null;   // 🧱 the tiles of a map made with a tileset
   if(e.kind==='view') return (typeof NWNI!=='undefined') ? NWNI.undoApply(e) : null;           // 🎥 the view of the NWN rooms
   if(e.kind==='iearea') return (typeof IEAREA!=='undefined') ? IEAREA.undoApply(e) : null;
@@ -368,6 +370,7 @@ function draw(){
   // the layers painted over the objects
   g.imageSmoothingEnabled=true;
   if(hasOver(m) && !TV.draw(g,W,H,true) && overCanvas.width>0) g.drawImage(overCanvas, mX, mY, mW, mH);
+  if(typeof LUZ!=='undefined') LUZ.paint(g,mX,mY,mW,mH);              // 💡 the light of the map
   if(graded){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.filter=DEV.filterCss(); ctx.drawImage(_world,0,0); ctx.filter='none'; ctx.restore(); }
 
   // ---- overlays (never colour-graded)
@@ -401,6 +404,7 @@ function draw(){
   if(state.mode==='paint') PAINT.drawCursor(ctx);
   if(typeof NWNBUILD!=='undefined') NWNBUILD.drawOverlay(ctx,W,H);
   if(typeof CROP!=='undefined') CROP.drawOverlay(ctx,W,H);
+  if(typeof LUZ!=='undefined') LUZ.drawOverlay(ctx);
   // multi-selection rectangle (Shift+drag in object mode)
   if(marquee){
     const rx=w2sX(Math.min(marquee.x0,marquee.x1)), ry=w2sY(Math.min(marquee.y0,marquee.y1));

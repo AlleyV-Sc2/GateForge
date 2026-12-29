@@ -30,6 +30,7 @@ async function renderMapFull(onProgress, opts){
   OSHADE.finish(); OLIT.exporting(true);
   try{ paintObjects(x, m.objects.filter(effVisible), 1, v=>v, v=>v, k=>state.imgCache.get(k), null, opts&&opts.skip||null); } finally{ OLIT.exporting(false); }
   if(hasOver(m)) await TV.exportInto(x, null, true);                  // the layers painted over the objects
+  if(typeof LUZ!=='undefined') await LUZ.bake(x,W,H);                 // 💡 the light of the map
   await DEV.bake(c, p=>onProgress&&onProgress(0.7+p*0.3));
   return c;
 }

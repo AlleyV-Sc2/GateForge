@@ -103,7 +103,7 @@ const NWNI=(()=>{
       if(!m){ S.metaP.delete(key); return null; }
       const D=new Set(); for(const N of m.nodes){ const tx=N.mesh && N.mesh.tex; if(tx && !D.has(tx.toLowerCase()) && await isDark(tx)) D.add(tx.toLowerCase()); }
       const E=S.bySet.get(p.set), ext=!!(E && E.ext), b=NWNPIECE.build(m,ext? {turn:p.turn&3, yaw: p.turn&4? 45 : 0, wall:'e', floor: p.floor==='q'? 'q' : 'p', lids:true, ppm:PPM} : {turn:p.turn&3, yaw: p.turn&4? 45 : 0, wall:p.wall, floor:p.floor, cave:!!(E? E.cave : CAVES.has(p.set)), ppm:PPM, dark:t=>D.has(String(t).toLowerCase())});
-      const me={key, p, b, W:b.frame.W, H:b.frame.H, foot:b.foot, empty:b.empty, ext};
+      const me={key, p, b, W:b.frame.W, H:b.frame.H, foot:b.foot, empty:b.empty, ext, lights:NWNMDL.lightsOf(m), ang:(p.turn&3)*Math.PI/2+(p.turn&4? Math.PI/4 : 0)};
       S.meta.set(key,me); S.metaP.delete(key); return me; })());
     return S.metaP.get(key);
   }
@@ -385,6 +385,6 @@ const NWNI=(()=>{
   if(typeof NWN1!=='undefined'){ const l0=NWN1.load;
     NWN1.load=async function(...a){ const r=await l0.apply(this,a); if(NWN1.ready){ try{ await catalog(); }catch(e){ console.error(e); } } return r; }; }
 
-  return { undoApply, changeView, viewHere, viewOf, gridNear, HALF, tex, isDark, solidAt, catalog, ensure, isKey, isObj, parse, keyOf, baseKey, meta, picture, drop, turn, wall, floor, setStyle, styles, sources, setTex, label, CAVES, preview, reveal, dragSnap, objsMoved, footOf, snapFoot,
+  return { undoApply, changeView, viewHere, viewOf, gridNear, HALF, tex, isDark, solidAt, catalog, ensure, isKey, isObj, parse, keyOf, baseKey, meta, metaNow:M, picture, drop, turn, wall, floor, setStyle, styles, sources, setTex, label, CAVES, preview, reveal, dragSnap, objsMoved, footOf, snapFoot,
     PITCH, S, get ready(){ return S.ready; }, get sets(){ return S.sets; } };
 })();

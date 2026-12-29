@@ -307,6 +307,6 @@ const NWNBUILD=(()=>{
     let n=0; for(const g of X_.groups){ if(g.R*g.C<2 || g.R>3 || g.C>3) continue; for(const [c,r] of X_.interior? [[2,1],[4,3]] : [[3,0],[0,4],[4,4]]) if(m.cells[r*W+c] && !m.cells[r*W+c].g && TL.drop(X_,m,g,c,r,0)){ n++; break; } if(n>=(X_.interior?1:3)) break; }
     return {W,H,tiles:m.cells};
   }
-  return { world, loadSet, nameOf, save, open, need, layer, render, scene, sample, px, at, pick, active, start, stop, create, fromArea, dialog, undoApply, drawOverlay, setTool, act, S, get on(){ return !!S.L; }, get pumping(){ return pumping||dirty.size>0; } };
+  return { world, topOf:top, loadSet, nameOf, save, open, need, layer, render, scene, sample, px, at, pick, active, start, stop, create, fromArea, dialog, undoApply, drawOverlay, setTool, act, S, get on(){ return !!S.L; }, get pumping(){ return pumping||dirty.size>0; } };
 })();
 if(typeof window!=='undefined') window.NWNBUILD=NWNBUILD;

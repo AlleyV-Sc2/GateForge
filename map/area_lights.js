@@ -40,7 +40,9 @@ const ARLIGHT=(()=>{
   }
 
   // → [{x, y, r (map px), c:[r,g,b], name, o}]
-  function detect(m, s){
+  // raw: without asking the light of the map (map/lighting.js), which asks this for the lamps of the other games
+  function detect(m, s, raw){
+    if(!raw && typeof LUZ!=='undefined' && (!m || m===state.map)){ const S=LUZ.sources(); if(S) return S.map(q=>({...q, r:q.r/(s||1)})); }
     m=m||state.map; s=s||1; const out=[];
     for(const o of m.objects){
       if(!effVisible(o) || o.edOnly || o.cat==='ed' || !isMdlKey(o.path) || !mdlData.get(o.path)) continue;

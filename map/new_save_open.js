@@ -14,7 +14,7 @@ $('btnNew').onclick=()=>{
 function serializeMap(){
   const m=state.map;
   return { format:'lionheart-map', version:9, tileSize:TILE, gridW:m.gridW, gridH:m.gridH,
-    pxW:m.pxW||null, pxH:m.pxH||null, source:m.source||null, bgColor:m.bgColor||'#000000', develop:m.develop||null, ...(m.shade===false? {shade:false} : {}),
+    pxW:m.pxW||null, pxH:m.pxH||null, source:m.source||null, bgColor:m.bgColor||'#000000', develop:m.develop||null, ...(m.shade===false? {shade:false} : {}), ...(m.lighting? {lighting:m.lighting} : {}),
     maskScale:maskScaleFor(m),
     terrainLayers:m.terrainLayers.map(L=> L.type==='curb' ? CURB.serialize(L) : L.kind==='lhground' ? LHG.serialize(L) : L.kind==='ietiles' ? IETILES.serialize(L) : L.kind==='toeeground' ? TOEE.serialize(L) : L.kind==='nwnground' ? NWN1.serialize(L)
       : ({ id:L.id, type:L.type||'texture', name:L.name, visible:L.visible!==false, locked:!!L.locked, opacity:(L.opacity==null?1:L.opacity), blend:L.blend||'source-over',
@@ -72,7 +72,7 @@ function loadMap(d){
   m.nextId=id; state.map=m; state.undo.length=0; state.redo.length=0; deselect();
   // ---- terrain layers ----
   m.terrainLayers=[]; m.nextTerrId=d.nextTerrId||1; m.activeTerr=d.activeTerr??null;
-  if(d.shade===false) m.shade=false;
+  if(d.shade===false) m.shade=false; if(d.lighting && d.lighting.C) m.lighting=d.lighting;
   m.bgColor=d.bgColor || '#000000'; m.develop=d.develop||null; if(d.maskScale) m.maskScale=d.maskScale;
   if(d.terrainLayers && d.terrainLayers.length){
     let pending=d.terrainLayers.length;

@@ -166,7 +166,7 @@ const NWNP=(()=>{
       const L=S.list.get(p.model), hole=!!(L && L.cat==='roc') || /fis|oubliette/.test(p.model), out=new Set();
       for(const N of m.nodes){ const t=N.mesh && N.mesh.tex; if(!t || N.mesh.aabb) continue; const im=await NWNI.tex(t);
         if((!im && (!N.mesh.render || /transp|obscur/i.test(t))) || (im && !N.mesh.render && !hole && await NWNI.isDark(t))) out.add(N.mesh); }
-      const b=build(m,p.dir,x=>out.has(x)), me={key, p, b, W:b.frame.W, H:b.frame.H, foot:b.foot, empty:b.empty, flat:b.flat, small:b.small, h:b.h};
+      const b=build(m,p.dir,x=>out.has(x)), me={key, p, b, W:b.frame.W, H:b.frame.H, foot:b.foot, empty:b.empty, flat:b.flat, small:b.small, h:b.h, lights:NWNMDL.lightsOf(m).filter(q=>q.k[0]!=='m'), ang:p.dir*Math.PI/4};
       if(S.meta.size>3000) S.meta.clear(); S.meta.set(key,me); return me; })());
     return S.metaP.get(key);
   }
@@ -254,5 +254,5 @@ const NWNP=(()=>{
   if(typeof NWN1!=='undefined'){ const l0=NWN1.load; NWN1.load=async function(...a){ const r=await l0.apply(this,a); if(NWN1.ready){ try{ await catalog(); }catch(e){ console.error(e); } } return r; }; }
   // for the sheet that shows every turn (nwn2/nwn2_hover.js)
   const turns=key=>{ const p=parse(key); return p && {name:nameOf(p), dir:p.dir, keys:[...Array(DIRS).keys()].map(d=>keyOf(p.src,p.model,d,p.style))}; };
-  return { catalog, ensure, isKey, isObj, parse, keyOf, meta, picture, drop, turn, setDir, setStyle, styles, label, preview, reveal, dragSnap, objsMoved, settle, footOf, turns, kind, CAT, S, get ready(){ return S.ready; } };
+  return { catalog, ensure, isKey, isObj, parse, keyOf, meta, metaNow:k=>M(k), nameOf:k=>{ const p=parse(k); return p? nameOf(p) : ''; }, picture, drop, turn, setDir, setStyle, styles, label, preview, reveal, dragSnap, objsMoved, settle, footOf, turns, kind, CAT, S, get ready(){ return S.ready; } };
 })();

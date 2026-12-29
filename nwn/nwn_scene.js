@@ -44,6 +44,7 @@ const NWNSCENE=(()=>{
     for(const g of sc.groups){ const P=g.P, N=g.N; for(let i=0;i<P.length;i+=3){ const wx=X(P[i],P[i+1]), wy=Y(P[i],P[i+1]), wz=P[i+2], nx=c*N[i]-s*N[i+1], ny=s*N[i]+c*N[i+1]; P[i]=wx; P[i+1]=wy; N[i]=nx; N[i+1]=ny;
       if(wx<box.x0)box.x0=wx; if(wx>box.x1)box.x1=wx; if(wy<box.y0)box.y0=wy; if(wy>box.y1)box.y1=wy; if(wz<box.z0)box.z0=wz; if(wz>box.z1)box.z1=wz;
       if(wx>=0 && wx<=x1-x0 && wy<=y1-y0+1){ const t=S*wy+C*wz; if(t>maxTop) maxTop=t; } } }
+    for(const q of sc.lights||[]){ const wx=X(q.x,q.y), wy=Y(q.x,q.y); q.x=wx; q.y=wy; }
     const P=sc.walk.P; for(let i=0;i<P.length;i+=3){ const wx=X(P[i],P[i+1]), wy=Y(P[i],P[i+1]); P[i]=wx; P[i+1]=wy; }
     // the places: exits and their outlines, doors, waypoints, objects (the GIT is read anew for each scene)
     const at=(o,kx,ky)=>{ const x=o[kx], y=o[ky]; if(typeof x==='number' && typeof y==='number'){ o[kx]=X(x,y); o[ky]=Y(x,y); } }, dir=(o,kx,ky)=>{ const x=o[kx]||0, y=o[ky]||0; o[kx]=c*x-s*y; o[ky]=s*x+c*y; };
@@ -62,7 +63,7 @@ const NWNSCENE=(()=>{
     const set= O? O.set : F.parseSet(await R.get(are.Tileset,'set') || new Uint8Array(0));
     const W=are.Width, H=are.Height, trans=set.transition||5, interior=!!(are.Flags&1);
     const hideFade= opts.hideFade==null? interior : !!opts.hideFade;
-    const cache=opts.cache||new Map(), groups=new Map(), objects=[], missing=new Set(), WP=[], WM=[];
+    const cache=opts.cache||new Map(), groups=new Map(), objects=[], missing=new Set(), WP=[], WM=[], lights=[];
     const box={x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9};
     let maxTop=-1e9;                                     // the highest point near the north edge (for the picture's top)
     const S=Math.sin(48.6*Math.PI/180), C=Math.cos(48.6*Math.PI/180);
@@ -84,6 +85,8 @@ const NWNSCENE=(()=>{
       let m=null; try{ const d=await R.get(name,type); if(d) m=MDL.parse(d); }catch(_e){ m=null; }
       cache.set(key,m); return m;
     }
+    // what gives light, in its place (map/lighting.js)
+    function addLights(m, x, y, z, ang, id){ const ca=Math.cos(ang), sa=Math.sin(ang); if(!m.L) m.L=MDL.lightsOf(m); m.L.forEach((q,n)=>lights.push({x:x+ca*q.p[0]-sa*q.p[1], y:y+sa*q.p[0]+ca*q.p[1], z:z+q.p[2], f:z, k:q.k, id:id+'.'+n})); }
     function add(m, x, y, z, ang, who){
       if(!m) return 0;
       const ca=Math.cos(ang), sa=Math.sin(ang); let n=0;
@@ -124,6 +127,7 @@ const NWNSCENE=(()=>{
       const c=i%W, r=Math.floor(i/W);
       add(m, c*10+5, r*10+5, (t.Tile_Height||0)*trans, (t.Tile_Orientation||0)*Math.PI/2, 'tile');
       addWalk(m, c*10+5, r*10+5, (t.Tile_Height||0)*trans, (t.Tile_Orientation||0)*Math.PI/2, null);
+      addLights(m, c*10+5, r*10+5, (t.Tile_Height||0)*trans, (t.Tile_Orientation||0)*Math.PI/2, 't'+i);
     }
     // placeables and doors
     const P2=opts.placeables? await R.twoda('placeables') : null;
@@ -132,7 +136,7 @@ const NWNSCENE=(()=>{
       const m=await model(R, cache, mn); if(!m){ if(mn) missing.add(mn); continue; }
       const id='plc:'+objects.length;
       objects.push({id, kind:'placeable', tag:p.Tag||'', name:R.name(p.LocName)||p.Tag||mn, model:String(mn).toLowerCase(), x:p.X, y:p.Y, z:p.Z, bearing:p.Bearing||0, template:p.TemplateResRef||'', static:!!p.Static});
-      add(m, p.X, p.Y, p.Z, p.Bearing||0, id);
+      add(m, p.X, p.Y, p.Z, p.Bearing||0, id); addLights(m, p.X, p.Y, p.Z, p.Bearing||0, 'p'+objects.length);
       if(opts.walk!==false) addWalk(await walkFile(mn,'pwk'), p.X, p.Y, p.Z, p.Bearing||0, ()=>true, true);
     }
     const GD=opts.doors? await R.twoda('genericdoors') : null, DT=opts.doors? await R.twoda('doortypes') : null;
@@ -150,7 +154,7 @@ const NWNSCENE=(()=>{
     const list=[...groups.values()].map(g=>({...g, who:[...g.who], P:new Float32Array(g.P), N:new Float32Array(g.N), T:new Float32Array(g.T),
       K: g.P.length/3>65535? new Uint32Array(g.K) : new Uint16Array(g.K)}));
     const walk={P:new Float32Array(WP), M:new Uint8Array(WM)};
-    const sc={ res, are, git, set, W, H, groups:list, walk, objects, box, maxTop, light, missing:[...missing], name:R.name(are.Name)||res, interior };
+    const sc={ res, are, git, set, W, H, groups:list, walk, lights, objects, box, maxTop, light, missing:[...missing], name:R.name(are.Name)||res, interior };
     return opts.yaw? turned(sc, opts.yaw) : sc;
   }
   return { build, col, model };

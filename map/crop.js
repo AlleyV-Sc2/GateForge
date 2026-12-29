@@ -182,7 +182,7 @@ const CROP=(()=>{
     const no=why(m); if(no){ toast('✂ '+no,true); stop(); return null; }
     const cx=f.x, cy=f.y, W=f.w, H=f.h, inR=(x0,y0,x1,y1)=>x1>0 && y1>0 && x0<W && y0<H;
     if(m.area) AREA.A();                                       // the area's grids fitted to the map before cutting
-    const nm={...m, source:m.source? {...m.source} : m.source, develop:m.develop? {...m.develop} : m.develop};
+    const nm={...m, source:m.source? {...m.source} : m.source, develop:m.develop? {...m.develop} : m.develop, ...(m.lighting? {lighting:JSON.parse(JSON.stringify(m.lighting))} : {})}; if(nm.lighting) LUZ.cropped(nm,cx,cy);
     nm.pxW=W; nm.pxH=H; nm.gridW=Math.max(1,Math.ceil(W/TILE)); nm.gridH=Math.max(1,Math.ceil(H/TILE));
     nm.terrain=Array.from({length:nm.gridH},()=>Array(nm.gridW).fill(null));
     delete nm.maskScale; const ms=maskScaleFor(nm);

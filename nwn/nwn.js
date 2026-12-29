@@ -439,7 +439,7 @@ const NWN1=(()=>{
     (async()=>{ for(const m of mods){ const n=await modName(m); const op=[...selM.options].find(x=>x.value===m.file); if(op && n!==m.file) op.textContent=`${isUser(m)? '★ ' : ''}${n} — ${m.file}${m.kind==='userdir'? ' '+T('(carpeta)','(folder)') : ''}`; } })();
   }
 
-  return { areaTiles, renderLayer, moduleTargets, wallsOf, srTable, BLOCK, job, load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
+  return { areaTiles, renderLayer, redraw, moduleTargets, wallsOf, srTable, BLOCK, job, load, loadUser, keepUser, dialog, render, ensure, toCanvas, serialize, deserialize, openArea, savePng, areas, modules, modName, sizeOf, keep, auto, apply, SRMAP, styles, areaSource,
     get userReady(){ return !!userFiles; }, get userInfo(){ return userInfo; }, isUser,
     get ready(){ return ready; }, get R(){ return R; }, has:m=>!!(m && m.source && m.source.kind==='nwn'),
     get counts(){ return {modules:modules().length, mine:modules().filter(isUser).length}; } };

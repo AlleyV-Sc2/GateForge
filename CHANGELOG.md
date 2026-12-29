@@ -1,5 +1,14 @@
 # Changelog — GateForge
 
+## v16 — The light of the map
+- **💡 Lighting** (button of the toolbar, *View*, **Shift+L**): the maps came out flat, every place as bright as the next one. Now the whole map gets one light, worked out in 3D, as in the interiors of Baldur's Gate: dark, warm, with a pool of light around each candle and dusk in the corners.
+- **Eleven moods with one click**: house, tavern, palace, temple, library, dungeon, crypt and cave; and day, dusk and night for outdoors.
+- **The lamps are found by themselves**: the candles, fires and room lights that NWN keeps in its tiles and objects, the torches of Lionheart, the street lamps of NWN2. Each one lights what faces it, falls with the distance, and is stopped by furniture and walls.
+- **Corners and contact**: the furniture weighs on the floor, the walls have volume and the edges of the room go dark.
+- **To your taste**: general light, room lights, candles and fires, reach, corners, cold ↔ warm. With the panel open the lights are dots on the map: click one to change its strength, reach or colour, or to put it out. **➕ Put a light** adds your own, which you can drag.
+- It works with pieces of any game, on the same map. Inside a room, NWN's pieces are drawn without their sun.
+- It goes into the PNG and the area (also into the light map that tints the characters and into the banners that wave). It is saved in the map, Ctrl+Z works, and turning it off leaves the map as it was.
+
 ## v15.1 — Doors and objects of Neverwinter Nights without their hidden parts
 - **Doors with a grey sheet in front**: every door of NWN carries an invisible sheet, the one that glows blue under the mouse. It was drawn as part of the door. Now the door is seen: wood, bars or cloth.
 - **Objects with white patches**: pots, broken barrels, goblets, windows, statues… carry hidden boxes to click on them or to cast a simple shadow. They are no longer drawn.

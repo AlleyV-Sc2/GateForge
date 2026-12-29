@@ -29,10 +29,11 @@ const NWNMDL=(()=>{
         if(type===8 && cols>=3) N.pos=[v(0),v(1),v(2)];
         else if(type===20 && cols>=4) N.rot=[v(0),v(1),v(2),v(3)];
         else if(type===36) N.scale=v(0);
-        else if(type===132) N.alpha=v(0); }
+        else if(type===132) N.alpha=v(0);
+        else if(type===88 && (flags&FLAG.emitter)) N.rate=v(0); }                    // sparks per second: 0, only when it breaks
       let p=o+112;
       if(flags&FLAG.light) p+=0x5C;
-      if(flags&FLAG.emitter) p+=0xD8;
+      if(flags&FLAG.emitter){ N.em={tex:str(d,p+120,64).toLowerCase(), blend:str(d,p+88,32).toLowerCase(), rate:N.rate||0}; p+=0xD8; }
       if(flags&FLAG.reference) p+=0x44;
       if(flags&FLAG.mesh) N.mesh=mesh(p, !!(flags&FLAG.aabb));
       for(let i=0;i<ch.n;i++){ const c=u32(d,M+ch.off+i*4); N.children.push(nodes.length); node(c, idx); }
@@ -127,6 +128,15 @@ const NWNMDL=(()=>{
       else if(tile && !me.tex && me.render && me.diffuse.every(v=>v===1)) me.diffuse=[0,0,0]; }
     return m;
   }
-  return { parse, parseAscii, clean, worldMatrices, FLAG };
+  /* what gives light in a model (v16): the flames of its candles and fires (sparks with those pictures) and, in a tile, the
+     places of its two room lights → [{k: candle | fire | lava | ml1 | ml2, p: [x,y,z]}] */
+  function lightsOf(m){
+    const out=[]; if(!m) return out; const W=m.W||worldMatrices(m);
+    m.nodes.forEach((N,i)=>{ let k=null; if(N.em){ const t=N.em.tex; k=/cndl|candle/.test(t)? 'candle' : /flame|fxpa_fire/.test(t)? 'fire' : /lava/.test(t)? 'lava' : null; }
+      else if(N.flags&FLAG.light){ const q=/ml([12])$/.exec(N.name); if(q) k='ml'+q[1]; }
+      if(k) out.push({k, p:[W[i][12],W[i][13],W[i][14]]}); });
+    return out;
+  }
+  return { parse, parseAscii, clean, lightsOf, worldMatrices, FLAG };
 })();
 if(typeof module!=='undefined') module.exports=NWNMDL;

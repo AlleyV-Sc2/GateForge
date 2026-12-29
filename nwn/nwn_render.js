@@ -81,6 +81,17 @@ precision highp float; in vec2 vT; uniform sampler2D uTex; uniform float uCut; o
 ${PACK}
 void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoord.z)); }`;
 
+  // relief passes (v16, map/lighting.js): which way each pixel looks, and how high it is (16 bits: −16…48 m) with what is void in black
+  const GFS=`#version 300 es
+precision highp float; in vec3 vN; in vec2 vT; in float vZ; uniform sampler2D uTex; uniform vec3 uView, uTint; uniform float uCut, uWhat, uBack; out vec4 o;
+void main(){ if(texture(uTex,vT).a<uCut) discard;
+  if(uWhat<0.5){ vec3 n=normalize(vN); if(dot(n,uView)<0.0) n=-n; o=vec4(n*0.5+0.5,1.0); return; }
+  vec3 c=textureLod(uTex,vT,4.0).rgb*uTint; float v=floor(clamp((vZ+16.0)/64.0,0.0,1.0)*65535.0+0.5), hi=floor(v/256.0);
+  o=vec4(hi/255.0,(v-hi*256.0)/255.0, uBack>0.5||max(c.r,max(c.g,c.b))<0.03? 0.0 : 1.0, 1.0); }`;
+  const GVS=`#version 300 es
+in vec3 aP; in vec3 aN; in vec2 aT; uniform mat4 uVP; out vec3 vN; out vec2 vT; out float vZ;
+void main(){ vN=aN; vT=aT; vZ=aP.z; gl_Position=uVP*vec4(aP,1.0); }`;
+
   function program(gl, vs, fs){
     const sh=(t,src)=>{ const s=gl.createShader(t); gl.shaderSource(s,src); gl.compileShader(s);
       if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -112,7 +123,7 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
 
     const cv=document.createElement('canvas'), CH=Math.min(opts.chunk, outW, outH)|0;
     cv.width=Math.min(CH,outW); cv.height=Math.min(CH,outH);
-    const gl=cv.getContext('webgl2',{antialias:true, premultipliedAlpha:false, preserveDrawingBuffer:true, alpha:true});
+    const gl=cv.getContext('webgl2',{antialias:!opts.gbuf, premultipliedAlpha:false, preserveDrawingBuffer:true, alpha:true});
     if(!gl) throw new Error('Este navegador no tiene WebGL2');
     const prog=program(gl,VS,FS), sprog=program(gl,SVS,SFS);
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
@@ -157,12 +168,13 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
     }
 
     // the light
-    let amb, dif;
+    let amb, dif, soft=false;
     if(opts.light==='are'){ amb=scene.light.amb.map(x=>Math.max(x,0.18)); dif=scene.light.dif; }
     else if(scene.light.night){ amb=[0.16,0.18,0.26]; dif=[0.30,0.34,0.48]; }
+    else if(!opts.gbuf && typeof LUZ!=='undefined' && LUZ.soft()){ amb=[0.74,0.74,0.76]; dif=[0.40,0.38,0.35]; soft=true; }      // the light is that of the map (map/lighting.js): here only the colours, with a hint of shape
     else { amb=[0.42,0.44,0.50]; dif=[1.0,0.93,0.80]; }
     amb=amb.map(x=>x*opts.bright); dif=dif.map(x=>x*opts.bright);
-    const useSh= opts.shadows && (scene.light.shadows || opts.light!=='are');
+    const useSh= opts.shadows && !soft && !opts.gbuf && (scene.light.shadows || opts.light!=='are');
 
     // shadow map: the light's own orthographic view of the whole area
     const Rt=nrm(cross([0,0,1],SUN)), Up=cross(SUN,Rt), b=scene.box;
@@ -204,6 +216,7 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
     gl.uniformMatrix4fv(prog.u.uLVP,false,LVP); gl.uniform1i(prog.u.uTex,0); gl.uniform1i(prog.u.uSh,1);
     gl.uniform3fv(prog.u.uSun,SUN); gl.uniform3fv(prog.u.uView,VIEW); gl.uniform3fv(prog.u.uAmb,amb); gl.uniform3fv(prog.u.uDif,dif);
     gl.uniform1f(prog.u.uShOn, useSh?1:0); gl.uniform1f(prog.u.uTexel, 1/SS); gl.uniform1f(prog.u.uShStr, opts.shadowStrength); gl.uniform1f(prog.u.uCatch, 0);
+    if(opts.gbuf){ const gb=relief(); free(); return { ...gb, ppm, top, fx0, w:outW, h:outH, scene, toPx:(x,y,z)=>[(x-fx0)*ppm, (top-SE*y-CE*(z||0))*ppm] }; }
     const nx= opts.picture===false? 0 : Math.ceil(outW/cv.width), ny=Math.ceil(outH/cv.height);
     for(let cy=0;cy<ny && nx;cy++) for(let cx=0;cx<nx;cx++){
       say('dibujo '+(cy*nx+cx+1)+'/'+(nx*ny));
@@ -281,11 +294,29 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
       for(let i=0;i<n;i++){ mat[i]=W[i*4]; lit[i]=W[i*4+1]; dw[i]=W[i*4+2]*256+W[i*4+3]; dv[i]=V[i*4+2]*256+V[i*4+3]; }
       grid={cell, gw, gh, mat, lit, dw, dv, d0, d1};
     }
+    // the relief of the picture: two canvases, the same size
+    function relief(){
+      const gp=program(gl,GVS,GFS), res=[];
+      gl.useProgram(gp.p); gl.uniform1i(gp.u.uTex,0); gl.uniform3fv(gp.u.uView,VIEW); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
+      for(const what of [0,1]){ const o2=document.createElement('canvas'); o2.width=outW; o2.height=outH; const c2=o2.getContext('2d',{willReadFrequently:true}); gl.uniform1f(gp.u.uWhat,what);
+        for(let Y0=0;Y0<outH;Y0+=cv.height) for(let X0=0;X0<outW;X0+=cv.width){ const cw=cv.width, ch=cv.height, kx=2*ppm/cw, ky=2*ppm/ch, kz=2/(d1-d0);
+          gl.uniformMatrix4fv(gp.u.uVP,false,rows([kx,0,0,-2*(X0+ppm*fx0)/cw-1], [0,ky*SE,ky*CE, 1-(2*(ppm*top-Y0))/ch], [0,CE*kz,-SE*kz,-d0*kz-1], [0,0,0,1]));
+          gl.viewport(0,0,cw,ch); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.LEQUAL);
+          for(const back of opts.back==='black'? [0,1] : [0]){ gl.uniform1f(gp.u.uBack,back); if(back){ gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0,4); gl.depthFunc(gl.LESS); }
+            for(const d of draws){ if(d.add || d.catch || (back && d.soft) || d.g.alpha<0.5) continue; if(opts.back==='black' && !d.soft){ gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.cullFace(back? gl.FRONT : gl.BACK); } else gl.disable(gl.CULL_FACE);
+              gl.uniform1f(gp.u.uCut, d.soft? 0.5 : 0.0); gl.uniform3fv(gp.u.uTint, d.g.tint); gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
+            gl.disable(gl.POLYGON_OFFSET_FILL); }
+          gl.finish(); c2.drawImage(cv,0,0,cw,ch,X0,Y0,cw,ch); }
+        res.push(o2); }
+      gl.disable(gl.CULL_FACE); return {n:res[0], z:res[1]};
+    }
     // free the GPU
+    function free(){
     for(const d of draws){ gl.deleteVertexArray(d.vao); d.bs.forEach(x=>gl.deleteBuffer(x)); gl.deleteBuffer(d.ib); }
     for(const t of texCache.values()) if(t.tex!==white && t.tex!==lost) gl.deleteTexture(t.tex);
     gl.deleteTexture(white); gl.deleteTexture(lost); gl.deleteTexture(shTex);
-    const lose=gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
+    const lose=gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext(); }
+    free();
     return { canvas:out, ppm, top, fx0, w:outW, h:outH, shadowSize:SS, missing, grid, light:{amb, dif},
       toPx:(x,y,z)=>[(x-fx0)*ppm, (top-SE*y-CE*(z||0))*ppm] };
   }
