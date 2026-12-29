@@ -1,5 +1,11 @@
 # Changelog — GateForge
 
+## v16.0.1
+
+- **Mazmorras de los castillos de NWN** (*Castle Interior*): ya no se ven cadenas, argollas y ganchos flotando sobre el suelo. En el juego cuelgan de un techo que en el mapa no se dibuja. Las cadenas de las paredes se quedan.
+- Al montar un mapa propio con piezas de NWN no se aplicaba del todo la limpieza de la v15.1 (piezas de ayuda y relleno blanco entre salas). Corregido.
+- Los mapas ya hechos se arreglan solos al abrirlos.
+
 ## v16 — The light of the map
 - **💡 Lighting** (button of the toolbar, *View*, **Shift+L**): the maps came out flat, every place as bright as the next one. Now the whole map gets one light, worked out in 3D, as in the interiors of Baldur's Gate: dark, warm, with a pool of light around each candle and dusk in the corners.
 - **Eleven moods with one click**: house, tavern, palace, temple, library, dungeon, crypt and cave; and day, dusk and night for outdoors.

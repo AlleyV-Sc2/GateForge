@@ -119,13 +119,25 @@ const NWNMDL=(()=>{
      «sam», that only glows blue under the mouse; «selectme» and «vishelp» are the same kind of help; a mesh with
      «render 0» whose texture does not exist is a box to click on or a simple shape for the shadow. R: where to look for
      the textures. tile: the tiles' bare white sheets are the black filling between rooms (Fort Interior). */
+  // the castles' dungeons: shackles that hang from a ceiling nobody draws, 6 m high: rings and chains float over the floor (v16.0.1)
+  const HANG=/^t(ic01|ni02)_(chain|pipe|metal)0\d$|^black$/, CASTLE=/^t(ic01|ni02)_/i;
   const HELP=/^(sam|selectme\d*|vishelp.*|fire!.*)$/, NOSEE=/transp|obscur|non_?walk/;
+  function unhang(m, N, me){                                              // each ring, bracket and chain on its own: one mesh can hold a whole room of them
+    const a=(m.W||(m.W=worldMatrices(m)))[m.nodes.indexOf(N)], v=me.verts, F=me.faces, up=Array.from({length:me.vN},(_,i)=>i), top=i=>{ while(up[i]!==i) i=up[i]=up[up[i]]; return i; };
+    const at=new Map(); for(let k=0;k<me.vN;k++){ const q=[0,1,2].map(c=>v[k*3+c].toFixed(2)).join(); if(at.has(q)) up[top(k)]=top(at.get(q)); else at.set(q,k); }
+    for(let f=0;f<F.length;f+=3){ const r=top(F[f]); up[top(F[f+1])]=r; up[top(F[f+2])]=r; }
+    const box=new Map(); for(let k=0;k<me.vN;k++){ const r=top(k); let b=box.get(r); if(!b) box.set(r,b=[1e9,1e9,1e9,-1e9,-1e9,-1e9]); for(let c=0;c<3;c++){ const q=a[c]*v[k*3]+a[4+c]*v[k*3+1]+a[8+c]*v[k*3+2]+a[12+c]; if(q<b[c]) b[c]=q; if(q>b[c+3]) b[c+3]=q; } }
+    const what=/chain|pipe/.exec(me.tex), gone=b=> !what? b[2]>3.25 && b[5]>3.95 && b[5]<4.35 && Math.max(b[3]-b[0],b[4]-b[1])<0.95 : what[0]==='pipe'? b[2]>3.3 : b[5]>3.3 && b[5]<9;
+    const keep=[]; for(let f=0;f<F.length;f+=3) if(!gone(box.get(top(F[f])))) keep.push(F[f],F[f+1],F[f+2]);
+    if(keep.length<F.length){ me.faces= keep.length? new F.constructor(keep) : keep; if(!keep.length){ me.tex=''; me.render=false; me.shadow=false; me.help=true; } }
+  }
   function clean(m, R, tile){
     if(!m || !R || !R.has || m.clean) return m; m.clean=true;
     const seen=new Map(), has=t=>{ if(!seen.has(t)) seen.set(t, ['dds','tga','plt','mtr'].some(k=>R.has(t,k))); return seen.get(t); };
     for(const N of m.nodes){ const me=N.mesh; if(!me || me.aabb) continue;
       if(HELP.test(N.name) || (me.tex && (!me.render || NOSEE.test(me.tex)) && !has(me.tex))){ me.tex=''; me.render=false; me.shadow=false; me.help=true; }
-      else if(tile && !me.tex && me.render && me.diffuse.every(v=>v===1)) me.diffuse=[0,0,0]; }
+      else if(tile && !me.tex && me.render && me.diffuse.every(v=>v===1)) me.diffuse=[0,0,0];
+      else if(tile && me.render && me.vN && HANG.test(me.tex) && CASTLE.test(m.name)) unhang(m, N, me); }
     return m;
   }
   /* what gives light in a model (v16): the flames of its candles and fires (sparks with those pictures) and, in a tile, the

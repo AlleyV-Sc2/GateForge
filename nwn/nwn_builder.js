@@ -58,7 +58,7 @@ const NWNBUILD=(()=>{
   // how high (and how deep) a tile reaches, in metres
   async function reach(o, id){
     const t=o.X.tiles[id]; if(!t) return [0,0]; if(TOPS.has(t.model)) return TOPS.get(t.model);
-    const m=await NWNSCENE.model(R(), MODELS, t.model); let hi=0, lo=0;
+    const m=await NWNSCENE.model(R(), MODELS, t.model, true); let hi=0, lo=0;
     if(m) m.nodes.forEach((N,ni)=>{ const me=N.mesh; if(!me || me.aabb || !me.vN || (!me.render && !me.tex)) return; const M=m.W[ni], v=me.verts; for(let i=0;i<v.length;i+=3){ const z=M[2]*v[i]+M[6]*v[i+1]+M[10]*v[i+2]+M[14]; if(z>hi) hi=z; if(z<lo) lo=z; } });
     const q=[Math.min(hi,45), Math.max(lo,-20)]; TOPS.set(t.model,q); return q;
   }

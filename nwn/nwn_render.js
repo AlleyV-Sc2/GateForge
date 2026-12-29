@@ -20,13 +20,13 @@ const NWNRENDER=(()=>{
   const VS=`#version 300 es
 in vec3 aP; in vec3 aN; in vec2 aT;
 uniform mat4 uVP, uLVP;
-out vec3 vN; out vec2 vT; out vec4 vL;
-void main(){ vN=aN; vT=aT; vL=uLVP*vec4(aP+aN*0.03,1.0); gl_Position=uVP*vec4(aP,1.0); }`;
+out vec3 vN; out vec2 vT; out vec4 vL; out float vZ;
+void main(){ vZ=aP.z; vN=aN; vT=aT; vL=uLVP*vec4(aP+aN*0.03,1.0); gl_Position=uVP*vec4(aP,1.0); }`;
   const FS=`#version 300 es
 precision highp float; precision highp sampler2DShadow;
-in vec3 vN; in vec2 vT; in vec4 vL;
+in vec3 vN; in vec2 vT; in vec4 vL; in float vZ;
 uniform sampler2D uTex; uniform sampler2DShadow uSh;
-uniform vec3 uSun, uView, uAmb, uDif, uTint; uniform float uCut, uMode, uShOn, uTexel, uAlpha, uShStr, uCatch, uBack;
+uniform vec3 uSun, uView, uAmb, uDif, uTint; uniform float uCut, uMode, uShOn, uTexel, uAlpha, uShStr, uCatch, uBack, uTop;
 out vec4 o;
 float shadow(){
   vec3 p=vL.xyz/vL.w*0.5+0.5;
@@ -36,6 +36,7 @@ float shadow(){
   return s/25.0;
 }
 void main(){
+  if(vZ>uTop) discard;                                  // a chain that hangs from a ceiling nobody draws (v16.0.1)
   if(uCatch>0.0){ float c= uShOn>0.5? 1.0-shadow() : 0.0; float a=c*uCatch; if(a<0.004) discard; o=vec4(0.0,0.0,0.0,a); return; }   // a shadow catcher: only the shade
   vec4 t=texture(uTex,vT); t.rgb*=uTint; t.a*=uAlpha;
   if(uMode<0.5){ if(t.a<uCut) discard; t.a=1.0; } else { if(t.a>=uCut || t.a<0.01) discard; }
@@ -83,14 +84,16 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
 
   // relief passes (v16, map/lighting.js): which way each pixel looks, and how high it is (16 bits: −16…48 m) with what is void in black
   const GFS=`#version 300 es
-precision highp float; in vec3 vN; in vec2 vT; in float vZ; uniform sampler2D uTex; uniform vec3 uView, uTint; uniform float uCut, uWhat, uBack; out vec4 o;
-void main(){ if(texture(uTex,vT).a<uCut) discard;
+precision highp float; in vec3 vN; in vec2 vT; in float vZ; uniform sampler2D uTex; uniform vec3 uView, uTint; uniform float uCut, uWhat, uBack, uTop; out vec4 o;
+void main(){ if(vZ>uTop || texture(uTex,vT).a<uCut) discard;
   if(uWhat<0.5){ vec3 n=normalize(vN); if(dot(n,uView)<0.0) n=-n; o=vec4(n*0.5+0.5,1.0); return; }
   vec3 c=textureLod(uTex,vT,4.0).rgb*uTint; float v=floor(clamp((vZ+16.0)/64.0,0.0,1.0)*65535.0+0.5), hi=floor(v/256.0);
   o=vec4(hi/255.0,(v-hi*256.0)/255.0, uBack>0.5||max(c.r,max(c.g,c.b))<0.03? 0.0 : 1.0, 1.0); }`;
   const GVS=`#version 300 es
 in vec3 aP; in vec3 aN; in vec2 aT; uniform mat4 uVP; out vec3 vN; out vec2 vT; out float vZ;
 void main(){ vN=aN; vT=aT; vZ=aP.z; gl_Position=uVP*vec4(aP,1.0); }`;
+
+  const HANG=/^t[a-z0-9]{2}\d\d_(chain|rope)/;
 
   function program(gl, vs, fs){
     const sh=(t,src)=>{ const s=gl.createShader(t); gl.shaderSource(s,src); gl.compileShader(s);
@@ -216,6 +219,7 @@ void main(){ vN=aN; vT=aT; vZ=aP.z; gl_Position=uVP*vec4(aP,1.0); }`;
     gl.uniformMatrix4fv(prog.u.uLVP,false,LVP); gl.uniform1i(prog.u.uTex,0); gl.uniform1i(prog.u.uSh,1);
     gl.uniform3fv(prog.u.uSun,SUN); gl.uniform3fv(prog.u.uView,VIEW); gl.uniform3fv(prog.u.uAmb,amb); gl.uniform3fv(prog.u.uDif,dif);
     gl.uniform1f(prog.u.uShOn, useSh?1:0); gl.uniform1f(prog.u.uTexel, 1/SS); gl.uniform1f(prog.u.uShStr, opts.shadowStrength); gl.uniform1f(prog.u.uCatch, 0);
+    const topOf=d=> (scene.interior||scene.light.interior) && HANG.test(d.g.tex||'')? 4 : 1e6;
     if(opts.gbuf){ const gb=relief(); free(); return { ...gb, ppm, top, fx0, w:outW, h:outH, scene, toPx:(x,y,z)=>[(x-fx0)*ppm, (top-SE*y-CE*(z||0))*ppm] }; }
     const nx= opts.picture===false? 0 : Math.ceil(outW/cv.width), ny=Math.ceil(outH/cv.height);
     for(let cy=0;cy<ny && nx;cy++) for(let cx=0;cx<nx;cx++){
@@ -231,7 +235,7 @@ void main(){ vN=aN; vT=aT; vZ=aP.z; gl_Position=uVP*vec4(aP,1.0); }`;
       gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(prog.u.uMode,0);
       const solid=back=>{ for(const d of draws){ if(d.add || d.catch || (back && d.soft)) continue; const bk=opts.back==='black' && !d.soft;
           if(bk){ gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.cullFace(back? gl.FRONT : gl.BACK); } else gl.disable(gl.CULL_FACE);
-          gl.uniform1f(prog.u.uCut, d.soft? 0.9 : 0.0); gl.uniform1f(prog.u.uAlpha, d.g.alpha<0.98? d.g.alpha : 1);
+          gl.uniform1f(prog.u.uTop, topOf(d)); gl.uniform1f(prog.u.uCut, d.soft? 0.9 : 0.0); gl.uniform1f(prog.u.uAlpha, d.g.alpha<0.98? d.g.alpha : 1);
           gl.uniform3fv(prog.u.uTint, d.g.tint); gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
         gl.disable(gl.CULL_FACE); };
       gl.uniform1f(prog.u.uBack,0); solid(false);
@@ -240,10 +244,10 @@ void main(){ vN=aN; vT=aT; vZ=aP.z; gl_Position=uVP*vec4(aP,1.0); }`;
       // 2) soft edges and see-through parts, blended
       gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(prog.u.uMode,1);
       // shadow catchers first (the floor left out of a piece: only its shade), then the rest
-      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(prog.u.uCatch, opts.catch==null? 0.45 : opts.catch);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(prog.u.uTop, 1e6); gl.uniform1f(prog.u.uCatch, opts.catch==null? 0.45 : opts.catch);
       for(const d of draws){ if(!d.catch) continue; gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
       gl.uniform1f(prog.u.uCatch, 0);
-      for(const d of draws){ if(!d.soft || d.catch) continue;
+      for(const d of draws){ if(!d.soft || d.catch) continue; gl.uniform1f(prog.u.uTop, topOf(d));
         if(d.add){ gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ZERO,gl.ONE); gl.uniform1f(prog.u.uCut,2.0); }
         else { gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(prog.u.uCut,0.9); }
         gl.uniform1f(prog.u.uAlpha, d.g.alpha<0.98? d.g.alpha : 1);
@@ -304,7 +308,7 @@ void main(){ vN=aN; vT=aT; vZ=aP.z; gl_Position=uVP*vec4(aP,1.0); }`;
           gl.viewport(0,0,cw,ch); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.LEQUAL);
           for(const back of opts.back==='black'? [0,1] : [0]){ gl.uniform1f(gp.u.uBack,back); if(back){ gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0,4); gl.depthFunc(gl.LESS); }
             for(const d of draws){ if(d.add || d.catch || (back && d.soft) || d.g.alpha<0.5) continue; if(opts.back==='black' && !d.soft){ gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.cullFace(back? gl.FRONT : gl.BACK); } else gl.disable(gl.CULL_FACE);
-              gl.uniform1f(gp.u.uCut, d.soft? 0.5 : 0.0); gl.uniform3fv(gp.u.uTint, d.g.tint); gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
+              gl.uniform1f(gp.u.uTop, topOf(d)); gl.uniform1f(gp.u.uCut, d.soft? 0.5 : 0.0); gl.uniform3fv(gp.u.uTint, d.g.tint); gl.bindTexture(gl.TEXTURE_2D,d.tex); gl.bindVertexArray(d.vao); gl.drawElements(gl.TRIANGLES,d.n,d.itype,0); }
             gl.disable(gl.POLYGON_OFFSET_FILL); }
           gl.finish(); c2.drawImage(cv,0,0,cw,ch,X0,Y0,cw,ch); }
         res.push(o2); }
