@@ -144,7 +144,7 @@ const NWNP=(()=>{
       const b=d.P.length/3; for(let i=0;i<s.P.length;i+=3){ const x=s.P[i]+dx, y=s.P[i+1]+dy, z=s.P[i+2], X_=ca*x-sa*y, Y=sa*x+ca*y; d.P.push(X_,Y,z); d.N.push(ca*s.N[i]-sa*s.N[i+1], sa*s.N[i]+ca*s.N[i+1], s.N[i+2]); grow(X_,Y,z); box.z1=Math.max(box.z1,z); box.z0=Math.min(box.z0,z); }
       for(const v of s.T) d.T.push(v); for(const v of s.K) d.K.push(b+v); } };
     const cells=NWNTILES.groupCells(g,0), tiles=new Array(g.R*g.C).fill(null), doors=[];
-    for(const c of cells){ const t=q.X.tiles[c.id]; let m=null; try{ const d=await r.get(t.model,'mdl'); if(d) m=NWNMDL.parse(d); }catch(_e){} if(!m) continue; const dx=c.x*10+5-ox, dy=c.y*10+5-oy;
+    for(const c of cells){ const t=q.X.tiles[c.id]; let m=null; try{ const d=await r.get(t.model,'mdl'); if(d) m=NWNMDL.clean(NWNMDL.parse(d), r, true); }catch(_e){} if(!m) continue; const dx=c.x*10+5-ox, dy=c.y*10+5-oy;
       const b=NWNPIECE.build(m,{turn:0, wall:'e', floor:'q', ppm:PPM, dark:()=>false, lids:true, catcher:false, loose:true}); add(b.groups,dx,dy);
       // what blocks the way, and what one can step up to (stairs, a porch); the rest of its ground is that of the map
       for(let f=0;f<b.walk.M.length;f++){ const no=[0,2,7,8,15,16].includes(b.walk.M[f]); if(!no && Math.max(b.walk.P[f*9+2],b.walk.P[f*9+5],b.walk.P[f*9+8])<0.25) continue; for(let j=0;j<9;j+=3){ const x=b.walk.P[f*9+j]+dx, y=b.walk.P[f*9+j+1]+dy; walk.P.push(ca*x-sa*y, sa*x+ca*y, Math.max(0.02,b.walk.P[f*9+j+2])); } walk.M.push(no? 7 : b.walk.M[f]); }
@@ -160,7 +160,7 @@ const NWNP=(()=>{
     const key=baseKey(key0); if(S.meta.has(key)) return Promise.resolve(S.meta.get(key));
     if(!S.metaP.has(key)) S.metaP.set(key,(async()=>{ const p=parse(key), r=R(); if(!p || !r) return null;
       if(p.model[0]==='='){ let b=null; try{ b=await building(p); }catch(e){ console.warn('NWNP',key,e); } S.metaP.delete(key); if(!b) return null; const me={key, p, b, W:b.frame.W, H:b.frame.H, foot:b.foot, empty:b.empty, flat:false, small:false, h:b.h}; if(S.meta.size>3000) S.meta.clear(); S.meta.set(key,me); return me; }
-      let m=null; try{ const d=await r.get(p.model,'mdl'); if(d) m=NWNMDL.parse(d); }catch(e){ console.warn('NWNP',key,e); }
+      let m=null; try{ const d=await r.get(p.model,'mdl'); if(d) m=NWNMDL.clean(NWNMDL.parse(d), r); }catch(e){ console.warn('NWNP',key,e); }
       S.metaP.delete(key); if(!m) return null;
       // the dark of a crack or a pit is part of it; elsewhere a black mesh with «render 0» only casts the shadow
       const L=S.list.get(p.model), hole=!!(L && L.cat==='roc') || /fis|oubliette/.test(p.model), out=new Set();

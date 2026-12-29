@@ -121,11 +121,13 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
     say('texturas');
     const texCache=new Map(), white=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,white); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+    const lost=gl.createTexture();                       // a texture that is nowhere: a dull stone colour, not a glaring white (v15.1)
+    gl.bindTexture(gl.TEXTURE_2D,lost); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,122,112,255]));
     const missing=[];
     for(const g of groups){
       if(!g.tex || texCache.has(g.tex)) continue;
       const t= opts.tex? await opts.tex(g.tex) : typeof NWNTEX!=='undefined'? await NWNTEX.load(R,g.tex) : null;
-      if(!t){ texCache.set(g.tex,{tex:white, alpha:false, txi:{}}); missing.push(g.tex); continue; }
+      if(!t){ texCache.set(g.tex,{tex:lost, alpha:false, txi:{}}); missing.push(g.tex); continue; }
       const tx=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tx);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,t.w,t.h,0,gl.RGBA,gl.UNSIGNED_BYTE,t.rgba);
@@ -281,8 +283,8 @@ void main(){ if(texture(uTex,vT).a<uCut) discard; o=vec4(0.0,0.0,pack(gl_FragCoo
     }
     // free the GPU
     for(const d of draws){ gl.deleteVertexArray(d.vao); d.bs.forEach(x=>gl.deleteBuffer(x)); gl.deleteBuffer(d.ib); }
-    for(const t of texCache.values()) if(t.tex!==white) gl.deleteTexture(t.tex);
-    gl.deleteTexture(white); gl.deleteTexture(shTex);
+    for(const t of texCache.values()) if(t.tex!==white && t.tex!==lost) gl.deleteTexture(t.tex);
+    gl.deleteTexture(white); gl.deleteTexture(lost); gl.deleteTexture(shTex);
     const lose=gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
     return { canvas:out, ppm, top, fx0, w:outW, h:outH, shadowSize:SS, missing, grid, light:{amb, dif},
       toPx:(x,y,z)=>[(x-fx0)*ppm, (top-SE*y-CE*(z||0))*ppm] };

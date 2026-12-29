@@ -114,6 +114,19 @@ const NWNMDL=(()=>{
     model.nodes.forEach((N,i)=>{ const l=local(N); W[i]= N.parent>=0? mul(W[N.parent], l) : l; });
     return W;
   }
-  return { parse, parseAscii, worldMatrices, FLAG };
+  /* ---------- what the game keeps in a model and never shows as part of it (v15.1): every door carries a flat sheet,
+     «sam», that only glows blue under the mouse; «selectme» and «vishelp» are the same kind of help; a mesh with
+     «render 0» whose texture does not exist is a box to click on or a simple shape for the shadow. R: where to look for
+     the textures. tile: the tiles' bare white sheets are the black filling between rooms (Fort Interior). */
+  const HELP=/^(sam|selectme\d*|vishelp.*|fire!.*)$/, NOSEE=/transp|obscur|non_?walk/;
+  function clean(m, R, tile){
+    if(!m || !R || !R.has || m.clean) return m; m.clean=true;
+    const seen=new Map(), has=t=>{ if(!seen.has(t)) seen.set(t, ['dds','tga','plt','mtr'].some(k=>R.has(t,k))); return seen.get(t); };
+    for(const N of m.nodes){ const me=N.mesh; if(!me || me.aabb) continue;
+      if(HELP.test(N.name) || (me.tex && (!me.render || NOSEE.test(me.tex)) && !has(me.tex))){ me.tex=''; me.render=false; me.shadow=false; me.help=true; }
+      else if(tile && !me.tex && me.render && me.diffuse.every(v=>v===1)) me.diffuse=[0,0,0]; }
+    return m;
+  }
+  return { parse, parseAscii, clean, worldMatrices, FLAG };
 })();
 if(typeof module!=='undefined') module.exports=NWNMDL;

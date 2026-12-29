@@ -19,10 +19,10 @@ const NWNSCENE=(()=>{
   const NOWALK=new Set([0,2,7,8,15,16,17]);                       // surfacemat.2da: not walked on
   const col=v=>{ v=Number(v)||0; return [(v&255)/255, ((v>>8)&255)/255, ((v>>16)&255)/255]; };   // 0x00BBGGRR
 
-  async function model(R, cache, name){
+  async function model(R, cache, name, tile){
     name=String(name||'').toLowerCase(); if(!name || name==='****') return null;
     if(cache.has(name)) return cache.get(name);
-    let m=null; try{ const d=await R.get(name,'mdl'); if(d){ m=MDL.parse(d); m.W=MDL.worldMatrices(m); } }catch(e){ m=null; }
+    let m=null; try{ const d=await R.get(name,'mdl'); if(d){ m=MDL.clean(MDL.parse(d), R, tile); m.W=MDL.worldMatrices(m); } }catch(e){ m=null; }
     cache.set(name,m); return m;
   }
   // smooth normals from the triangles, when the model has none
@@ -120,7 +120,7 @@ const NWNSCENE=(()=>{
     for(let i=0;i<tl.length;i++){
       if(opts.only && !opts.only.has(i)) continue;
       const t=tl[i], st=set.tiles[t.Tile_ID]; if(!st && O) continue; if(!st){ missing.add('tile '+t.Tile_ID); continue; }
-      const m=await model(R, cache, st.model); if(!m){ missing.add(st.model); continue; }
+      const m=await model(R, cache, st.model, true); if(!m){ missing.add(st.model); continue; }
       const c=i%W, r=Math.floor(i/W);
       add(m, c*10+5, r*10+5, (t.Tile_Height||0)*trans, (t.Tile_Orientation||0)*Math.PI/2, 'tile');
       addWalk(m, c*10+5, r*10+5, (t.Tile_Height||0)*trans, (t.Tile_Orientation||0)*Math.PI/2, null);

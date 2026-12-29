@@ -81,14 +81,25 @@ const NWNTEX=(()=>{
   // a copy with the rows the right way up, to look at
   function flipped(t){ const o=new Uint8Array(t.rgba.length), r=t.w*4; for(let y=0;y<t.h;y++) o.set(t.rgba.subarray(y*r,y*r+r),(t.h-1-y)*r); return o; }
   // by name: the game's DDS first (better quality), then TGA, then PLT
-  async function load(R, name){
+  async function load(R, name, deep){
     const FN={dds, tga, plt};
     // where the player put it first (development, haks, module, override…), whatever its type (v12.6)
     if(R.find){ const f=await R.find(name, ['dds','tga','plt']);
       if(f){ try{ const t=FN[f.type](f.data); const x=await R.get(name,'txi'); t.txi= x? txi(x) : {}; t.kind=f.type; return t; }catch(_e){} } }
     for(const [ty,fn] of [['dds',dds],['tga',tga],['plt',plt]]){ const d=await R.get(name,ty); if(!d) continue;
       try{ const t=fn(d); const x=await R.get(name,'txi'); t.txi= x? txi(x) : {}; t.kind=ty; return t; }catch(_e){} }
-    return null;
+    if(deep) return null;
+    // no picture with that name (v15.1): the one its material names (.mtr), or the same one of a sister tileset
+    // (tdm01_gold → tdt01_gold): a few models of the game ask for a texture that does not come with it
+    const mt=await R.get(name,'mtr'); if(mt){ const q=/^\s*texture0\s+(\S+)/im.exec(String.fromCharCode.apply(null, mt.subarray(0,4096))); if(q && q[1].toLowerCase()!==String(name).toLowerCase()){ const t=await load(R, q[1].toLowerCase(), true); if(t) return t; } }
+    const alt=sister(R, String(name).toLowerCase()); return alt? load(R, alt, true) : null;
+  }
+  const SIS=new WeakMap();
+  function sister(R, name){
+    const m=/^(t[a-z][a-z0-9]\d\d)_(.{4,})$/.exec(name); if(!m || !R.names || !R.has) return null;
+    if(!SIS.has(R)){ const by=new Map(); for(const n of R.names(['dds','tga','plt'])){ const q=/^t[a-z][a-z0-9]\d\d_(.{4,})$/.exec(n); if(q){ if(!by.has(q[1])) by.set(q[1],[]); by.get(q[1]).push(n); } } SIS.set(R,by); }
+    const near=n=>{ let k=0; while(k<5 && n[k]===name[k]) k++; return k; };
+    return (SIS.get(R).get(m[2])||[]).filter(n=>n!==name && ['dds','tga','plt'].some(t=>R.has(n,t))).sort((a,b)=>near(b)-near(a) || (a<b? -1 : 1))[0]||null;
   }
   return { tga, dds, ddsNwn, ddsStd, plt, txi, dxt, flipped, load };
 })();

@@ -1,5 +1,12 @@
 # Changelog — GateForge
 
+## v15.1 — Doors and objects of Neverwinter Nights without their hidden parts
+- **Doors with a grey sheet in front**: every door of NWN carries an invisible sheet, the one that glows blue under the mouse. It was drawn as part of the door. Now the door is seen: wood, bars or cloth.
+- **Objects with white patches**: pots, broken barrels, goblets, windows, statues… carry hidden boxes to click on them or to cast a simple shadow. They are no longer drawn.
+- **Fort Interior**: the empty part between rooms came out white. It is black, as in the other tilesets.
+- **Textures the game itself does not bring**: the same one of a sister tileset is used (the gold of the caves, a dragon's bones). If there is none, a dull stone colour instead of white.
+- It holds for maps built with a tileset, loose pieces, furniture, buildings and whole areas. Maps already made are right as soon as they are opened; export their picture again.
+
 ## v15 — Any kind of map with Neverwinter Nights: outdoors, indoors and your own tilesets
 - **🧱 Build a map with a tileset** (*Games ▸ Neverwinter Nights*): choose any tileset of the game or of your haks (★) and paint the map as in the Aurora Toolset. The city, the countryside, forest, desert, snow, tropics, the Underdark, castles, taverns, crypts, caves…
   - **Terrain, heights, roads, rivers and walls** with the brush or in rectangles. The right tile is chosen by itself, and what is around is joined.

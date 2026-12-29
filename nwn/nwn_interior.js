@@ -99,7 +99,7 @@ const NWNI=(()=>{
     if(S.meta.has(key)) return Promise.resolve(S.meta.get(key));
     if(!S.metaP.has(key)) S.metaP.set(key,(async()=>{
       const p=parse(key), r=R(); if(!p || !r) return null;
-      let m=null; try{ const d=await r.get(p.model,'mdl'); if(d) m=NWNMDL.parse(d); }catch(e){ console.warn('NWNI', key, e); }
+      let m=null; try{ const d=await r.get(p.model,'mdl'); if(d) m=NWNMDL.clean(NWNMDL.parse(d), r, true); }catch(e){ console.warn('NWNI', key, e); }
       if(!m){ S.metaP.delete(key); return null; }
       const D=new Set(); for(const N of m.nodes){ const tx=N.mesh && N.mesh.tex; if(tx && !D.has(tx.toLowerCase()) && await isDark(tx)) D.add(tx.toLowerCase()); }
       const E=S.bySet.get(p.set), ext=!!(E && E.ext), b=NWNPIECE.build(m,ext? {turn:p.turn&3, yaw: p.turn&4? 45 : 0, wall:'e', floor: p.floor==='q'? 'q' : 'p', lids:true, ppm:PPM} : {turn:p.turn&3, yaw: p.turn&4? 45 : 0, wall:p.wall, floor:p.floor, cave:!!(E? E.cave : CAVES.has(p.set)), ppm:PPM, dark:t=>D.has(String(t).toLowerCase())});
@@ -307,7 +307,7 @@ const NWNI=(()=>{
     if(!S.setTex.has(res)) S.setTex.set(res,(async()=>{
       const E=S.bySet.get(res), r=R(); if(!E || !r) return {tex:[], tile:new Map()};
       const tile=new Map();
-      for(const m of E.tiles){ let md=null; try{ const d=await r.get(m,'mdl'); if(d) md=NWNMDL.parse(d); }catch(_e){} if(!md) continue;
+      for(const m of E.tiles){ let md=null; try{ const d=await r.get(m,'mdl'); if(d) md=NWNMDL.clean(NWNMDL.parse(d), r, true); }catch(_e){} if(!md) continue;
         for(const N of md.nodes){ const me=N.mesh; if(!me || me.aabb || !me.tex || !me.faces.length) continue; const t=me.tex.toLowerCase(); if(!tile.has(t)) tile.set(t,m); } }
       const tex=[]; for(const t of [...tile.keys()].sort()) if(!(await isDark(t))) tex.push(t);
       return {tex, tile}; })());
