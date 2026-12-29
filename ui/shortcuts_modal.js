@@ -27,6 +27,7 @@ const KEY_SECTIONS=[
     ["Ctrl+'",'Mostrar / ocultar la cuadrícula','Show / hide the grid',8],
     ['Tab','Mostrar / ocultar los paneles laterales','Show / hide the side panels',8],
     ['Arrows|Enter','En un menú: moverse / elegir (← → cambian de menú)','In a menu: move / choose (← → switch menus)',8],
+    ['Shift+B','🧱 Salas y piezas de NWN: abrir / cerrar la ventana de montar en un mapa hecho con un tileset','🧱 NWN rooms and pieces: open / close the building window on a map made with a tileset',16],
     ['Shift+L','💡 Iluminación del mapa: abrir / cerrar su panel (con él abierto, las luces son bolitas: pinchar, arrastrar, Supr)','💡 Map lighting: open / close its panel (while open, the lights are dots: click, drag, Del)',16],
     ['K|Shift+K','🧱 Pincel de bordillo (pasa a Terreno) / nueva capa de bordillo','🧱 Curb brush (goes to Terrain) / new curb layer',5],
     ['Esc','Cerrar esta ventana','Close this window'],

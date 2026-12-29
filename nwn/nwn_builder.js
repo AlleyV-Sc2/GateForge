@@ -158,6 +158,7 @@ const NWNBUILD=(()=>{
 
   /* ---------------------------------------------------------------- over the map: the grid and what the tool would touch */
   function drawOverlay(c, W, H){
+    door();
     const L=S.L; if(!L || !L.own.m || !state.map.terrainLayers.includes(L)) return; const o=L.own, m=o.m, tr=o.X.transition, ox=L.ox||0, oy=L.oy||0;
     const P=(x,y,z)=>{ const q=px(o,x*10,y*10,z); return [w2sX(q[0]-ox), w2sY(q[1]-oy)]; }, V=(x,y)=>P(x,y,m.Z[TL.vi(m,x,y)]*tr);
     const line=(a,b)=>{ c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); }, cell=(x,y)=>{ const q=[V(x,y),V(x+1,y),V(x+1,y+1),V(x,y+1)]; c.beginPath(); q.forEach((p,i)=>c[i?'lineTo':'moveTo'](p[0],p[1])); c.closePath(); };
@@ -241,10 +242,20 @@ const NWNBUILD=(()=>{
 
   /* ---------------------------------------------------------------- open and close */
   async function start(L){
-    L=L||layer(); if(!L) return false; if(!NWN1.ready){ toast(X('Carga primero Neverwinter Nights','Load Neverwinter Nights first'),true); return false; }
+    L=L||layer(); if(!L) return false; if(!NWN1.ready && typeof GFSTART!=='undefined' && GFSTART.use) await GFSTART.use('nwn'); if(!NWN1.ready){ toast(X('Carga primero Neverwinter Nights','Load Neverwinter Nights first'),true); return false; }
+    if(typeof LUZ!=='undefined' && LUZ.open) LUZ.show(false,true);
     if(typeof CROP!=='undefined' && CROP.frame) CROP.stop(); if(state.mode!=='place') setMode('place'); deselect(); await need(L.own); S.L=L; S.tool=null; listen(false); listen(true); panel(); markDirty();
     if(typeof AREAWIN!=='undefined') AREAWIN.place(); return true;
   }
+  // the way back (v16.0.2): while the window is closed, a button waits in the corner of any map made with a tileset · Shift+B
+  function door(){
+    const L= S.L? null : layer(), have=$('nwbOpen'); if(!L){ if(have) have.remove(); return; }
+    let b=have; if(!b){ b=document.createElement('button'); b.id='nwbOpen'; b.type='button'; for(const ev of ['pointerdown','mousedown','dblclick']) b.addEventListener(ev,e=>e.stopPropagation()); b.onclick=()=>start(); stage.appendChild(b); }
+    const E=typeof NWNI!=='undefined' && NWNI.S.bySet && NWNI.S.bySet.get(L.own.set), inside= L.own.X? L.own.X.interior : E? !E.ext : /interior/i.test(L.name), t='🧱 '+(inside? X('Salas y piezas','Rooms and pieces') : X('Terreno y edificios','Terrain and buildings'));
+    if(b.textContent!==t){ b.textContent=t; b.title=X('Abre la ventana para seguir montando este mapa (Mayús+B)','Opens the window to go on building this map (Shift+B)'); }
+  }
+  function toggle(){ if(S.L) stop(); else if(layer()) start(); else dialog(); }
+  if(typeof window!=='undefined') window.addEventListener('keydown',e=>{ if(!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !/^b$/i.test(e.key) || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'') || (e.target&&e.target.isContentEditable) || (typeof GFSTART!=='undefined' && GFSTART.visible) || !(S.L||layer())) return; toggle(); e.preventDefault(); e.stopImmediatePropagation(); },true);
   function stop(){ if(!S.L) return; if(S.stroke) release(); listen(false); S.L=null; S.tool=null; S.hover=null; panel(); markDirty(); }
 
   // a map of w × h px made of a tileset; o: {view, terrain (the one it starts with), name, prefix, res}
@@ -307,6 +318,6 @@ const NWNBUILD=(()=>{
     let n=0; for(const g of X_.groups){ if(g.R*g.C<2 || g.R>3 || g.C>3) continue; for(const [c,r] of X_.interior? [[2,1],[4,3]] : [[3,0],[0,4],[4,4]]) if(m.cells[r*W+c] && !m.cells[r*W+c].g && TL.drop(X_,m,g,c,r,0)){ n++; break; } if(n>=(X_.interior?1:3)) break; }
     return {W,H,tiles:m.cells};
   }
-  return { world, topOf:top, loadSet, nameOf, save, open, need, layer, render, scene, sample, px, at, pick, active, start, stop, create, fromArea, dialog, undoApply, drawOverlay, setTool, act, S, get on(){ return !!S.L; }, get pumping(){ return pumping||dirty.size>0; } };
+  return { world, topOf:top, loadSet, nameOf, save, open, need, layer, render, scene, sample, px, at, pick, active, start, stop, toggle, create, fromArea, dialog, undoApply, drawOverlay, setTool, act, S, get on(){ return !!S.L; }, get pumping(){ return pumping||dirty.size>0; } };
 })();
 if(typeof window!=='undefined') window.NWNBUILD=NWNBUILD;

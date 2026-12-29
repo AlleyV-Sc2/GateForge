@@ -285,7 +285,9 @@ void main(){ vec2 s=proj(uL.xyz); float d=length(gl_FragCoord.xy-s)/uQ, hid=smoo
     e.querySelector('input[type=color]').oninput=ev=>{ undo(); own(L).c=rgb(ev.target.value); changed(); };
     e.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ undo(); uT=0; const s=b.dataset.s; if(s==='off'){ const q=own(L); if(L.off) delete q.off; else q.off=1; } else if(s==='reset') delete P().ov[L.id]; else { P().lights=P().lights.filter(q=>q.id!==L.id); SEL=null; } changed(); setTimeout(selPanel,260); });
   }
-  function show(v){ open_= v==null? !open_ : v; tool=null; SEL=null; drag=null; if(open_ && typeof NWNBUILD!=='undefined' && NWNBUILD.on) NWNBUILD.stop(); panel(); if(open_ && !P()){ /* nothing yet: he chooses */ } }
+  let back=false;                                         // opened over the room builder: closing it goes back there (v16.0.2)
+  function show(v, quiet){ const was=open_; open_= v==null? !open_ : v; tool=null; SEL=null; drag=null; if(open_ && typeof NWNBUILD!=='undefined' && NWNBUILD.on){ back=true; NWNBUILD.stop(); } panel();
+    if(was && !open_){ const b=back; back=false; if(b && !quiet && state.mode==='place' && NWNBUILD.layer()) NWNBUILD.start(); } if(open_ && !P()){ /* nothing yet: he chooses */ } }
 
   /* ---------------------------------------------------------------- the dots on the map */
   const dot=L=>[w2sX(L.x), w2sY(L.y-CE*L.z*PPM)];

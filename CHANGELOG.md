@@ -1,5 +1,11 @@
 # Changelog — GateForge
 
+## v16.0.2
+
+- **La ventana de salas y piezas de NWN se puede volver a abrir.** Al cerrarla queda un botón arriba a la izquierda del mapa: 🧱 *Salas y piezas* (en exteriores, *Terreno y edificios*). También con **Mayús+B**, en *Ver* y en el menú de Neverwinter Nights (*Seguir montando este mapa*).
+- Si abres 💡 Iluminación mientras montas, al cerrarla vuelve la ventana de salas.
+- Si NWN no está cargado al abrir la ventana, se carga primero.
+
 ## v16.0.1
 
 - **Mazmorras de los castillos de NWN** (*Castle Interior*): ya no se ven cadenas, argollas y ganchos flotando sobre el suelo. En el juego cuelgan de un techo que en el mapa no se dibuja. Las cadenas de las paredes se quedan.
