@@ -104,8 +104,10 @@ const PSTCRE=(()=>{
   // a block of 32 entries that is a PST placeholder gradient: pure channels, light → dark
   function phBlock(pal, b){
     const E=pal.slice(b*32,b*32+32); let mask=null;
-    for(const [r,g,bb] of E){ const v=Math.max(r,g,bb); if(v===0) return null;
-      const m=(r?'R':'')+(g?'G':'')+(bb?'B':''); if([r,g,bb].some(c=>c && c!==v)) return null; if(mask===null) mask=m; else if(mask!==m) return null; }
+    for(const [i,c] of E.entries()){ const v=Math.max(...c); if(v===0) return null;
+      // the brightest shades may be washed towards white (75,255,255 in the Large Thug's teal): still the same gradient
+      const rest=c.filter(x=>x!==v); if(rest.some(x=>x) && !(v===255 && i<12)) return null;
+      const m=(c[0]===v?'R':'')+(c[1]===v?'G':'')+(c[2]===v?'B':''); if(mask===null) mask=m; else if(mask!==m) return null; }
     if(!mask || mask==='RGB') return null;
     const v0=Math.max(...E[0]), v1=Math.max(...E[31]); if(v0<200 || v1>130) return null;
     for(let i=1;i<32;i++) if(Math.max(...E[i])>Math.max(...E[i-1])) return null;

@@ -28,7 +28,7 @@
 const CREBAM = (()=>{
   const en=()=>state.lang==='en', T=(es,e)=>en()? e : es;
   const ACTS=[
-    {k:'stand', es:'Quieto',               en:'Stand',             at:[['G12',18]]},
+    {k:'stand', es:'Quieto',               en:'Stand',             at:[['G12',18]],  from:['ready','walk']},
     {k:'ready', es:'En guardia (combate)', en:'Ready (combat)',    at:[['G1',9]],   from:['stand']},
     {k:'walk',  es:'Andar',                en:'Walk',              at:[['G11',0]],  from:['stand']},
     {k:'hit',   es:'Recibe un golpe',      en:'Hit',               at:[['G13',27],['G14',27]], from:['stand']},
@@ -170,6 +170,10 @@ const CREBAM = (()=>{
       for(const a of ACTS) for(const [f,c0] of a.at){ if(f!==fn) continue;
         for(let d=0; d<9; d++){ const fr=actFrames(a.k,d); if(!fr.length) continue;
           cycles[c0+d]=fr.map(F=>{ if(!index.has(F)){ index.set(F,frames.length); frames.push(F); } return index.get(F); }); } }
+      // the actions kept in another file: as in the game's own BAMs, a 1×1 empty frame for each of their frames (never an empty cycle)
+      for(const x of ACTS) for(const [f,c0] of x.at){ if(FILES.find(z=>z[0]===f)[1]!==NC) continue;
+        for(let d=0; d<9; d++){ if(cycles[c0+d].length) continue; const n=Math.max(1,actFrames(x.k,d).length);
+          if(!index.has(BLANK)){ index.set(BLANK,frames.length); frames.push(BLANK); } cycles[c0+d]=Array(n).fill(index.get(BLANK)); } }
       const r= fcOn() ? BAMIE.write(frames,{cycles, palette:PSTCRE.paletteBytes(chooser().P)})
         : BAMIE.write(frames,{cycles, shadow:true, eeAlpha:S.ee});
       out.push({name:RES+fn+'.BAM', data:r.bytes, frames:frames.length, colors:r.colors});

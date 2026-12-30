@@ -1,5 +1,12 @@
 # Changelog — GateForge
 
+## v16.3
+
+- **🐉 Criatura → BAM, más fiel al juego.** Los archivos llevan los huecos rellenos igual que los de las criaturas originales de BG2 EE (un cuadro vacío por cada uno de la acción que va en otro archivo), en vez de dejarlos sin nada.
+- **Planescape: Torment**: algunos colores que se pueden teñir no se reconocían y se quedaban en turquesa (el matón grande). Ya se tiñen.
+- Las criaturas que no traen postura de «quieto» (el glabrezu, el gronk…) daban error: ahora usan la de guardia.
+- Probado convirtiendo todas las criaturas de Planescape de una tirada.
+
 ## v16.2
 
 - **🧱 Los muebles, columnas y edificios de NWN2 ya cierran el suelo.** Antes *Automático* no los contaba y en el juego se podía andar a través de ellos.
