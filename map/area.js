@@ -462,7 +462,7 @@ const AREA = (()=>{
     if(typeof TOEE!=='undefined' && TOEE.has(m)) return TOEE.auto();       // ToEE maps: the game's walking tiles + clipping meshes
     if(typeof NWN1!=='undefined' && NWN1.has(m)) return NWN1.auto();       // Neverwinter Nights areas: the game's walk meshes
     toast(t('ar_autoSR_w'));
-    await Promise.all([...new Set(m.objects.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p)));
+    await Promise.all([...new Set(m.objects.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p))); await nwn2Feet(m.objects);
     const rooms= typeof NWNROOMS!=='undefined' && NWNROOMS.has(m); if(rooms && !NWNROOMS.ready()){ toast(state.lang==='en'? '⚠ Load Neverwinter Nights first' : '⚠ Carga antes Neverwinter Nights',true); return; }
     const a=A(), d=dims(), r=AREAAUTO.searchMap(rooms? {...m, objects:m.objects.filter(o=>!NWNROOMS.isNwn(o))} : m, a, d);
     if(rooms){ const q=await NWNROOMS.search(m, a, d, r.sr); if(state.map!==m) return; if(q) r.stats.walk=q.walk; }                 // NWN's rooms: the game's own walk meshes
@@ -472,10 +472,12 @@ const AREA = (()=>{
     return r;
   }
   // wall polygons of one object from its silhouette (models loaded): [{pts, base:[x0,y,x1,y]}]
+  // NWN2's renders: their size and the floor they cover (nwn2/nwn2_foot.js), before asking for it
+  async function nwn2Feet(L){ if(typeof NWN2FOOT==='undefined' || !NWN2.ready) return; const N=L.filter(o=>NWN2.isObj(o)); if(!N.length) return; await Promise.all([...new Set(N.map(o=>o.path))].map(p=>NWN2.dims(p))); await NWN2FOOT.prepare(N); }
   // after the automatic of an NWN map: the walls and the blocked cells of the objects of other games put on it
   async function othersToo(){
     const m=state.map, nwn=o=> typeof NWNROOMS!=='undefined' && NWNROOMS.isNwn(o), objs=m.objects.filter(o=>effVisible(o) && !nwn(o) && o.h>=40 && o.w>=16 && o.cat!=='ed' && o.cat!=='fx'); const a=A(), d=dims(); a.walls=a.walls.filter(w=>!(w.auto && w.objId)); if(!objs.length) return;
-    await Promise.all([...new Set(objs.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p)));
+    await Promise.all([...new Set(objs.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p))); await nwn2Feet(objs); if(state.map!==m) return;
     for(const o of objs) for(const W of objWalls(o)) a.walls.push({id:a.nextId++, pts:W.pts, base:W.base, flags:13, auto:true, objId:o.id});
     for(const b of AREAAUTO.blockers({...m, objects:objs, lhPolys:null}, d.s)) AREAAUTO.raster(b.pts, a.gw, a.gh, d.cw, d.ch, (i,c)=>{ if(c>=4 && a.sr[i]!==0) a.sr[i]=b.mat; });
     gridDirty=true;
@@ -484,6 +486,8 @@ const AREA = (()=>{
     const CELL=4, out=[];
     const img=isMdlKey(o.path)?mdlObjImage(o):getImage(o.path); if(!img) return out;
     if(o.ground || (img.isSprite && img.mode!=='normal')) return out;   // decals, rugs, glows: never walls
+    const n2= typeof NWN2FOOT!=='undefined' && NWN2.isObj(o) && NWN2FOOT.plan(o); if(n2 && !n2.small && (n2.hung || (!n2.over && !n2.loops.length))) return out;   // NWN2: a rug, scattered papers, a painting
+    const feet= n2 ? NWN2FOOT.front(o) : null;
     const R=objDrawRect(o), x0=Math.floor(R.x), y0=Math.floor(R.y), w=Math.max(1,Math.ceil(R.x+R.w)-x0), h=Math.max(1,Math.ceil(R.y+R.h)-y0);
     if(w*h>16e6) return out;
     const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true});
@@ -494,11 +498,20 @@ const AREA = (()=>{
     for(let y=h-1;y>=0&&foot<0;y--) for(let xx=0;xx<w;xx++) if(solid((y*w+xx)*4)){ foot=y; break; }
     if(foot<0) return out;
     const P= img.isSprite ? mdlEntityPos(o,img) : null, ay= P? P.y : o.ay;
-    const baseY= ay!=null ? Math.min(h-1,Math.max(0,Math.round(ay-y0))) : foot;
+    const baseY= feet ? Math.min(h-1,Math.max(0,Math.round(Math.max(...feet.filter((v,i)=>i%2))-y0))) : ay!=null ? Math.min(h-1,Math.max(0,Math.round(ay-y0))) : foot;
     const gw=Math.ceil(w/CELL), gh=Math.ceil(Math.min(h,baseY+CELL)/CELL), G=new Uint8Array(gw*gh);
     for(let gy=0;gy<gh;gy++) for(let gx=0;gx<gw;gx++){ let any=false;
       for(let yy=gy*CELL;yy<Math.min(h,(gy+1)*CELL)&&!any;yy++) for(let xx=gx*CELL;xx<Math.min(w,(gx+1)*CELL);xx++) if(solid((yy*w+xx)*4)){ any=true; break; }
       if(any) G[gy*gw+gx]=1; }
+    if(feet && feet.length>=4){ // NWN2: one piece per side of its base, each with its own slanted foot, so that who stands in front of a corner is not hidden
+      for(let k=0;k+3<feet.length;k+=2){ const [ax,ay_,bx,by_]=feet.slice(k,k+4), c0= k? Math.round((ax-x0)/CELL) : 0, c1= k+5<feet.length? Math.round((bx-x0)/CELL) : gw; if(c1<=c0) continue;
+        const g2=new Uint8Array(gw*gh); for(let gy=0;gy<gh;gy++) for(let gx=c0;gx<c1;gx++) g2[gy*gw+gx]=G[gy*gw+gx];
+        const yAt=X=>Math.round(ay_+(by_-ay_)*Math.min(1,Math.max(0,(X-ax)/Math.max(1,bx-ax))));
+        for(const loop of contours(g2,gw,gh)){ let area=0; for(let i=0,j=loop.length-2;i<loop.length;j=i,i+=2) area+=loop[j]*loop[i+1]-loop[i]*loop[j+1]; if(Math.abs(area)/2<6) continue;
+          let eps=1.2, sp=simplify(loop,eps); while(sp.length/2>48 && eps<8){ eps*=1.4; sp=simplify(loop,eps); }
+          const pts=[]; let mnx=1e9,mxx=-1e9; for(let i=0;i<sp.length;i+=2){ const X=Math.max(0,Math.round(x0+sp[i]*CELL)), Y=Math.max(0,Math.round(y0+Math.min(sp[i+1]*CELL,baseY))); pts.push(X,Y); mnx=Math.min(mnx,X); mxx=Math.max(mxx,X); }
+          out.push({pts, base:[mnx,yAt(mnx),mxx,yAt(mxx)], area:Math.abs(area)}); } }
+      return out; }
     for(const loop of contours(G,gw,gh)){
       let area=0; for(let i=0,j=loop.length-2;i<loop.length;j=i,i+=2) area+=loop[j]*loop[i+1]-loop[i]*loop[j+1];
       if(Math.abs(area)/2<6) continue;
@@ -520,7 +533,7 @@ const AREA = (()=>{
     const objs=(picked.length?picked:m.objects).filter(o=>effVisible(o) && o.h>=40 && o.w>=16 && o.cat!=='ed' && o.cat!=='fx' && !(rooms && NWNROOMS.isNwn(o)));
     if(!objs.length && !rooms){ toast(t('ar_noObjs'),true); return; }
     toast(t('ar_autoWalls',{n:objs.length})); pushUndo();
-    await Promise.all([...new Set(objs.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p)));
+    await Promise.all([...new Set(objs.filter(o=>isMdlKey(o.path)).map(o=>o.path))].map(p=>ensureMdl(p))); await nwn2Feet(objs); if(state.map!==m) return;
     const a=A(), ids=new Set(objs.map(o=>o.id)); a.walls=a.walls.filter(w=>!(w.auto && ids.has(w.objId)));
     let made=0, k=0;
     for(const o of objs){

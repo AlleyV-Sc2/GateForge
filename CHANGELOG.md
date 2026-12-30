@@ -1,5 +1,14 @@
 # Changelog — GateForge
 
+## v16.2
+
+- **🧱 Los muebles, columnas y edificios de NWN2 ya cierran el suelo.** Antes *Automático* no los contaba y en el juego se podía andar a través de ellos.
+  - Se cierra solo lo que ocupan de verdad: el pie de la columna y no el capitel, los muros de una casa, el tronco de un árbol. Por debajo de un arco se pasa.
+  - Alfombras, papeles por el suelo, muelles, puentes y escaleras se siguen pisando. Los cuadros no cierran nada.
+- **Tapan mejor a la gente.** Cada mueble se parte por sus esquinas, y quien está delante de uno puesto en diagonal ya no queda medio escondido.
+- Vale en interiores montados con piezas de NWN y en cualquier otro mapa: 🚶 mapa de búsqueda y 🧱 muros, en el modo Área. Hay que tener cargada la carpeta de renders de NWN2.
+- Los mapas ya hechos no cambian solos: vuelve a darle a **Automático**.
+
 ## v16.1
 
 - **🚪 Las puertas de los mapas montados con piezas de NWN se abren y se cierran en el juego.** Antes salían pintadas y cerradas, y no se podía pasar.

@@ -63,6 +63,10 @@ const AREAAUTO=(()=>{
         const P=TOEE.parsePath(o.path), pts=effVisible(o) && P && !P.nb && TOEE.footprint(o);
         if(pts && pts.length>=3) out.push({pts:pts.flat(), mat: o.h*s>=100? OBST : OBST_SEE, kind:'obj', o});
         continue; }
+      if(typeof NWN2!=='undefined' && NWN2.isObj(o)){                 // NWN2's renders: the plan worked out from their 8 pictures (nwn2/nwn2_foot.js)
+        const L=effVisible(o) && !o.ground && o.coll!==false && NWN2FOOT.of(o), P=L && L.length && NWN2FOOT.plan(o); if(!P) continue;
+        const d=NWN2.S.dims.get(o.path), tall=P.tall*(d? o.w/d[0] : 1)*s; L.forEach((pts,k)=>out.push({pts, mat: tall>=100? OBST : OBST_SEE, kind:'obj', o:k?null:o}));
+        continue; }
       if(!effVisible(o) || o.edOnly || o.ground || o.cat==='ed' || o.cat==='fx' || !isMdlKey(o.path)) continue;
       if(o.coll===false) continue;                                   // the map says it doesn't collide
       if(typeof ARDOOR!=='undefined' && ARDOOR.isDoorObj(m.area, o)) continue;   // BG doors block their cells themselves (only while closed)

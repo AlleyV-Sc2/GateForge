@@ -38,6 +38,7 @@ const NWN2=(()=>{
     if(!G.size) return false;
     // forget a previous load
     for(const k of S.keys.keys()) state.files.delete(k);
+    if(typeof NWN2FOOT!=='undefined') NWN2FOOT.reset();
     S.groups.clear(); S.keys.clear(); S.nModels=0; S.nPics=0;
     for(const g of [...G.keys()].sort(cmp)){
       const models=[...G.get(g).keys()].sort(cmp).map(name=>({name, views:G.get(g).get(name).filter(Boolean)})).filter(m=>m.views.length);
