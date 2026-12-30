@@ -33,7 +33,8 @@ const LUZ=(()=>{
     noche:    {n:['Noche','Night'],           i:'🌙', amb:70, room:0,  lamp:130, ao:45, sun:true, C:{amb:[.56,.70,1],   room:[.7,.8,1]}} };
   // the kinds of lamp: strength, reach (m), size (m) of the bright core, colour, glow
   const KIND={ candle:{k:1.35,r:5.5,a:1.1,c:[1,.73,.43],g:.42}, torch:{k:1.55,r:7,a:1.4,c:[1,.66,.34],g:.42}, fire:{k:2.2,r:8.5,a:1.7,c:[1,.64,.34],g:.55}, lamp:{k:1.6,r:8.5,a:2,c:[1,.78,.50],g:.34}, lava:{k:1.3,r:5,a:1.2,c:[1,.34,.10],g:.25},
-    ml1:{k:.62,r:8,a:3,z:3.1,room:true}, ml2:{k:1.35,r:7,a:2,z:2.3,room:true}, hand:{k:1.5,r:7,a:1.5,c:[1,.72,.42],g:.0} };
+    ml1:{k:.62,r:8,a:3,z:3.1,room:true}, ml2:{k:1.35,r:7,a:2,z:2.3,room:true}, hand:{k:1.5,r:7,a:1.5,c:[1,.72,.42],g:.0}, dark:{k:1,r:9,a:1,c:[.35,.42,.62],g:0} };
+  // dark: the opposite of a lamp. It takes away the general light of the room it is in (not that of its candles) and does not go through its walls
   const m_=()=>state.map, P=()=> m_() && m_().lighting || null, on=()=>{ const p=P(); return !!(p && p.on!==false); };
   const soft=()=>{ const p=P(); return !!(p && p.on!==false && !p.sun); };
   const fresh=pre=>{ const q=PRE[pre]||PRE.casa; return {on:true, pre, sun:!!q.sun, amb:q.amb, room:q.room, lamp:q.lamp, ao:q.ao, tone:0, reach:100, C:{amb:q.C.amb.slice(), room:q.C.room.slice()}, lights:[], ov:{}}; };
@@ -136,11 +137,11 @@ const LUZ=(()=>{
     // several flames together (a candelabrum) are one lamp, a little stronger
     const keep=[]; for(const L of out){ if(L.k[0]!=='m'){ const q=keep.find(K=>K.k===L.k && Math.hypot(K.x-L.x,K.y-L.y)<26 && Math.abs(K.z-L.z)<.7); if(q){ q.n=(q.n||1)+1; q.x+=(L.x-q.x)/q.n; q.y+=(L.y-q.y)/q.n; q.z=Math.max(q.z,L.z); continue; } } keep.push(L); }
     for(const L of keep){ const v=p.ov && p.ov[L.id]; if(v){ L.off=!!v.off; L.kk=v.k; L.c=v.c; L.rr=v.r; } }
-    for(const L of p.lights||[]) keep.push({...L, kk:L.k, rr:L.r, k:'hand', f:0, auto:false, off:!!L.off});
+    for(const L of p.lights||[]) keep.push({...L, kk:L.k, rr:L.r, k:L.dark? 'dark' : 'hand', f:0, auto:false, off:!!L.off});
     return keep;
   }
   const own=L=>L.auto? (P().ov||(P().ov={}))[L.id]||(P().ov[L.id]={}) : P().lights.find(q=>q.id===L.id);
-  const val=L=>{ const K=KIND[L.k]||KIND.lamp, p=P(); return {k:(L.kk!=null? L.kk/100 : 1)*(L.vary||1)*K.k*(1+.22*Math.min(4,(L.n||1)-1))*(K.room? p.room : p.lamp)/100, r:(L.rr!=null? L.rr : K.r)*p.reach/100, a:K.a, c:L.c||K.c||p.C.room, g:K.room||L.dim||L.k==='hand'? 0 : K.g, room:!!K.room}; };
+  const val=L=>{ const K=KIND[L.k]||KIND.lamp, p=P(); return {k:(L.kk!=null? L.kk/100 : 1)*(L.vary||1)*K.k*(1+.22*Math.min(4,(L.n||1)-1))*(L.k==='dark'? 100 : K.room? p.room : p.lamp)/100, r:(L.rr!=null? L.rr : K.r)*(L.k==='dark'? 100 : p.reach)/100, a:K.a, c:L.c||K.c||p.C.room, g:K.room||L.dim||L.k==='hand'? 0 : K.g, room:!!K.room}; };
 
   /* ---------------------------------------------------------------- the light, on the graphics card */
   const VS=`#version 300 es
@@ -172,7 +173,13 @@ void main(){ ivec2 c=cell(); vec4 h=H(c); float z=zof(h); vec3 n=nor(c), w=world
   int N=int(clamp(len/0.2,5.0,34.0)); float oc=0.0, hole=0.0, st=len/float(N);
   for(int i=0;i<N;i++){ float t=(float(i)+j)*st; if(t>len-0.22) break; vec3 q=w+u*t; vec4 s=H(ivec2(proj(q))); float dz=zof(s)-q.z; if(s.b>0.5) oc=max(oc,smoothstep(0.10,0.24,dz)*(1.0-smoothstep(0.85,1.5,dz)));
     vec4 g=H(ivec2(proj(vec3(q.xy,uL.w)))); if(g.b<0.5) hole+=st; }
-  float v=(1.0-oc*(uK.w>0.5? 0.80 : 0.92))*exp(-max(0.0,hole-0.25)*3.2); o=vec4(uCol*uK.x*e*v,1.0); }`;
+  float v=(1.0-oc*(uK.w>0.5? 0.80 : 0.92))*exp(-max(0.0,hole-0.25)*3.2); o=vec4(uCol*uK.x*e*v,0.0); }`;
+  // a patch of gloom: flat inside, soft at its edge; the black between two rooms stops it and the top of the walls stays as it was. It goes in the alpha of the lamps' picture
+  const DARK=LIB+`
+uniform vec4 uL; uniform vec3 uCol; uniform vec4 uK;
+void main(){ ivec2 c=cell(); float z=zof(H(c)); vec3 w=world(vec2(c)+0.5,z); vec2 d=uL.xy-w.xy; float len=length(d); if(len>uK.y) discard;
+  int N=int(clamp(len/0.2,3.0,60.0)); float hole=0.0, st=len/float(N), j=rnd(vec2(c)); for(int i=0;i<N;i++){ vec2 q=w.xy+d*(float(i)+j)/float(N); if(H(ivec2(proj(vec3(q,uL.w)))).b<0.5) hole+=st; }
+  o=vec4(0.0,0.0,0.0,uK.x*(1.0-smoothstep(uK.y*0.6,uK.y,len))*(1.0-smoothstep(2.5,3.3,z-uL.w))*exp(-max(0.0,hole-0.25)*6.0)); }`;
   // the grain of the rays goes, the edges of things stay
   const BLUR=LIB+`
 uniform sampler2D uT; uniform vec2 uD;
@@ -181,7 +188,7 @@ void main(){ ivec2 c=cell(); float z=zof(H(c)); vec3 n=nor(c); vec4 s=vec4(0.0);
 uniform sampler2D uT, uA; uniform vec3 uAmb; uniform float uAo, uIn, uWhat;
 void main(){ ivec2 c=cell(); vec3 n=nor(c); vec4 h=H(c), a=texelFetch(uA,c,0); float z=zof(h);
   float near=mix(1.0,a.r,uAo), far=mix(1.0,a.g*a.b,uAo), key=0.90+0.22*dot(n,normalize(vec3(-0.55,0.35,0.75))), top=1.0-uIn*0.42*smoothstep(1.4,3.6,z);
-  vec3 L=uAmb*near*near*far*key*top+texelFetch(uT,c,0).rgb*mix(1.0,near,0.75)*mix(1.0,far,0.25); if(h.b<0.5) L=min(L,vec3(1.0)); L=L/(1.0+max(vec3(0.0),L-1.0)*0.30);
+  vec4 t=texelFetch(uT,c,0); vec3 L=uAmb*near*near*far*key*top*(1.0-min(t.a,0.94))+t.rgb*mix(1.0,near,0.75)*mix(1.0,far,0.25); if(h.b<0.5) L=min(L,vec3(1.0)); L=L/(1.0+max(vec3(0.0),L-1.0)*0.30);
   float r=(rnd(vec2(c)+11.0)-0.5)/255.0; o= uWhat<0.5? vec4(clamp(L,0.0,1.0)+r,1.0) : vec4(max(vec3(0.0),1.0-1.0/max(L,vec3(1.0)))+r*step(1.004,L),1.0); }`;
   const GLOW=LIB+`
 uniform vec4 uL; uniform vec3 uCol; uniform vec4 uK;
@@ -191,7 +198,7 @@ void main(){ vec2 s=proj(uL.xyz); float d=length(gl_FragCoord.xy-s)/uQ, hid=smoo
     if(gl && !gl.isContextLost()) return true; if(lost) return false; cv=document.createElement('canvas'); gl=cv.getContext('webgl2',{antialias:false, premultipliedAlpha:false, preserveDrawingBuffer:true}); if(!gl || !gl.getExtension('EXT_color_buffer_float')){ if(gl && gl.getExtension('EXT_color_buffer_half_float')){} else { lost=true; gl=null; toast(X('Este navegador no puede calcular la iluminación (falta WebGL2)','This browser cannot work out the lighting (no WebGL2)'),true); return false; } }
     const mk=fs=>{ const sh=(t,s)=>{ const q=gl.createShader(t); gl.shaderSource(q,s); gl.compileShader(q); if(!gl.getShaderParameter(q,gl.COMPILE_STATUS)) throw new Error('LUZ '+gl.getShaderInfoLog(q)); return q; }, g=gl.createProgram(); gl.attachShader(g,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(g,sh(gl.FRAGMENT_SHADER,fs)); gl.bindAttribLocation(g,0,'p'); gl.linkProgram(g); if(!gl.getProgramParameter(g,gl.LINK_STATUS)) throw new Error('LUZ '+gl.getProgramInfoLog(g));
       const u={}; for(let i=0,n=gl.getProgramParameter(g,gl.ACTIVE_UNIFORMS);i<n;i++){ const a=gl.getActiveUniform(g,i); u[a.name]=gl.getUniformLocation(g,a.name); } return {g,u}; };
-    PR={ao:mk(AO), lamp:mk(LAMP), blur:mk(BLUR), mix:mk(MIX), glow:mk(GLOW)}; const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0); T=null; return true;
+    PR={ao:mk(AO), lamp:mk(LAMP), dark:mk(DARK), blur:mk(BLUR), mix:mk(MIX), glow:mk(GLOW)}; const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0); T=null; return true;
   }
   function targets(){
     if(T && T.w===GW && T.h===GH) return; if(T) for(const q of T.all){ gl.deleteTexture(q.t); if(q.f) gl.deleteFramebuffer(q.f); } cv.width=GW; cv.height=GH; const all=[];
@@ -207,8 +214,11 @@ void main(){ vec2 s=proj(uL.xyz); float d=length(gl_FragCoord.xy-s)/uQ, hid=smoo
     gl.disable(gl.BLEND); const inside=p.sun? 0 : 1; let u=use('ao'); gl.uniform1f(u.uIn,inside); to(T.a); full(u);
     for(const [a,b,x,y] of [[T.a,T.a2,1,0],[T.a2,T.a,0,1]]){ to(b); u=use('blur',[['uT',a]]); gl.uniform2f(u.uD,x,y); full(u); }
     const pos=L=>[L.x/PPM, L.y/PPM/SE, L.z], box=(q,r)=>{ const cx=q[0]*Q, cy=(SE*q[1]-CE*q[2])*Q, k=r*Q; return [Math.max(0,(cx-k)/GW),Math.max(0,(cy-k)/GH),Math.min(1,(cx+k)/GW),Math.min(1,(cy+k)/GH)]; };
-    to(T.l); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); u=use('lamp');
-    for(const q of L){ if(q.off) continue; const v=val(q), w=pos(q), b=box(w,v.r); if(v.k<.01 || b[2]<=b[0] || b[3]<=b[1]) continue; gl.uniform4f(u.uL,w[0],w[1],w[2],q.f||0); gl.uniform3fv(u.uCol,v.c); gl.uniform4f(u.uK,v.k*(1+(gain-1)*(p.sun? .9 : .75)),v.r,v.a,v.room?1:0); quad(u,...b); }
+    const gloom=L.filter(q=>q.k==='dark' && !q.off).map(q=>({q,v:val(q)})), dim=q=> gloom.reduce((a,{q:g,v})=>{ const l=Math.hypot(g.x-q.x,(g.y-q.y)/SE)/PPM/v.r; return a*(1-Math.min(.94,v.k)*Math.max(0,Math.min(1,(1-l)/.4))); },1);      // the room lights of NWN go down with it
+    to(T.l); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); u=use('dark');
+    for(const {q,v} of gloom){ const w=[q.x/PPM,q.y/PPM/SE,0], b=box(w,v.r*1.05+1.5); if(b[2]<=b[0] || b[3]<=b[1]) continue; gl.uniform4f(u.uL,w[0],w[1],0,0); gl.uniform4f(u.uK,v.k,v.r,0,0); quad(u,...b); }
+    u=use('lamp');
+    for(const q of L){ if(q.off || q.k==='dark') continue; const v=val(q), w=pos(q), b=box(w,v.r); if(v.room && gloom.length) v.k*=dim(q); if(v.k<.01 || b[2]<=b[0] || b[3]<=b[1]) continue; gl.uniform4f(u.uL,w[0],w[1],w[2],q.f||0); gl.uniform3fv(u.uCol,v.c); gl.uniform4f(u.uK,v.k*(1+(gain-1)*(p.sun? .9 : .75)),v.r,v.a,v.room?1:0); quad(u,...b); }
     gl.disable(gl.BLEND); for(const [a,b,x,y] of [[T.l,T.l2,1,0],[T.l2,T.l,0,1]]){ to(b); u=use('blur',[['uT',a]]); gl.uniform2f(u.uD,x,y); full(u); }
     const t=p.tone/100, amb=p.C.amb.map((c,i)=>c*[1+t*.16,1+t*.02,1-t*.20][i]*p.amb/100*(p.sun? 1 : 1.12*gain)); const grab=k=>{ let c=OUT[k]; if(!c){ c=OUT[k]=document.createElement('canvas'); } if(c.width!==GW||c.height!==GH){ c.width=GW; c.height=GH; } const x=c.getContext('2d'); x.setTransform(1,0,0,-1,0,GH); x.globalCompositeOperation='copy'; x.drawImage(cv,0,0); x.setTransform(1,0,0,1,0,0); };
     for(const what of [0,1]){ to(null); u=use('mix',[['uT',T.l],['uA',T.a]]); gl.uniform3fv(u.uAmb,amb); gl.uniform1f(u.uAo,p.ao/100); gl.uniform1f(u.uIn,inside); gl.uniform1f(u.uWhat,what); full(u); grab(what? 'd' : 'm'); }
@@ -238,7 +248,7 @@ void main(){ vec2 s=proj(uL.xyz); float d=length(gl_FragCoord.xy-s)/uQ, hid=smoo
   // how lit a piece of the map is → [r,g,b] (0…1), for what is exported apart (animations)
   function shade(x,y,w,h){ if(!on()) return null; if(!OUT.on || OUT.map!==m_()) try{ work(); }catch(_e){ return null; } const a=Math.max(0,Math.floor(x*U)), b=Math.max(0,Math.floor(y*U)), c=Math.min(GW-a,Math.max(1,Math.ceil(w*U))), e=Math.min(GH-b,Math.max(1,Math.ceil(h*U))); if(c<1||e<1) return null; const t=document.createElement('canvas'); t.width=t.height=8; const q=t.getContext('2d',{willReadFrequently:true}); q.imageSmoothingQuality='high'; q.drawImage(OUT.m,a,b,c,e,0,0,8,8); const d=q.getImageData(0,0,8,8).data, s=[0,0,0]; for(let i=0;i<d.length;i+=4) for(let k=0;k<3;k++) s[k]+=d[i+k]; return s.map(v=>v/64/255); }
   // for the light map of the characters: [{x,y,r (px),c,name}]
-  function sources(){ if(!on()) return null; if(!L_.length) L_=lamps(); return L_.filter(q=>!q.off && !(KIND[q.k]||{}).room && inMap(q)).map(q=>{ const v=val(q); return {x:q.x, y:q.y, r:v.r*PPM*.62, c:v.c.map(n=>Math.round(255*(n*.7+.3))), name:X('luz','light'), o:q.o||null, k:v.k}; }); }
+  function sources(){ if(!on()) return null; if(!L_.length) L_=lamps(); return L_.filter(q=>!q.off && q.k!=='dark' && !(KIND[q.k]||{}).room && inMap(q)).map(q=>{ const v=val(q); return {x:q.x, y:q.y, r:v.r*PPM*.62, c:v.c.map(n=>Math.round(255*(n*.7+.3))), name:X('luz','light'), o:q.o||null, k:v.k}; }); }
   const inMap=q=>q.x>-20 && q.y>-20 && q.x<mapPxW(m_())+20 && q.y<mapPxH(m_())+20;
 
   /* ---------------------------------------------------------------- NWN with or without its sun */
@@ -261,26 +271,26 @@ void main(){ vec2 s=proj(uL.xyz); float d=length(gl_FragCoord.xy-s)/uQ, hid=smoo
   function el(){ let e=document.getElementById('luzP'); if(!e){ const s=document.createElement('style'); s.textContent=css; document.head.appendChild(s); e=document.createElement('div'); e.id='luzP'; for(const v of ['mousedown','pointerdown','wheel','dblclick','click']) e.addEventListener(v,q=>q.stopPropagation()); stage.appendChild(e); } return e; }
   const row=(k,t,a,b,v,f)=>`<label class="r"><span>${t}</span><input type="range" data-k="${k}" min="${a}" max="${b}" value="${v}"><output>${(f||(x=>x))(v)}</output></label>`;
   const hex=c=>'#'+c.map(v=>Math.round(Math.max(0,Math.min(1,v))*255).toString(16).padStart(2,'0')).join(''), rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-  const kindName=L=>({candle:X('Vela','Candle'),torch:X('Antorcha','Torch'),fire:X('Fuego','Fire'),lamp:X('Lámpara','Lamp'),lava:'Lava',ml1:X('Luz de sala','Room light'),ml2:X('Luz de sala','Room light'),hand:X('Luz puesta a mano','Light put by hand')})[L.k]||X('Luz','Light');
+  const kindName=L=>({candle:X('Vela','Candle'),torch:X('Antorcha','Torch'),fire:X('Fuego','Fire'),lamp:X('Lámpara','Lamp'),lava:'Lava',ml1:X('Luz de sala','Room light'),ml2:X('Luz de sala','Room light'),hand:X('Luz puesta a mano','Light put by hand'), dark:X('Penumbra','Gloom')})[L.k]||X('Luz','Light');
   function panel(){
     const e=document.getElementById('luzP'); if(!open_){ if(e) e.remove(); markDirty(); return; } const q=el(), p=P(), act=on(), top=q.scrollTop;
     let h=`<div class="lz-h"><b>💡 ${X('Iluminación','Lighting')}</b><label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" data-k="on" ${act?'checked':''}> ${X('Activa','On')}</label><button class="lz-x" title="Esc">✕</button></div><div class="lz-g">${Object.entries(PRE).map(([k,v])=>`<button data-pre="${k}" data-on="${act&&p.pre===k?1:0}"><i>${v.i}</i>${X(...v.n)}</button>`).join('')}</div>`;
     if(act){ h+=row('amb',X('Luz general','General light'),5,130,p.amb)+row('room',X('Luz de las salas','Room lights'),0,200,p.room)+row('lamp',X('Velas y fuegos','Candles and fires'),0,250,p.lamp)+row('reach',X('Alcance','Reach'),40,200,p.reach)+row('ao',X('Rincones','Corners'),0,100,p.ao)+row('tone',X('Frío ↔ cálido','Cold ↔ warm'),-100,100,p.tone)
       +`<label style="display:flex;gap:6px;align-items:center;margin:7px 0 2px;cursor:pointer" title="${X('Para exteriores. Dentro de una sala, el sol lo deja todo igual de claro.','For outdoors. Inside a room the sun makes everything equally bright.')}"><input type="checkbox" data-k="sun" ${p.sun?'checked':''}> ${X('Sol y sombras de NWN (exterior)','NWN sun and shadows (outdoors)')}</label>`
-      +`<div class="lz-b"><button data-a="add" data-on="${tool==='add'?1:0}">➕ ${X('Poner una luz','Put a light')}</button><button data-a="again" title="${X('Vuelve a los valores de este ambiente','Back to the values of this mood')}">↺ ${X('Como al principio','As at first')}</button></div><div class="lz-n" id="luzN"></div><div id="luzS"></div>`; }
+      +`<div class="lz-b"><button data-a="add" data-on="${tool==='add'?1:0}">➕ ${X('Poner una luz','Put a light')}</button><button data-a="dark" data-on="${tool==='dark'?1:0}" title="${X('Oscurece la sala donde la pongas, sin salirse de sus paredes. Las velas se siguen viendo.','Darkens the room where you put it, without going through its walls. Its candles still show.')}">🌑 ${X('Poner penumbra','Put gloom')}</button><button data-a="again" title="${X('Vuelve a los valores de este ambiente','Back to the values of this mood')}">↺ ${X('Como al principio','As at first')}</button></div><div class="lz-n" id="luzN"></div><div id="luzS"></div>`; }
     else h+=`<div class="lz-n">${X('Elige un ambiente y el mapa entero se ilumina: velas, chimeneas y rincones.','Choose a mood and the whole map is lit: candles, fireplaces and corners.')}</div>`;
     q.innerHTML=h; q.scrollTop=top; refreshCount(); selPanel();
     q.querySelector('.lz-x').onclick=()=>show(false);
     q.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>preset(b.dataset.pre));
     q.querySelectorAll('[data-k]').forEach(i=>{ const k=i.dataset.k; if(i.type==='checkbox') i.onchange=()=>{ undo(); if(k==='on' && !P()) m_().lighting=fresh('casa'); else P()[k]=i.checked; uT=0; changed(); panel(); }; else i.oninput=()=>{ undo(); P()[k]=+i.value; i.nextElementSibling.textContent=i.value; changed(); }; });
-    q.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ if(b.dataset.a==='add'){ tool=tool==='add'? null : 'add'; panel(); } else { undo(); uT=0; const o=P(), n=fresh(o.pre); n.lights=o.lights; n.ov=o.ov; m_().lighting=n; changed(); panel(); } });
+    q.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ if(b.dataset.a==='add' || b.dataset.a==='dark'){ tool=tool===b.dataset.a? null : b.dataset.a; panel(); } else { undo(); uT=0; const o=P(), n=fresh(o.pre); n.lights=o.lights; n.ov=o.ov; m_().lighting=n; changed(); panel(); } });
     markDirty();
   }
   function preset(k){ undo(); uT=0; const o=P(), n=fresh(k); if(o){ n.lights=o.lights||[]; n.ov=o.ov||{}; } m_().lighting=n; changed(); panel(); }
-  function refreshCount(){ const e=document.getElementById('luzN'); if(!e) return; const L=L_.filter(inMap), a=L.filter(q=>!(KIND[q.k]||{}).room).length; e.textContent= tool==='add'? X('Pincha en el mapa donde quieras la luz. Esc para dejarlo.','Click on the map where you want the light. Esc to stop.') : late? X('Calculando…','Working it out…') : X(`${a} ${a===1?'llama encontrada o puesta':'llamas encontradas o puestas'}. Pincha en una bolita del mapa para cambiarla, moverla o apagarla.`,`${a} flame${a===1?'':'s'} found or put. Click on a dot of the map to change it, move it or put it out.`); }
+  function refreshCount(){ const e=document.getElementById('luzN'); if(!e) return; const L=L_.filter(inMap), a=L.filter(q=>!(KIND[q.k]||{}).room && q.k!=='dark').length; e.textContent= tool==='dark'? X('Pincha en el centro de la sala que quieras oscurecer. Esc para dejarlo.','Click on the middle of the room you want darker. Esc to stop.') : tool==='add'? X('Pincha en el mapa donde quieras la luz. Esc para dejarlo.','Click on the map where you want the light. Esc to stop.') : late? X('Calculando…','Working it out…') : X(`${a} ${a===1?'llama encontrada o puesta':'llamas encontradas o puestas'}. Pincha en una bolita del mapa para cambiarla, moverla o apagarla.`,`${a} flame${a===1?'':'s'} found or put. Click on a dot of the map to change it, move it or put it out.`); }
   function selPanel(){
     const e=document.getElementById('luzS'); if(!e) return; const L=SEL && L_.find(q=>q.id===SEL); if(!L){ e.innerHTML=''; return; } const K=KIND[L.k]||KIND.lamp, v=val(L);
-    e.innerHTML=`<div class="lz-s"><b>${kindName(L)}</b>${row('k',X('Fuerza','Strength'),10,300,Math.round(L.kk!=null? L.kk : 100))}${row('r',X('Alcance (m)','Reach (m)'),1,18,Math.round(L.rr!=null? L.rr : K.r))}${L.auto? '' : row('z',X('Altura (dm)','Height (dm)'),0,50,Math.round(L.z*10))}<label class="r"><span>${X('Color','Colour')}</span><input type="color" value="${hex(v.c)}"><output></output></label><div class="lz-b"><button data-s="off">${L.off? '💡 '+X('Encender','Light it') : '🌑 '+X('Apagar','Put it out')}</button>${L.auto? `<button data-s="reset">↺ ${X('Como estaba','As it was')}</button>` : `<button data-s="del">🗑 ${X('Quitar','Remove')}</button>`}</div></div>`;
+    e.innerHTML=`<div class="lz-s"><b>${kindName(L)}</b>${row('k',X('Fuerza','Strength'),10,L.k==='dark'? 95 : 300,Math.round(L.kk!=null? L.kk : 100))}${row('r',X('Alcance (m)','Reach (m)'),1,18,Math.round(L.rr!=null? L.rr : K.r))}${L.auto || L.k==='dark'? '' : row('z',X('Altura (dm)','Height (dm)'),0,50,Math.round(L.z*10))}<label class="r"${L.k==='dark'? ' hidden style="display:none"' : ''}><span>${X('Color','Colour')}</span><input type="color" value="${hex(v.c)}"><output></output></label><div class="lz-b"><button data-s="off">${L.off? '💡 '+X('Encender','Light it') : '🌑 '+X('Apagar','Put it out')}</button>${L.auto? `<button data-s="reset">↺ ${X('Como estaba','As it was')}</button>` : `<button data-s="del">🗑 ${X('Quitar','Remove')}</button>`}</div></div>`;
     e.querySelectorAll('input[type=range]').forEach(i=>i.oninput=()=>{ undo(); own(L)[i.dataset.k]= i.dataset.k==='z'? +i.value/10 : +i.value; i.nextElementSibling.textContent=i.value; changed(); });
     e.querySelector('input[type=color]').oninput=ev=>{ undo(); own(L).c=rgb(ev.target.value); changed(); };
     e.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ undo(); uT=0; const s=b.dataset.s; if(s==='off'){ const q=own(L); if(L.off) delete q.off; else q.off=1; } else if(s==='reset') delete P().ov[L.id]; else { P().lights=P().lights.filter(q=>q.id!==L.id); SEL=null; } changed(); setTimeout(selPanel,260); });
@@ -300,7 +310,7 @@ void main(){ vec2 s=proj(uL.xyz); float d=length(gl_FragCoord.xy-s)/uQ, hid=smoo
   const hit=(x,y)=>{ let b=null,d=13; for(const L of L_){ if(!inMap(L)) continue; const [a,e]=dot(L), q=Math.hypot(a-x,e-y)+((KIND[L.k]||{}).room? 3 : 0); if(q<d){ d=q; b=L; } } return b; };
   // the mouse, before the other tools, while the panel is open
   function down(e){ if(!open_ || !on() || e.button!==0 || e.altKey || e.target!==cv0()) return; const r=cv0().getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top; if(typeof spaceDown!=='undefined' && spaceDown) return;
-    if(tool==='add'){ const z=1.6, p=P(), id='h'+(1+Math.max(0,...(p.lights||[]).map(q=>+String(q.id).slice(1)||0))); undo(); uT=0; (p.lights||(p.lights=[])).push({id, x:Math.round(s2wX(x)), y:Math.round(s2wY(y)), z, k:100, r:7, c:[1,.72,.42]}); SEL=id; tool=null; changed(); panel(); setTimeout(selPanel,300); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if(tool==='add' || tool==='dark'){ const dk=tool==='dark', z=dk? 0 : 1.6, p=P(), id='h'+(1+Math.max(0,...(p.lights||[]).map(q=>+String(q.id).slice(1)||0))); undo(); uT=0; (p.lights||(p.lights=[])).push({id, x:Math.round(s2wX(x)), y:Math.round(s2wY(y)), z, ...(dk? {dark:1, k:55, r:10} : {k:100, r:7, c:[1,.72,.42]})}); SEL=id; tool=null; changed(); panel(); setTimeout(selPanel,300); e.preventDefault(); e.stopImmediatePropagation(); return; }
     const L=hit(x,y); if(L){ SEL=L.id; drag=L.auto? null : {id:L.id, dx:L.x-s2wX(x), dy:L.y-s2wY(y), did:false}; selPanel(); markDirty(); e.preventDefault(); e.stopImmediatePropagation(); } else if(SEL){ SEL=null; selPanel(); markDirty(); } }
   function move(e){ if(!drag) return; const r=cv0().getBoundingClientRect(), q=P().lights.find(l=>l.id===drag.id); if(!q) return; if(!drag.did){ undo(); drag.did=true; } q.x=Math.round(s2wX(e.clientX-r.left)+drag.dx); q.y=Math.round(s2wY(e.clientY-r.top)+drag.dy); const L=L_.find(l=>l.id===q.id); if(L){ L.x=q.x; L.y=q.y; } touch(120); markDirty(); e.stopImmediatePropagation(); }
   function up(){ if(!drag) return; if(drag.did) changed(); drag=null; }

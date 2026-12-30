@@ -1,5 +1,10 @@
 # Changelog — GateForge
 
+## v16.5
+
+- **🌑 Penumbra: un solo cuarto con poca luz.** En *💡 Iluminación* (Mayús + L), botón **Poner penumbra**, al lado de *Poner una luz*. Pincha en el centro de la sala y se oscurece esa sala, sin salirse de sus paredes. Las velas y los fuegos se siguen viendo, y destacan más.
+- Se le cambia la fuerza y el alcance, se mueve arrastrando la bolita y se quita con *Supr*, como cualquier luz. Se guarda con el mapa y sale igual en el juego.
+
 ## v16.4
 
 - **🚪 Cuartos de NWN a los que no se podía entrar.** Al exportar, el paso de algunas puertas se quedaba corto si la pared de delante tapaba mucho suelo (cocinas, despensas y cuartos con pared de piedra): la puerta se abría, pero no se podía cruzar. Ahora el paso llega siempre hasta el suelo libre de los dos lados.
