@@ -1,5 +1,10 @@
 # Changelog — GateForge
 
+## v16.4
+
+- **🚪 Cuartos de NWN a los que no se podía entrar.** Al exportar, el paso de algunas puertas se quedaba corto si la pared de delante tapaba mucho suelo (cocinas, despensas y cuartos con pared de piedra): la puerta se abría, pero no se podía cruzar. Ahora el paso llega siempre hasta el suelo libre de los dos lados.
+- En los mapas ya exportados hay que volver a exportar. El `.json` no hace falta tocarlo.
+
 ## v16.3
 
 - **🐉 Criatura → BAM, más fiel al juego.** Los archivos llevan los huecos rellenos igual que los de las criaturas originales de BG2 EE (un cuadro vacío por cada uno de la acción que va en otro archivo), en vez de dejarlos sin nada.

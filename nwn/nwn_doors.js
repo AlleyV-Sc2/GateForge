@@ -60,7 +60,7 @@ const NWNDOOR=(()=>{
     if(!L._ready || !L._cv) await NWN_ensure(L); while(NWNBUILD.pumping || !L._cv) await new Promise(r=>setTimeout(r,120));
     const q={shapes:new Map(), pics:new Map(), walls:null, sr:null}, list_=[];
     for(const D of all(L)){ const closed=await leaf(L,D,false), open=closed && await leaf(L,D,true); if(!open) continue;
-      const g=closed.local, mx=(g[0]+g[2])/2; q.shapes.set(D.key,{closed, open, foot:[at(L,D,g[0],-.35),at(L,D,g[2],-.35),at(L,D,g[2],.35),at(L,D,g[0],.35)].flat(), pass:[at(L,D,g[0]+.12,-1.75),at(L,D,g[2]-.12,-1.75),at(L,D,g[2]-.12,1.75),at(L,D,g[0]+.12,1.75)].flat(), use:[at(L,D,mx,-1.3),at(L,D,mx,1.3)].flat()}); list_.push(D); }
+      const g=closed.local, mx=(g[0]+g[2])/2; q.shapes.set(D.key,{closed, open, foot:[at(L,D,g[0],-.35),at(L,D,g[2],-.35),at(L,D,g[2],.35),at(L,D,g[0],.35)].flat(), pass:(v0,v1)=>[at(L,D,g[0]+.12,v0),at(L,D,g[2]-.12,v0),at(L,D,g[2]-.12,v1),at(L,D,g[0]+.12,v1)].flat(), row:v=>[.15,.3,.5,.7,.85].map(k=>at(L,D,g[0]+k*(g[2]-g[0]),v)), use:[at(L,D,mx,-1.3),at(L,D,mx,1.3)].flat()}); list_.push(D); }
     READY.set(L,q); const want=list(m).filter(c=>(!on || on(c)) && q.shapes.has(c.o.nwnDoor)); if(!want.length) return q;
     const keys=new Set(want.map(c=>c.o.nwnDoor)), stay=new Set(list_.filter(D=>D.open && !keys.has(D.key)).map(D=>D.key)), OPEN=new Set([...keys,...stay]), ox=L.ox||0, oy=L.oy||0, cv=L._cv;
     for(const k of keys){ const S=q.shapes.get(k), A=S.closed.rect, B=S.open.rect;
@@ -80,7 +80,10 @@ const NWNDOOR=(()=>{
     for(const o of list){ const S=q.shapes.get(o.nwnDoor); if(!S) continue; const r=S.closed.rect, X0=Math.max(0,Math.floor(r.x/d.cw)-1), X1=Math.min(a.gw-1,Math.floor((r.x+r.w)/d.cw)+1), Y0=Math.max(0,Math.floor(r.y/d.ch)-1), Y1=Math.min(a.gh-1,Math.floor((r.y+r.h)/d.ch)+1);
       for(let y=Y0;y<=Y1;y++) for(let x=X0;x<=X1;x++){ const i=y*a.gw+x; if(sr[i]===8 || sr[i]===0) sr[i]=q.sr[i]; }
       // the way through: on the far side the picture shows the back of a wall, and there is floor all the same
-      const near={}, hit=[]; AREAAUTO.raster(S.pass, a.gw, a.gh, d.cw, d.ch, (i,c)=>{ if(c<4) return; const v=sr[i]; if(SHUT.has(v)) hit.push(i); else near[v]=(near[v]||0)+1; });
+      // (a high wall in front hides more of it: the way goes on, up to 4.5 m, until it meets floor from side to side)
+      const free=p=>{ const x=Math.floor(p[0]/d.cw), y=Math.floor(p[1]/d.ch); return x>=0 && y>=0 && x<a.gw && y<a.gh && !SHUT.has(sr[y*a.gw+x]); };
+      const reach=g=>{ for(let v=1.5;v<=4.5;v+=.25) if(S.row(g*v).filter(free).length>=4) return Math.max(1.75,v+.4); return 1.75; };
+      const near={}, hit=[]; AREAAUTO.raster(S.pass(-reach(-1),reach(1)), a.gw, a.gh, d.cw, d.ch, (i,c)=>{ if(c<4) return; const v=sr[i]; if(SHUT.has(v)) hit.push(i); else near[v]=(near[v]||0)+1; });
       const best=Object.entries(near).sort((p,q)=>q[1]-p[1])[0]; for(const i of hit) sr[i]= best? +best[0] : 7; } }
   // the picture of a door in one state ('open' | 'closed' | 'keep': as it was)
   function put(o, which){ const L=layer(state.map), q=L && READY.get(L), P=q && q.pics.get(o.nwnDoor); if(!P || !L._cv) return false;
