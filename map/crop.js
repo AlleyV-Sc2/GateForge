@@ -196,7 +196,7 @@ const CROP=(()=>{
     nm.terrainLayers=m.terrainLayers.map(L0=>{ let L=L0;
       if(L.adj) L={...L, adj:{...L.adj}};                        // the old map keeps its own settings (Ctrl+Z)
       if(L.type==='curb'){ const n={...L, curb:L.curb? {...L.curb} : L.curb, curbs:(L.curbs||[]).map(c=>({...c, pts:c.pts.map(p=>[p[0]-cx,p[1]-cy]), sharp:c.sharp? c.sharp.slice() : c.sharp}))}; delete n._geo; return n; }
-      if(L.kind==='lhground' || L.kind==='toeeground' || L.kind==='nwnground'){ const n={...L, ox:(L.ox||0)+cx, oy:(L.oy||0)+cy}; delete n._uid; return n; }
+      if(L.kind==='lhground' || L.kind==='toeeground' || L.kind==='nwnground'){ const n={...L, ox:(L.ox||0)+cx, oy:(L.oy||0)+cy}; delete n._uid; if(!L._ready) delete n._pend; return n; }
       const n={...L}; delete n._lowCv; delete n._lowK; delete n._uid;
       if(L.mask) n.mask=L.mask.cropped(cx,cy,W,H,ms);
       if(L.type!=='color'){ const T0=L.tex||TEX0; n.tex={...T0, ox:(T0.ox||0)-cx, oy:(T0.oy||0)-cy}; }

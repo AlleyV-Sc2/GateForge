@@ -1,5 +1,9 @@
 # Changelog — GateForge
 
+## v16.6
+
+- **✂ Recortar un mapa recién abierto.** Si se recortaba un mapa de NWN o de El Templo del Mal Elemental mientras todavía se estaba dibujando la sala, el suelo y las paredes no salían nunca, y al exportar se quedaba parado. Arreglado.
+
 ## v16.5
 
 - **🌑 Penumbra: un solo cuarto con poca luz.** En *💡 Iluminación* (Mayús + L), botón **Poner penumbra**, al lado de *Poner una luz*. Pincha en el centro de la sala y se oscurece esa sala, sin salirse de sus paredes. Las velas y los fuegos se siguen viendo, y destacan más.
